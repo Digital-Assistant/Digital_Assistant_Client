@@ -1,9 +1,14 @@
 export * from './store';
+export { buildShareUrl } from './shareUrl';
 
 import { CONFIG } from '@udan/digital-assistant-sdk';
+import { safeExecute } from './safeExecute';
+import { buildShareUrl } from './shareUrl';
 
 export const generateShareUrl = (recordingId: string): string => {
-  const params = new URLSearchParams(window.location.search);
-  params.set(CONFIG.UDA_URL_Param, recordingId);
-  return window.location.href.split('?')[0] + '?' + params.toString();
+  return safeExecute(
+    () => buildShareUrl(recordingId, window?.location?.href ?? '', CONFIG.UDA_URL_Param),
+    '',
+    'util.generateShareUrl'
+  );
 };
