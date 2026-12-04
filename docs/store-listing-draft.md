@@ -53,15 +53,12 @@ Privacy policy: https://udan.nistapp.com/legal/privacy
 Record, save and replay step-by-step guides on a web page (Universal Digital Assistant Network).
 ```
 
-**Permission justifications** (one box per permission; unchanged from the earlier submission, `1.0.8.8`)
+**Permission justifications** (one box per permission)
 
 | Permission | Text for the dashboard |
 |---|---|
-| `identity` | Opens the sign-in window (launchWebAuthFlow) for the user's Google sign-in through UDAN's sign-in page, and reads the Chrome profile hint so the sign-in page can suggest the signed-in Chrome account. |
-| `identity.email` | Suggests the Chrome account that is already signed in on the sign-in page, so the user does not have to type it. |
+| `identity` | Opens the sign-in window (`launchWebAuthFlow`) for the user's Google sign-in through UDAN's sign-in page. |
 | `storage` | Keeps the extension's settings and the user's sign-in tokens in the extension's own storage so the user stays signed in. Sign Out deletes the tokens. |
-| `tabs` | Finds the page the user is on, to show the panel on it. |
-| `activeTab` | Gives the extension access to the page the user is on when they open the panel or start a recording. |
 | Host access (`*://*/*`, content scripts) | The panel and the recorder run on the pages where the user records or replays a guide. The guides are for customer sites that can be on any domain, so the extension cannot name them in advance. |
 
 **Remote code:** No. All code is in the package; the page script is loaded from the extension's own files.
