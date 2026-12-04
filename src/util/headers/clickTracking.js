@@ -8,11 +8,18 @@ const ignoreTags = ["body", "document", "window", "html", "script", "style", "if
 const WRAPPED_FLAG = Symbol.for("__udaAddEventListenerWrapped");
 const ORIGINAL_KEY = Symbol.for("__udaOriginalAddEventListener");
 
-window.UDAClickObjects = window.UDAClickObjects || [];
-window.UDARemovedClickObjects = window.UDARemovedClickObjects || [];
+try {
+    if (typeof window !== "undefined") {
+        window.UDAClickObjects = window.UDAClickObjects || [];
+        window.UDARemovedClickObjects = window.UDARemovedClickObjects || [];
+    }
+} catch (_) {
+    // Ignore restricted window environments
+}
 
 function addToClickObjects(node) {
     try {
+        if (typeof window === "undefined") return;
         if (!Array.isArray(window.UDAClickObjects)) window.UDAClickObjects = [];
         if (node === window || typeof node?.tagName === "undefined") return;
         const tag = String(node.tagName || "").toLowerCase();
@@ -27,31 +34,56 @@ function addToClickObjects(node) {
         }
         window.UDAClickObjects.push({ element: node, id: window.UDAClickObjects.length });
     } catch (e) {
-        console.log("Unable to process clickable object - " + node, e);
+        try {
+            console.log("Unable to process clickable object - " + node, e);
+        } catch (_) { /* ignore logging failure */ }
     }
 }
 
 function wrapPrototype(proto) {
-    if (!proto || Object.prototype.hasOwnProperty.call(proto, WRAPPED_FLAG)) return;
-    const original = proto.addEventListener;
-    if (typeof original !== "function") return;
     try {
-        Object.defineProperty(proto, ORIGINAL_KEY, { value: original, configurable: true, writable: false, enumerable: false });
-        Object.defineProperty(proto, WRAPPED_FLAG, { value: true, configurable: true, writable: false, enumerable: false });
+        if (!proto || Object.prototype.hasOwnProperty.call(proto, WRAPPED_FLAG)) return;
+        const original = proto.addEventListener;
+        if (typeof original !== "function") return;
+        try {
+            Object.defineProperty(proto, ORIGINAL_KEY, { value: original, configurable: true, writable: false, enumerable: false });
+            Object.defineProperty(proto, WRAPPED_FLAG, { value: true, configurable: true, writable: false, enumerable: false });
+        } catch (_) {
+            proto[ORIGINAL_KEY] = original;
+            proto[WRAPPED_FLAG] = true;
+        }
+        proto.addEventListener = function (type, listener, options) {
+            if (type === "click") {
+                try {
+                    addToClickObjects(this);
+                } catch (_) {
+                    // Never block the host page's addEventListener call
+                }
+            }
+            return (proto[ORIGINAL_KEY] || original).call(this, type, listener, options);
+        };
     } catch (_) {
-        proto[ORIGINAL_KEY] = original;
-        proto[WRAPPED_FLAG] = true;
+        // Ignore frozen or non-writable prototypes
     }
-    proto.addEventListener = function (type, listener, options) {
-        if (type === "click") addToClickObjects(this);
-        return (proto[ORIGINAL_KEY] || original).call(this, type, listener, options);
-    };
 }
 
 export function initClickTracking() {
-    [typeof EventTarget !== "undefined" && EventTarget.prototype,
-     typeof Node !== "undefined" && Node.prototype,
-     typeof Element !== "undefined" && Element.prototype,
-     typeof Document !== "undefined" && Document.prototype,
-     typeof Window !== "undefined" && Window.prototype].forEach(wrapPrototype);
+    try {
+        const protos = [
+            typeof EventTarget !== "undefined" && EventTarget.prototype,
+            typeof Node !== "undefined" && Node.prototype,
+            typeof Element !== "undefined" && Element.prototype,
+            typeof Document !== "undefined" && Document.prototype,
+            typeof Window !== "undefined" && Window.prototype,
+        ];
+        for (let i = 0; i < protos.length; i++) {
+            try {
+                wrapPrototype(protos[i]);
+            } catch (_) {
+                // Continue wrapping remaining prototypes
+            }
+        }
+    } catch (_) {
+        // Never crash host page at document_start
+    }
 }

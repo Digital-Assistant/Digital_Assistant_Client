@@ -1,7 +1,13 @@
 /**
  * translation
  *
- * Re-exports the core SDK's translate function (i18next-backed)
- * so the local mock is replaced with the real implementation.
+ * Wraps the core SDK's translate function (i18next-backed)
+ * with safeExecute so translation errors fall back safely.
  */
-export { translate } from "@udan/digital-assistant-sdk";
+import { translate as sdkTranslate } from "@udan/digital-assistant-sdk";
+import { safeExecute } from "./safeExecute";
+
+export const translate = (...args: Parameters<typeof sdkTranslate>): ReturnType<typeof sdkTranslate> => {
+    const fallback = typeof args[0] === "string" ? args[0] : "";
+    return safeExecute(() => sdkTranslate(...args), fallback, `translation.translate(${String(args[0])})`);
+};

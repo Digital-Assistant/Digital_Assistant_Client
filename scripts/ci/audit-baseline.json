@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "scope": "npm audit --omit=dev --audit-level=high",
+  "review_date": "2026-12-24",
+  "notes": "Tracked baseline allowlist for accepted HIGH/CRITICAL production dependency advisories. Exact per-GHSA matching is enforced by scripts/ci/audit-check.sh.",
+  "allowlist": [
+    {
+      "id": "GHSA-73WF-GQ98-2V4G",
+      "package": "browserslist",
+      "severity": "high",
+      "reason": "Indirect prod transitive dependency (browserslist); untrusted browserslist-stats.json is not used at runtime in the browser extension. Remediate when upstream updates.",
+      "expiry": "2026-12-24"
+    },
+    {
+      "id": "GHSA-C83G-RGW3-J3CX",
+      "package": "browserslist",
+      "severity": "high",
+      "reason": "Indirect prod transitive dependency (browserslist); dynamic untrusted queries are not used at runtime in the browser extension. Remediate when upstream updates.",
+      "expiry": "2026-12-24"
+    }
+  ]
+}

@@ -1,4 +1,22 @@
-import { DigitalAssistantCore, DigitalAssistantConfiguration, AppConfig, CustomConfig, CONFIG } from "@udan/digital-assistant-sdk";
+import {
+    DigitalAssistantCore,
+    DigitalAssistantConfiguration,
+    AppConfig,
+    CustomConfig,
+    CONFIG,
+    UDAErrorLogger,
+} from "@udan/digital-assistant-sdk";
+import { setDefaultErrorReporter } from "../util/safeExecute";
+
+setDefaultErrorReporter((error, context) => {
+    try {
+        Promise.resolve(UDAErrorLogger.error(context, error)).catch(() => {
+            // Swallow async logger errors so error reporting never causes unhandled rejections.
+        });
+    } catch {
+        // Swallow synchronous logger errors so error reporting never throws.
+    }
+});
 
 // Initialize Core SDK
 const config = new DigitalAssistantConfiguration(CONFIG);
