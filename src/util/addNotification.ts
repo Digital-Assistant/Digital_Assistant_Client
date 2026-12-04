@@ -10,6 +10,7 @@
  *   addNotification(title, description, status, placement)
  */
 import { toast } from "sonner";
+import { safeExecute } from "./safeExecute";
 
 export const addNotification = (
     title = '',
@@ -17,21 +18,27 @@ export const addNotification = (
     status: 'success' | 'error' | 'info' | 'warning' = 'info',
     _placement = 'top-end'   // placement not used by sonner, kept for API compat
 ) => {
-    const message = description || title;
-    const messageTitle = description ? title : undefined;
+    safeExecute(
+        () => {
+            const message = description || title;
+            const messageTitle = description ? title : undefined;
 
-    switch (status) {
-        case 'success':
-            toast.success(message, { description: messageTitle });
-            break;
-        case 'error':
-            toast.error(message, { description: messageTitle });
-            break;
-        case 'warning':
-            toast.warning(message, { description: messageTitle });
-            break;
-        default:
-            toast.info(message, { description: messageTitle });
-            break;
-    }
+            switch (status) {
+                case 'success':
+                    toast.success(message, { description: messageTitle });
+                    break;
+                case 'error':
+                    toast.error(message, { description: messageTitle });
+                    break;
+                case 'warning':
+                    toast.warning(message, { description: messageTitle });
+                    break;
+                default:
+                    toast.info(message, { description: messageTitle });
+                    break;
+            }
+        },
+        undefined,
+        `addNotification(${status})`
+    );
 };

@@ -1,3 +1,5 @@
+import { safeExecute } from './safeExecute';
+
 /**
  *
  * @param data
@@ -5,7 +7,13 @@
  * @param isRaw - is raw data or json
  */
 export const setToStore = (data: any, key: string, isRaw: boolean) => {
-    localStorage.setItem(key, !isRaw ? JSON.stringify(data) : data);
+    safeExecute(
+        () => {
+            localStorage.setItem(key, !isRaw ? JSON.stringify(data) : data);
+        },
+        undefined,
+        `store.setToStore(${key})`
+    );
 };
 
 /**
@@ -15,8 +23,15 @@ export const setToStore = (data: any, key: string, isRaw: boolean) => {
  * @returns
  */
 export const getFromStore = (key: string, isRaw: boolean) => {
-    const data = localStorage.getItem(key);
-    if (data) return !isRaw ? JSON.parse(data) : data;
+    return safeExecute(
+        () => {
+            const data = localStorage.getItem(key);
+            if (data) return !isRaw ? JSON.parse(data) : data;
+            return undefined;
+        },
+        undefined,
+        `store.getFromStore(${key})`
+    );
 };
 
 /**
@@ -25,5 +40,11 @@ export const getFromStore = (key: string, isRaw: boolean) => {
  * @returns
  */
 export const removeFromStore = (key: string) => {
-    localStorage.removeItem(key);
+    safeExecute(
+        () => {
+            localStorage.removeItem(key);
+        },
+        undefined,
+        `store.removeFromStore(${key})`
+    );
 };
