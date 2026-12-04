@@ -136,15 +136,47 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc --noEmit
-      - run: npm test
+      - run: npm run test:coverage
       - name: Store packaging tests
         run: scripts/ci/test-store-packaging.sh
       # Offline: stub gh/curl/aws, a throw-away key; no network, no store call.
       - name: Store release tests
         run: scripts/ci/test-store-release.sh
 
-  # Known: 11 high findings today (mostly indirect, fixable with `npm audit fix`).
-  # Report-only until the owner decides; remove continue-on-error to make it block.
+  e2e:
+    needs: [changes, build]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: client-zip
+          path: out
+      - run: npm ci --ignore-scripts
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+      - name: Run extension E2E tests
+        run: xvfb-run -a npm run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-failure-artifacts
+          path: out/e2e-artifacts
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Enforced production dependency audit against scripts/ci/audit-baseline.json:
+  # fails on any unallowlisted or expired HIGH/CRITICAL prod advisory.
   audit:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -159,8 +191,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ env.NODE_VERSION }}
-      - run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true
+      - name: Check production dependencies against audit baseline
+        run: scripts/ci/audit-check.sh
 
   # Always runs (secrets can hide in docs too). Scans only the new commits,
   # because the old history holds a known token (finding G3 in security-findings.md).
@@ -214,7 +246,7 @@ jobs:
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [changes, build, typecheck, audit, gitleaks, workflow-lint]
+    needs: [changes, build, typecheck, e2e, audit, gitleaks, workflow-lint]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

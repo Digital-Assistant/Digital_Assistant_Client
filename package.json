@@ -100,6 +100,8 @@
     "build:prod": "webpack --env build=production",
     "build:qa": "webpack --env build=qa",
     "e2e:behaviour": "node scripts/e2e/behaviour-check.mjs",
-    "test": "node --import ./scripts/test/register-ts.mjs --test \"tests/**/*.test.ts\""
+    "test": "node --import ./scripts/test/register-ts.mjs --test \"tests/**/*.test.ts\"",
+    "test:coverage": "node --import ./scripts/test/register-ts.mjs --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=35 --test \"tests/**/*.test.ts\"",
+    "test:e2e": "node tests/e2e/extension-e2e.mjs"
   }
 }
