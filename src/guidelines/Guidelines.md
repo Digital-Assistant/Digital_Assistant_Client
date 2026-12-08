@@ -77,9 +77,12 @@ When `enableAISearch` is `true`:
 
 **Search routing (UDAN-Core `SearchService`)** — automatically switches to AI endpoints:
 - No permissions → `llmUrl + /search/all?...`
-- With permissions → `tokenUrl + /search/all?...`
+- With permissions → `llmUrl + /search/all?...&additionalParams=...`
+- `llmUrl` empty → one console warning, then the standard `search/all` or `search/withPermissions` on `apiBaseUrl` (the permission filter stays)
 
-**Playback (UDAN-Core `matchAction` → `matchLLMInputToNode`)** — uses `meta.inputType` recorded on each step to match the LLM-provided `InputValue` at runtime.
+The SDK joins `llmUrl` and the path with exactly one `/`, so a trailing slash on `llmUrl` is optional.
+
+**Playback (UDAN-Core `matchAction` → `matchLLMInputToNode`)** — uses `meta.inputType` recorded on each step to match the LLM-provided `InputValue` at runtime. A value is used only when the LLM marks it `found`. Inputs with no `type`, or `text`, `email`, `tel`, `number`, `search` or `url`, are filled and wait for Next; a `<select>` advances by itself.
 
 **Recording (UDAN-UI `StepForm`)** — when `config.enableAISearch` is `true`, two additional fields appear in the step editor:
 - **Input label** (`meta.inputType`) — the semantic name of the field (e.g. `"First Name"`). The LLM matches this against `inputValues[].Input` at playback time.
