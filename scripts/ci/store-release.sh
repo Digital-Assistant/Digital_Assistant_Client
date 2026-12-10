@@ -33,7 +33,7 @@
 # account key from Secrets Manager (piped straight into store-helper.mjs, never in a variable or
 # file) -> signed assertion -> access token (masked); fetchStatus, [cancelSubmission], :upload,
 # poll fetchStatus until lastAsyncUploadState SUCCEEDED, re-check the publicKey id, :publish with
-# publishType STAGED_PUBLISH and blockOnWarnings true, poll the submitted revision state.
+# publishType STAGED_PUBLISH and blockOnWarnings false (UDAN's *://*/* content_scripts triggers BROAD_HOST_USAGE), poll the submitted revision state.
 #
 # Dry run: every build guard, plus the prod promotion check against GitHub (a missing TEST
 # release is a warning there, a mismatching one an error). No credential is read and no store API
@@ -536,7 +536,7 @@ if [[ -n "$dry_run" ]]; then
     note "TEST item check (version PUBLISHED or STAGED) runs in the real run"
   fi
   record "" ""
-  echo "Dry run passed. Would call: fetchStatus$( [[ "$tier" == prod ]] && echo ' (both items)' ), $( [[ -n "$replace_pending" ]] && echo 'cancelSubmission if pending, ' ):upload ${zip_name}, poll fetchStatus until SUCCEEDED, :publish with publishType=STAGED_PUBLISH and blockOnWarnings=true."
+  echo "Dry run passed. Would call: fetchStatus$( [[ "$tier" == prod ]] && echo ' (both items)' ), $( [[ -n "$replace_pending" ]] && echo 'cancelSubmission if pending, ' ):upload ${zip_name}, poll fetchStatus until SUCCEEDED, :publish with publishType=STAGED_PUBLISH and blockOnWarnings=false."
   summary "**Dry run: no credential read, no store call.** Would upload and submit with STAGED_PUBLISH."
   exit 0
 fi
@@ -594,7 +594,7 @@ derived="$(node "$HELPER" extension-id <<<"$(jq -r '.publicKey // empty' "$st_fi
 ok "the id derived from the publicKey still matches the item"
 
 echo "== submit (STAGED_PUBLISH)"
-c="$(api POST :publish "$item" --json '{"publishType":"STAGED_PUBLISH","blockOnWarnings":true}')"
+c="$(api POST :publish "$item" --json '{"publishType":"STAGED_PUBLISH","blockOnWarnings":false}')"
 [[ "$c" == 200 ]] || api_fail publish "$c"
 sub_state="$(jq -r '.state // empty' "$RESP")"
 while read -r w; do [[ -n "$w" ]] && echo "::warning::store warning: ${w}"; done < <(jq -r '.warningInfo.warnings[]? | "\(.reason // ""): \(.description // "")"' "$RESP")
