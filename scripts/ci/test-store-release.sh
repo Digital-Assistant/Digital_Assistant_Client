@@ -314,7 +314,7 @@ r="$(fresh real)"; reset_state; cp "$work/st-ok.json" "$state/status-${TEST_ID}.
 expect pass "real run tier=test (stubs): token, fetchStatus, upload, poll, STAGED_PUBLISH" env "${real_env[@]}" GITHUB_STEP_SUMMARY="$work/summary.md" "$sr" --tier test --version "$version" --dir "$r"
 cp "$work/last.log" "$work/real.log"
 assert "  ... uploaded exactly the TEST store zip" bash -c "[[ \$(cat '$state/uploaded-$TEST_ID') == \$(sha256sum '$r/$zt' | cut -d' ' -f1) ]]"
-assert "  ... submitted with STAGED_PUBLISH and blockOnWarnings" jq -e '.publishType == "STAGED_PUBLISH" and .blockOnWarnings == true' "$state/publish-body-$TEST_ID"
+assert "  ... submitted with STAGED_PUBLISH and blockOnWarnings=false" jq -e '.publishType == "STAGED_PUBLISH" and .blockOnWarnings == false' "$state/publish-body-$TEST_ID"
 assert "  ... polled until the upload SUCCEEDED" grep -q 'upload SUCCEEDED' "$work/real.log"
 assert "  ... the token request carried a jwt-bearer grant and a three-part assertion" bash -c "grep -q 'grant-type:jwt-bearer' '$state/calls' && [[ \$(tr -cd . < '$state/assertion' | wc -c) == 2 ]]"
 assert "  ... masked the access token and the AWS secrets" bash -c "grep -q '::add-mask::FAKEACCESSTOKEN' '$work/real.log' && grep -q '::add-mask::FAKESECRETKEY' '$work/real.log' && grep -q '::add-mask::FAKESESSION' '$work/real.log'"
