@@ -92,6 +92,9 @@ DEV_KEY="$(jq -r .key public/manifest.json)"
 
 assert "helper: the repo's manifest key derives the pinned dev id" \
   bash -c "[[ \$(node scripts/ci/store-helper.mjs extension-id <<<'$DEV_KEY') == lcnkfnijlogkgifbfhkcnmndhabnloco ]]"
+TEST_PUB_PEM="$(openssl pkey -in "$work/test-item.pem" -pubout 2>/dev/null)"
+assert "helper: a PEM-wrapped publicKey (Chrome Web Store fetchStatus format) derives the same id" \
+  bash -c "[[ \$(node scripts/ci/store-helper.mjs extension-id <<<'${TEST_PUB_PEM}') == '${TEST_ID}' ]]"
 assert "helper: refuses a key that is not base64 DER" bash -c "! node scripts/ci/store-helper.mjs extension-id <<<'not a key'"
 assert "helper: refuses a service account file without a private key" bash -c "! echo '{\"type\":\"service_account\"}' | node scripts/ci/store-helper.mjs assertion"
 assert "helper: the assertion is a valid RS256 JWT for the chromewebstore scope" bash -c "

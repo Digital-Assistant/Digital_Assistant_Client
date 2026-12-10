@@ -33,8 +33,12 @@ function fail(message) {
 
 const b64url = (buf) => Buffer.from(buf).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
 
-export function extensionId(publicKeyBase64) {
-  const der = Buffer.from(publicKeyBase64.replace(/\s+/g, ""), "base64");
+export function extensionId(publicKeyInput) {
+  const b64 = publicKeyInput
+    .replace(/-----BEGIN [^-]+-----/g, "")
+    .replace(/-----END [^-]+-----/g, "")
+    .replace(/\s+/g, "");
+  const der = Buffer.from(b64, "base64");
   if (der.length < 64) throw new Error("public key too short");
   const hex = createHash("sha256").update(der).digest("hex").slice(0, 32);
   return [...hex].map((c) => String.fromCharCode("a".charCodeAt(0) + parseInt(c, 16))).join("");
