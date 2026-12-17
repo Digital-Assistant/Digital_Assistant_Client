@@ -18,7 +18,7 @@ map. [`README.md`](../../README.md) and [`AGENTS.md`](../../AGENTS.md) hold the 
 | `UDASdk` | `src/main.tsx` | Runs in the page. Mounts the React panel (`src/App.tsx`) in a shadow root once the TEST or PROD choice is known (or after a short timeout) |
 | `UDABackground` | `src/Background.ts` | Service worker. Sign-in, session, and the environment choice |
 | `UDAOptions` | `src/Options.ts` | Script of the options page `public/options.html` |
-| `UDALoad` | `src/InjectSDK.js` | Not in the manifest. Loads `src/AuthService.ts` and `src/main.tsx` directly |
+| `UDALoad` | `src/InjectSDK.js` | Not in the manifest. Entry point for host pages loading the built Client by `<script>`; loads `src/AuthService.ts` and `src/main.tsx` directly |
 
 The content scripts, the background worker and the options page are declared in
 [`public/manifest.json`](../../public/manifest.json). Changes to it need the owner's approval
@@ -44,6 +44,18 @@ Public build-time keys come from `environments/<build>.env`. The key list is `en
 `scripts/build-env.js` reads both, and `webpack.config.js` inlines the values with `DefinePlugin`.
 `src/config/buildConfig.ts` exposes them to the code. Secret keys stay empty:
 `scripts/ci/check-env-keys.sh` (run by `scripts/ci/package-extension.sh` in CI) fails the build otherwise.
+
+## Distribution channels
+
+The built Client reaches users in two ways (cross-repository decision: [workspace ADR 0003][workspace-adr-0003]):
+
+- **Browser extension stores** (Chrome today; Firefox, Edge and Safari planned): each store's review queue and
+  auto-update schedule rolls out updates over days to weeks, so multiple Client versions run against the Server at once.
+- **UDAN-hosted `<script>` bundle:** host pages load the latest built Client directly (`UDALoad` / `dist`), which
+  embeds the latest SDK. Every host page updates at once on deploy, so TEST-before-PROD is the safeguard rather than
+  versioned URLs.
+
+[workspace-adr-0003]: https://github.com/Digital-Assistant/udan-workspace/blob/dev/docs/adr/0003-distribution-channels-and-release-decoupling.md
 
 ## The SDK dependency
 
