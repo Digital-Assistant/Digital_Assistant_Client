@@ -180,6 +180,8 @@ For the store listing and the privacy notice (the owner submits; draft text in `
 
 ## CI and releases
 
+How LOCAL, TEST and PROD differ, and how a build is promoted from one to the next: [`docs/release-and-environments.md`](docs/release-and-environments.md).
+
 Branch from `dev` and open a PR into `dev`; the PR title must be a [Conventional Commit](https://www.conventionalcommits.org/) (`feat: ...`, `fix: ...`) because it becomes the squash commit and drives the changelog.
 
 **Build once.** Every CI run builds the extension once and packs it into one zip, the extension's equivalent of an image digest. Testers and later the store get exactly that zip, never a rebuild. Scripts and details: `scripts/ci/README.md`.
