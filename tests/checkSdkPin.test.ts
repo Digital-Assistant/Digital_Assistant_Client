@@ -101,11 +101,20 @@ function failLines(out: string): string[] {
     return out.split("\n").filter((l) => l.startsWith("FAIL:"));
 }
 
-test("the real repo pin passes at tier test and tier prod", () => {
+// A `-dev.` prerelease pin is allowed on `dev` for TEST (SDK ADR 0007) and the PROD tier must refuse it,
+// so the expectation follows the real pin: a release passes both tiers, a prerelease passes test only.
+test("the real repo pin passes at tier test, and at tier prod unless it is a prerelease", () => {
+    const pin = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8")).dependencies[SDK] as string;
+    const isPrerelease = pin.includes("-");
     for (const tier of ["test", "prod"]) {
         const r = run(["--tier", tier, "--root", repoRoot]);
-        assert.equal(r.status, 0, r.out);
-        assert.match(r.stdout, new RegExp(`^PASS: ${SDK}@\\S+ \\(${tier}\\)$`, "m"));
+        if (tier === "prod" && isPrerelease) {
+            assert.equal(r.status, 1, r.out);
+            assert.match(r.stdout, /^FAIL: tier prod refuses a prerelease SDK version/m);
+        } else {
+            assert.equal(r.status, 0, r.out);
+            assert.match(r.stdout, new RegExp(`^PASS: ${SDK}@\\S+ \\(${tier}\\)$`, "m"));
+        }
     }
 });
 
