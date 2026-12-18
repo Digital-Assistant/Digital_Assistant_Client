@@ -83,8 +83,8 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -euo pipefail
-          tier=test
-          if [[ "$EVENT" == pull_request && "$BASE_REF" == master ]]; then tier=prod; fi
+          tier="test"
+          if [[ "$EVENT" == pull_request && "$BASE_REF" == master ]]; then tier="prod"; fi
           scripts/ci/check-sdk-pin.sh --tier "$tier"
       # Public build-time values only, from repository variables. Never map a secret here:
       # every value is inlined into the public extension. Unset variables give empty keys
