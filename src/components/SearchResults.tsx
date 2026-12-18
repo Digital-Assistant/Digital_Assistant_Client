@@ -7,12 +7,12 @@ import { fetchSearchResults, fetchRecord, fetchDomain, CONFIG, getRowObject, Sto
 import { generateShareUrl } from "../util";
 import { useAuth } from "../contexts/AuthContext";
 
-// Define interface for recording data
+// A search result as the list needs it. Structural on purpose: the SDK's
+// `SequenceList` (SDK dev and later) and the untyped result of SDK 0.15.0 both fit.
 interface Recording {
-  id: string; // Ensure this matches API response
-  status: string;
-  name: string;
-  // Add other properties as needed based on API response
+  id?: number | string;
+  name?: string | null;
+  [key: string]: unknown;
 }
 
 // Define props interface
