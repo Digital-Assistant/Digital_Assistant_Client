@@ -22,8 +22,9 @@ environments/*
 # Misc
 npm-debug.log*
 
-# Local planning artefacts (not committed)
-artefacts/
+# Local planning artefacts (directory tracked via .gitkeep, contents not committed)
+artefacts/*
+!artefacts/.gitkeep
 
 # Local symlink (not committed)
 UDAN-Core
