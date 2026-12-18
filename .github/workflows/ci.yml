@@ -74,6 +74,18 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           package-manager-cache: false
       - run: npm ci
+      # SDK pin guard (scripts/ci/check-sdk-pin.sh): exact version, registry.npmjs.org only, no
+      # UDAN_SDK_PATH. A pull request into master is a release PR, so it gets the PROD tier (no
+      # -dev. prerelease) and fails here, before the merge. Everything else gets the TEST tier.
+      - name: Check the SDK pin
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          tier="test"
+          if [[ "$EVENT" == pull_request && "$BASE_REF" == master ]]; then tier="prod"; fi
+          scripts/ci/check-sdk-pin.sh --tier "$tier"
       # Public build-time values only, from repository variables. Never map a secret here:
       # every value is inlined into the public extension. Unset variables give empty keys
       # (fork PRs get none; that is fine). Names: scripts/ci/generate-env.sh --print-names.

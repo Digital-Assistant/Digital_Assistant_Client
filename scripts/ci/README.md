@@ -9,6 +9,7 @@ flowchart LR
         CI["ci.yml<br/>PR and push to dev"]
         DT["deploy-test.yml<br/>manual, dev only"]
         RS["release-store.yml<br/>manual, dev only"]
+        RL["release.yml<br/>push to master"]
     end
     subgraph SC["scripts/ci"]
         GE["generate-env.sh"]
@@ -22,10 +23,13 @@ flowchart LR
         SM["smoke-extension.sh<br/>+ smoke-extension.mjs"]
         SR["store-release.sh<br/>+ store-helper.mjs"]
         TR["test-store-release.sh"]
+        SP["check-sdk-pin.sh"]
     end
     BE["scripts/build-env.js<br/>schema and env loader"]
     WP["webpack.config.js<br/>DefinePlugin"]
-    CI --> GE & PE & CS & TS & TR & LW
+    CI --> GE & PE & CS & TS & TR & LW & SP
+    RL -- "tier prod, repo pin" --> SP
+    RS -- "tier prod, shipped build-info.json" --> SP
     PE --> CK
     PE -. "store zips" .-> CS
     PE -- "npm run build:prod" --> WP
@@ -45,6 +49,7 @@ flowchart LR
 | Script | Called by | What it does |
 |---|---|---|
 | `generate-env.sh` | `ci.yml` job `build` | Writes `environments/production.env` (or `--build NAME`) from environment variables. Each key of `environments/env.example` is read from its UPPER_SNAKE name (`baseProdURL` from `BASE_PROD_URL`). In CI those are Actions **variables** (organization level, shared with the SDK repo), never secrets. Refuses to overwrite a local file unless `--force` (or `CI=true`). `--print-names` lists the variable names. |
+| `check-sdk-pin.sh --tier test\|prod [--build-info FILE] [--verify-signatures] [--root DIR]` | `ci.yml` job `build` (tier `prod` on a pull request into `master`, else `test`), `release.yml` job `sdk-pin` (tier `prod`, before Release Please), `release-store.yml` job `check` (`tier=prod` only: `--tier prod --build-info <build-info.json of the downloaded build> --verify-signatures`, before any upload) | Guard for the SDK pin (`@udan/digital-assistant-sdk`). Fails (exit 1, one `FAIL:` line per problem, all printed) when: the `package.json` spec is not an exact `MAJOR.MINOR.PATCH` with an optional `-prerelease` (ranges, tags, `file:`, `link:`, git, URLs, paths and `npm:` aliases are refused); the lock version differs from the spec; `resolved` does not start with `https://registry.npmjs.org/@udan/digital-assistant-sdk/-/`; `UDAN_SDK_PATH` is set (the local alias is for development builds only); tier `prod` and the version is a prerelease (tier `test` accepts a `-dev.` prerelease); or `--verify-signatures` fails. Default source: `package.json` plus `package-lock.json` in `--root` (default: the repo root). With `--build-info` it reads `sdk.version`, `sdk.resolved` and `sdk.integrity` of a built extension instead and does not read `package.json`: the shipped build is the truth. `--verify-signatures` needs the network: in `package.json` mode it runs `npm audit signatures` in `--root` (after `npm ci --ignore-scripts`); in `--build-info` mode it needs only Node: `npm view <pkg>@<version> dist.integrity` must equal `sdk.integrity` and `dist.attestations` (npm provenance) must not be empty. Exit 2 on wrong usage. Prints `PASS: <pkg>@<version> (<tier>)`; never echoes a bad spec or URL. Tests: `tests/checkSdkPin.test.ts` (run by `npm test`; fixtures made in a temp directory, a stub `npm` on `PATH`, no network). Try it: `scripts/ci/check-sdk-pin.sh --tier prod`. |
 | `check-env-keys.sh` | `package-extension.sh` | Fails if the env file is missing a schema key or gives a secret key a value, if `src/` reads a `process.env.<name>` outside the schema (`NODE_ENV` is fine), or if `src/` names a secret key (`keycloakClientSecret`, `profanityKey`, `googleTranslateApiKey`, `googleAnalyticsSecretKey`, `clientSecret`). Prints key names, never values. |
 | `package-extension.sh` | `ci.yml` job `build` | Runs the env check, a clean `npm run build:prod`, stamps the **built** `dist/manifest.json` (`version` = `X.Y.Z.<run number>`, `version_name` = `X.Y.Z (<sha7>) run <run number>.<attempt> cfg <config hash>`, X.Y.Z from `package.json`; the attempt is `GITHUB_RUN_ATTEMPT`, default 1; the config hash is `node scripts/build-env.js <build> --hash`), writes `dist/build-info.json`, then `out/udan-extension-<version>.zip` (deterministic), `out/build-info.json` and `out/SHA256SUMS`. Options: `--run-number N`, `--sha SHA`, `--no-build`, `--store`, `--dist-dir DIR` and `--out-dir DIR` (the last two only with `--no-build`, for tests on a fixture). With `--store` it also writes `udan-extension-<version>-store-test.zip` and `-store-prod.zip` from the same `dist/` (see "The store zips") and adds their lines to `SHA256SUMS`. |
 | `check-store-zip.sh [--require-keys k1,k2] ZIP [ZIP2]` | `ci.yml` job `build` | Checks a store zip (no manifest `key`, versions, `tier.json`, name, secret key names, baked-key booleans, `SHA256SUMS` line) and, given a TEST and a PROD zip, that every file except the allowed ones is byte-identical. Prints pass/FAIL, booleans and hashes only. Exit 1 on any failure. |

@@ -170,6 +170,28 @@ jobs:
           github-token: ${{ github.token }}
           path: build
 
+      # PROD guard: the SDK inside the build that would be shipped must be an exact, non-prerelease
+      # version from registry.npmjs.org, with an integrity and npm provenance that match the registry.
+      # It reads the build-info.json of the downloaded build (this job checks out dev, not the build's
+      # commit, so there is no install and no `npm audit`). Needs only Node and the network. The
+      # release job needs this job, so a failure blocks the upload.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: ${{ inputs.tier == 'prod' }}
+        with:
+          node-version: "22"
+          package-manager-cache: false
+
+      - name: Check the SDK pin of the build (PROD only)
+        if: ${{ inputs.tier == 'prod' }}
+        run: |
+          set -euo pipefail
+          mapfile -t found < <(find build -name build-info.json)
+          if (( ${#found[@]} != 1 )); then
+            echo "::error::expected exactly one build-info.json in build/, found ${#found[@]}"
+            exit 1
+          fi
+          scripts/ci/check-sdk-pin.sh --tier prod --build-info "${found[0]}" --verify-signatures
+
       # Item ids and the publisher id are variables, not secrets; the TEST item id is never printed.
       - name: Dry run of the release
         env:

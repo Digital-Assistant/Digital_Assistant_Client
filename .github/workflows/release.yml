@@ -13,8 +13,28 @@ permissions: {}
 # RELEASE_APP_PRIVATE_KEY). Nothing is published: this only opens release PRs and tags.
 
 jobs:
+  # Late safety net: the PR check in ci.yml is the main gate. A release is only cut when the SDK pin
+  # on master is exact, non-prerelease and from registry.npmjs.org (scripts/ci/check-sdk-pin.sh).
+  sdk-pin:
+    name: SDK pin guard (prod)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Check the SDK pin at the PROD tier
+        run: scripts/ci/check-sdk-pin.sh --tier prod
+
   release-please:
     name: Release Please
+    needs: sdk-pin
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:

@@ -9,6 +9,7 @@ const CopyPlugin = require("copy-webpack-plugin");
 const CssMinimizerPlugin = require("css-minimizer-webpack-plugin");
 const TerserPlugin = require("terser-webpack-plugin");
 const { defineEntries } = require("./scripts/build-env");
+const { sdkAlias } = require("./scripts/sdk-alias");
 
 // adding custom styleloader functionality to inject css styles into shadow dom
 const customStyleLoader = {
@@ -35,10 +36,15 @@ module.exports = (env, argv) => {
         console.warn(`[env] ${path.relative(__dirname, buildEnv.file)} not found: all build-time keys are empty (copy environments/env.example).`);
     }
 
+    // Local SDK checkout (UDAN_SDK_PATH): development builds only; {} when unset.
+    const localSdkAlias = sdkAlias({ build: env.build, clientRoot: __dirname });
+
     const webpackConfig = {
         cache: {
             type: 'filesystem',
-            buildDependencies: { config: [__filename, require.resolve("./scripts/build-env")] },
+            buildDependencies: {
+                config: [__filename, require.resolve("./scripts/build-env"), require.resolve("./scripts/sdk-alias")],
+            },
         },
         entry: {
             UDAHeaders: "./src/Headers.js",
@@ -112,6 +118,7 @@ module.exports = (env, argv) => {
             alias: {
                 process: "process/browser",
                 utils: path.resolve(__dirname, "./src/config/index"),
+                ...localSdkAlias,
             },
             fallback: { fs: false },
         },

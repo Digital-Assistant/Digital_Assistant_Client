@@ -1,6 +1,6 @@
 # Digital Assistant Client (UDAN)
 
-Browser extension UI for the Universal Digital Assistant Network. The core logic comes from the published SDK, `@udan/digital-assistant-sdk` (source: https://github.com/Digital-Assistant/Digital-Assistant-SDK), so no local SDK checkout is needed.
+Browser extension UI for the Universal Digital Assistant Network. The core logic comes from the published SDK, `@udan/digital-assistant-sdk` (source: https://github.com/Digital-Assistant/Digital-Assistant-SDK), so no local SDK checkout is needed to build it. To try an SDK change inside the extension, see "Trying an SDK change".
 
 This repo is part of UDAN. The full multi-repository setup (infrastructure, Server, SDK, Client) is in the udan-workspace repository: <https://github.com/Digital-Assistant/udan-workspace>. This repo also works on its own.
 
@@ -103,10 +103,22 @@ Then load `dist/` unpacked as above, or run `scripts/ci/package-extension.sh` to
 The CI sanity check is unauthenticated. To exercise the whole flow against a local backend (no secrets in the repo, no committed flags):
 
 1. Start the backend (Server `README`, "Run locally") and note its `/api` URL and the realm/client id the SDK must use.
-2. Build the SDK you want to test (`npm pack` in the SDK repo, see its `RELEASE_PROCESS.md`) and install the tarball without touching `package.json`: `npm install --no-save <sdk>.tgz`. A later `npm ci` reinstalls the pinned npm version, so install the tarball again after it. Check with `npm ls @udan/digital-assistant-sdk`.
+2. Bring the SDK you want to test into the build without touching `package.json`: use the local alias or a tarball, see "Trying an SDK change" below. Check with `npm ls @udan/digital-assistant-sdk`.
 3. `npm run build:dev` with a local env file, then load `build/` unpacked (`chrome://extensions`).
 4. For automation use Playwright Chromium with the extension loaded in a persistent profile (`scripts/ci/smoke-extension.mjs` is the pattern) and stub `chrome.identity.getProfileUserInfo` in the service worker, so the Google sign-in needs no real account. For the Keycloak sign-in stub `chrome.identity.launchWebAuthFlow` instead (the runner's `keycloak-pkce` driver, next section).
 5. Test the Keycloak sign-in (no secret anywhere): put `keycloakPublicClientId=udan-extension` (and an empty `keycloakIdpHint=`: the worker then sends `google`, which a local realm without a Google IdP ignores) in your gitignored `environments/local.env`; register the redirect URI of the pinned id, `https://lcnkfnijlogkgifbfhkcnmndhabnloco.chromiumapp.org/*`, and the web origin `chrome-extension://lcnkfnijlogkgifbfhkcnmndhabnloco` on the local `udan-extension` client (the workspace realm file and `./udan up infra` do both); build; load `build/` unpacked. The panel shows "Sign in with Google"; the button opens Keycloak's page (or Google, where the realm has that IdP) in a window, with or without a Chrome profile signed in. `npm run e2e:behaviour -- --auth keycloak-pkce` does the same unattended (next sections). The old Chrome identity path (kept until PK15) still needs `clientSecret` for the token service in an untracked local build; never share or upload such a build.
+
+### Trying an SDK change
+
+The Client takes the SDK from npm at an exact version. Three loops let you run an SDK change in the extension before it is released (decision: [ADR 0002](docs/adr/0002-local-sdk-alias-and-sdk-pin-guard.md)):
+
+**(a) Local alias, fastest.** In the SDK checkout run its `npm start` (watch build). In this repo run `UDAN_SDK_PATH=../Digital-Assistant-SDK npm start` (or `npm run build:dev` with the variable set), then reload the unpacked extension. Only a development build accepts the variable: `build:prod`, `build:qa` and any build with `CI` set fail with a message. React and the libraries both repos use resolve to this repo's `node_modules`, so there is one copy of each.
+
+**(b) SDK CI tarball.** From the udan-workspace repository, `./udan sdk try` installs the tarball that SDK CI built for a run or a pull request. By hand: download the tarball and run `npm install --no-save <sdk>.tgz`. `package.json` and the lockfile do not change. `npm ci` goes back to the pinned npm version, so install the tarball again after each `npm ci`.
+
+**(c) npm `-dev.` prerelease, for TEST.** A maintainer dispatches the SDK prerelease workflow from the SDK `dev` branch; it publishes `<next>-dev.<run>.<sha>` under the npm tag `dev` (SDK ADR 0007). Pin that exact version in `package.json` and the lockfile in a pull request into `dev`, wait for the build, then run `Deploy to TEST`. The prerelease pin must be replaced by a released SDK version before a PROD release.
+
+Nothing local is ever committed: committed Client code always takes the SDK from npm at an exact version, and `scripts/ci/check-sdk-pin.sh` enforces it (exact version, `registry.npmjs.org` only, no `UDAN_SDK_PATH`; with `--tier prod` also no prerelease and, with `--verify-signatures`, a valid npm signature). A build made with (a) or (b) is a test aid only and is never a build to release.
 
 Behaviour checklist (all 14 pass on `dev` with the current SDK against a local backend). `npm run e2e:behaviour` runs it, see the next section.
 
@@ -169,6 +181,8 @@ For the store listing and the privacy notice (the owner submits; draft text in `
 
 ## CI and releases
 
+How LOCAL, TEST and PROD differ, and how a build is promoted from one to the next: [`docs/release-and-environments.md`](docs/release-and-environments.md).
+
 Branch from `dev` and open a PR into `dev`; the PR title must be a [Conventional Commit](https://www.conventionalcommits.org/) (`feat: ...`, `fix: ...`) because it becomes the squash commit and drives the changelog.
 
 **Build once.** Every CI run builds the extension once and packs it into one zip, the extension's equivalent of an image digest. Testers and later the store get exactly that zip, never a rebuild. Scripts and details: `scripts/ci/README.md`.
@@ -227,7 +241,9 @@ scripts/ci/test-store-packaging.sh                                     # fixture
 
 **Roll back TEST.** Run `Deploy to TEST` on `dev` with `version` set to the previous build (for example `1.1.0.11`; the version is in the earlier prerelease's name and in each CI run summary). `test-current` moves back to that build, the sanity job runs again, and testers reinstall from `test-current`. It works while that build's CI artifact is still kept (90 days). In the release notes of a rollback the "changes since" link compares newer to older and reads as empty; ignore it.
 
-**Bumping the SDK.** The Client pins `@udan/digital-assistant-sdk` to an exact version (`package.json` and lockfile). To try a new SDK: PR with the new pin into `dev`, wait for the build, run `Deploy to TEST`, test. Only after that passes does the SDK maintainer move npm `latest` (SDK `RELEASE_PROCESS.md`, "Promotion and rollback"). The SDK version of every build is in `build-info.json` and in the release notes.
+**Bumping the SDK.** The Client pins `@udan/digital-assistant-sdk` to an exact version (`package.json` and lockfile). To try a new SDK: PR with the new pin into `dev` (a `-dev.` prerelease is allowed here, see "Trying an SDK change"), wait for the build, run `Deploy to TEST`, test. Only after that passes does the SDK maintainer move npm `latest` (SDK `RELEASE_PROCESS.md`, "Promotion and rollback"). The SDK version of every build is in `build-info.json` and in the release notes.
+
+**SDK pin guard for PROD.** `scripts/ci/check-sdk-pin.sh` lets only an exact, non-prerelease SDK from `registry.npmjs.org` reach PROD. `ci.yml` runs it with `--tier test` on every build, and with `--tier prod` on a pull request into `master`, so a `dev` to `master` release PR fails CI while the pin is a prerelease. `release.yml` runs `--tier prod` on the repo pin. `Release to Chrome Web Store` with `tier=prod` runs it automatically, with `--verify-signatures`, on the `build-info.json` of the build it ships, before any upload. No workflow in this repo deploys the hosted `<script>` bundle (`UDALoad`, `dist`) to PROD: before that deploy, run `scripts/ci/check-sdk-pin.sh --tier prod --build-info <build-info.json of that build> --verify-signatures`.
 
 **Sanity check.** The `Sanity check TEST` job runs `scripts/ci/smoke-extension.sh` (details in `scripts/ci/README.md`); you can run it on a laptop with the same zip.
 

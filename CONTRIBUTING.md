@@ -22,6 +22,15 @@ The repo has no commit hooks. The checks below run in CI, so run them yourself b
    - `npm run build:prod` (build)
 4. Update the docs in the same change when it alters behaviour or a decision.
 
+## Trying an SDK change
+
+To run an SDK change in the extension without an SDK release, use one of the three loops in
+[`README.md`](README.md), "Trying an SDK change": `UDAN_SDK_PATH=<SDK checkout> npm start` (development builds only),
+an SDK CI tarball (`npm install --no-save`), or a `-dev.` prerelease pinned in a pull request for TEST. Never commit
+a local pin (`file:`, `link:`, a path) or set `UDAN_SDK_PATH` in a workflow. `scripts/ci/check-sdk-pin.sh` checks the
+pin in CI, and a PROD release also needs a released, non-prerelease SDK
+([ADR 0002](docs/adr/0002-local-sdk-alias-and-sdk-pin-guard.md)).
+
 CI also runs more checks (for example gitleaks, a workflow lint, the store packaging and release tests, and a
 report-only `npm audit`). The list and the scripts are in
 [`scripts/ci/README.md`](scripts/ci/README.md).
@@ -43,5 +52,6 @@ report-only `npm audit`). The list and the scripts are in
 - Secret keys must have no value in any env file. `scripts/ci/check-env-keys.sh` (run by `scripts/ci/package-extension.sh` in CI) fails the build otherwise.
   The key list is in [`AGENTS.md`](AGENTS.md), "Public-repo rule".
 - Backend URLs reach the build only as Actions variables or from a gitignored `environments/<build>.env`.
+- The SDK comes from npm at an exact version (`package.json` and the lockfile). Only a pull request changes the pin.
 - Manifest changes (permissions, `action`, `options_ui`, `key`) need the owner's approval.
 - Do not edit the files in `docs/agentic-readiness-report/`. They are a point-in-time audit record.
