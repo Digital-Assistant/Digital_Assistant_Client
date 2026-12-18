@@ -59,8 +59,21 @@ The built Client reaches users in two ways (cross-repository decision: [workspac
 
 ## The SDK dependency
 
-The extension imports the SDK from npm. There is no local link to an SDK checkout. The SDK holds the core logic;
-this repository supplies the browser parts: the content scripts, the worker and the panel UI.
+The extension imports the SDK from npm. Committed code always takes it from npm at an exact version, and
+`scripts/ci/check-sdk-pin.sh` enforces that. The SDK holds the core logic; this repository supplies the browser parts:
+the content scripts, the worker and the panel UI.
+
+Three ways bring an SDK change into a build while it is tried (decision: [ADR 0002](../adr/0002-local-sdk-alias-and-sdk-pin-guard.md);
+steps: [`README.md`](../../README.md), "Trying an SDK change"):
+
+- **Local alias.** `UDAN_SDK_PATH` makes `scripts/sdk-alias.js` point webpack at an SDK checkout, in a development
+  build or `npm start` only. A production or qa build, or a build with `CI` set, refuses it.
+- **CI tarball.** An SDK CI tarball installed with `npm install --no-save` replaces the package in `node_modules`
+  until the next `npm ci`.
+- **npm `dev` prerelease.** A `-dev.` version pinned in a pull request goes to TEST. The PROD guard refuses it.
+
+The PROD guard runs `check-sdk-pin.sh --tier prod` in `release.yml`, on a pull request into `master`, and in
+`release-store.yml` (`tier=prod`) on the `build-info.json` of the shipped build, with signature verification.
 
 ```mermaid
 flowchart LR
@@ -69,7 +82,7 @@ flowchart LR
     Panel["Page scripts<br/>UDAHeaders, UDASdk"]
     BG["Background worker<br/>UDABackground"]
     Opt["Options page<br/>UDAOptions"]
-    SDK["npm SDK"]
+    SDK["npm SDK (exact pin)"]
     Page --- CS
     CS -->|adds script tags| Panel
     CS <-->|runtime messages| BG

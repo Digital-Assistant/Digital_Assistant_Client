@@ -7,3 +7,4 @@ one. Number it as the highest number used, plus one.
 | --- | --- | --- |
 | [0000](0000-template.md) | Template | The four sections every record has |
 | [0001](0001-defer-babel-8.md) | Stay on Babel 7 until babel-loader supports Babel 8 | Dependabot ignores `@babel/*` major bumps; the Babel 8 config rewrite is parked on a branch |
+| [0002](0002-local-sdk-alias-and-sdk-pin-guard.md) | Try an SDK change through a local alias and guard the SDK pin | `UDAN_SDK_PATH` alias for development builds only; `check-sdk-pin.sh` lets only an exact, signed, non-prerelease npm SDK reach PROD; a `-dev.` pin is allowed for TEST |
