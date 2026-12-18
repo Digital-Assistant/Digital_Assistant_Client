@@ -24,6 +24,7 @@ Browser extension UI (Chrome, Manifest V3) for the Universal Digital Assistant N
 - Manifest changes (permissions, `action`, `options_ui`, `key`) need the owner's OK. `key` in `public/manifest.json` is the public half of the dev/TEST key pair (owner OK 2026-10-29): it pins the extension id `lcnkfnijlogkgifbfhkcnmndhabnloco`, and so the Keycloak redirect URI. The private key never enters the repo. A store upload must drop `key`. Firefox is not supported.
 
 ## Branches, releases, rollback
+- LOCAL, TEST and PROD differences: docs/release-and-environments.md
 - **Distribution channels and blast radius** (see workspace [ADR 0003](https://github.com/Digital-Assistant/udan-workspace/blob/dev/docs/adr/0003-distribution-channels-and-release-decoupling.md)): this repo ships through **two** channels.
   1. **Browser extension stores** (Chrome today; Firefox, Edge and Safari planned): each store reviews and auto-updates users over days to weeks, so old versions stay live alongside new ones.
   2. **Hosted `<script>` bundle** (`UDALoad` / `dist` on the UDAN-hosted static site): host pages always load the latest built Client (never the SDK directly), so **every host page updates at once** on deploy. A broken PROD deploy breaks all host pages immediately; the safeguard is TEST-before-PROD, not versioned URLs.
