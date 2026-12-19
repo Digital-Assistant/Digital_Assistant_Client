@@ -15,6 +15,6 @@
     "tests/**",
     "*.js"
   ],
-  "ignoreDependencies": ["buffer", "tailwindcss"],
+  "ignoreDependencies": ["buffer", "tailwindcss", "@types/chrome"],
   "rules": { "exports": "warn", "types": "warn", "duplicates": "warn" }
 }
