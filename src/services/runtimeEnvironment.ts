@@ -23,6 +23,12 @@ import {
     type EnvironmentChoice,
     type EnvironmentSource,
 } from '../config/runtimeEnvironment';
+import {
+    CONTENT_EVENT,
+    PAGE_EVENT,
+    PANEL_EVENT,
+    WORKER_ACTION,
+} from '../messaging/contract';
 
 const pageSetKeys = new Set<string>();
 const appliedKeys = new Set<string>();
@@ -82,7 +88,7 @@ function installPageWrapper() {
         sync();
         if (pageSetKeys.has('environment')) {
             document.dispatchEvent(
-                new CustomEvent('UDAPageEnvironment', {
+                new CustomEvent(PAGE_EVENT.PAGE_ENVIRONMENT, {
                     detail: { data: getEffectiveEnvironment() },
                     bubbles: false,
                     cancelable: false,
@@ -96,7 +102,7 @@ function installPageWrapper() {
 function fireReady() {
     globalThis.UDASdkIsReady = true;
     window.dispatchEvent(
-        new CustomEvent('UDASdkReady', {
+        new CustomEvent(PANEL_EVENT.SDK_READY, {
             detail: {
                 environment: getEffectiveEnvironment(),
                 source: getEnvironmentSource(),
@@ -136,19 +142,22 @@ export function initRuntimeEnvironment(timeoutMs = 3000): Promise<void> {
             );
             settle();
         }, timeoutMs);
-        document.addEventListener('UDAEnvironmentData', (event: Event) => {
-            const data = (event as CustomEvent).detail?.data;
-            const environment = normalizeEnvironment(data?.environment);
-            if (environment) {
-                backendChoice = { environment, source: data.source };
-                tierStamp = normalizeEnvironment(data.tierStamp);
-                if (settled) sync(); // a later change (options override): AppConfig fires UDAConfigUpdated
-            }
-            settle();
-        });
+        document.addEventListener(
+            CONTENT_EVENT.ENVIRONMENT_DATA,
+            (event: Event) => {
+                const data = (event as CustomEvent).detail?.data;
+                const environment = normalizeEnvironment(data?.environment);
+                if (environment) {
+                    backendChoice = { environment, source: data.source };
+                    tierStamp = normalizeEnvironment(data.tierStamp);
+                    if (settled) sync(); // a later change (options override): AppConfig fires UDAConfigUpdated
+                }
+                settle();
+            },
+        );
         document.dispatchEvent(
-            new CustomEvent('UDAGetEnvironment', {
-                detail: { data: 'UDAGetEnvironment' },
+            new CustomEvent(PAGE_EVENT.GET_ENVIRONMENT, {
+                detail: { data: WORKER_ACTION.GET_ENVIRONMENT },
                 bubbles: false,
                 cancelable: false,
             }),

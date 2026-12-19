@@ -16,6 +16,13 @@ import {
     CustomConfig,
     AppConfig,
 } from '@udan/digital-assistant-sdk';
+import {
+    ALERT_CODE,
+    CONTENT_EVENT,
+    PAGE_EVENT,
+    PANEL_EVENT,
+    WORKER_ACTION,
+} from './messaging/contract';
 
 updateBrowserPlugin(false);
 updateSessionName('web');
@@ -32,30 +39,34 @@ global.UDAPluginSDK = AppConfig;
 global.UDAGlobalConfig = CustomConfig;
 
 // Clearing user session in case if the id gets changed
-on('UDAClearSessionData', async () => {
+on(PANEL_EVENT.CLEAR_SESSION_DATA, async () => {
     await UDAStorageService.remove(UDASessionName);
 });
 
 // listening to the requests that is sent by the sdk.
-on('RequestUDASessionData', async (data: any) => {
+on(PAGE_EVENT.REQUEST_SESSION_DATA, async (data: any) => {
     let action = data.detail.data;
     if (
-        action === 'getusersessiondata' &&
+        action === WORKER_ACTION.GET_USER_SESSION_DATA &&
         global.UDAGlobalConfig.realm !== 'UDAN'
     ) {
         let storedSessionData = await UDAStorageService.get(UDASessionName);
         //	check for change in id
         await UDACheckUserSessionData(storedSessionData);
     } else {
-        await UDASendSessionData(sessionData, 'UDAAlertMessageData', 'login');
+        await UDASendSessionData(
+            sessionData,
+            CONTENT_EVENT.ALERT_MESSAGE_DATA,
+            ALERT_CODE.LOGIN,
+        );
     }
 });
 
-on('CreateUDASessionData', async (data) => {
+on(PAGE_EVENT.CREATE_SESSION_DATA, async (data) => {
     await keyCloakStore(sessionData, data.detail.data);
 });
 
-on('UDAGetNewToken', async (data) => {
+on(PAGE_EVENT.GET_NEW_TOKEN, async (data) => {
     let storedSessionData = await UDAStorageService.get(UDASessionName);
     //	check for change in id
     await UDACheckUserSessionData(storedSessionData, false, true);
@@ -108,8 +119,8 @@ export const UDACheckUserSessionData = async (
         } else {
             await UDASendSessionData(
                 sessionData,
-                'UDAAlertMessageData',
-                'login',
+                CONTENT_EVENT.ALERT_MESSAGE_DATA,
+                ALERT_CODE.LOGIN,
             );
         }
     } else if (
@@ -129,7 +140,11 @@ export const UDACheckUserSessionData = async (
                 : 'unknown';
         await UDABindAuthenticatedAccount(sessionData, renewToken);
     } else if (global.UDAAuthConfig.id === '') {
-        await UDASendSessionData(sessionData, 'UDAAlertMessageData', 'login');
+        await UDASendSessionData(
+            sessionData,
+            CONTENT_EVENT.ALERT_MESSAGE_DATA,
+            ALERT_CODE.LOGIN,
+        );
     }
 };
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PANEL_EVENT } from '../messaging/contract';
 
 const currentEnvironment = (): string =>
     String(window.UDAGlobalConfig?.environment ?? 'PROD').toUpperCase();
@@ -9,12 +10,12 @@ export function EnvironmentBadge({ className = '' }: { className?: string }) {
 
     useEffect(() => {
         const update = () => setEnvironment(currentEnvironment());
-        window.addEventListener('UDAConfigUpdated', update);
-        window.addEventListener('UDASdkReady', update);
+        window.addEventListener(PANEL_EVENT.CONFIG_UPDATED, update);
+        window.addEventListener(PANEL_EVENT.SDK_READY, update);
         update();
         return () => {
-            window.removeEventListener('UDAConfigUpdated', update);
-            window.removeEventListener('UDASdkReady', update);
+            window.removeEventListener(PANEL_EVENT.CONFIG_UPDATED, update);
+            window.removeEventListener(PANEL_EVENT.SDK_READY, update);
         };
     }, []);
 

@@ -62,6 +62,12 @@ import {
 } from './config/runtimeEnvironment';
 import { getTierStamp } from './config/tierStamp';
 import { describeError } from './util/describeError';
+import {
+    ALERT_CODE,
+    TAB_ACTION,
+    WORKER_ACTION,
+    type AlertCode,
+} from './messaging/contract';
 
 // Initialize browser variables
 const browserVar = getBrowserVar();
@@ -160,7 +166,7 @@ anyBrowser.storage?.onChanged?.addListener((changes: any, area: string) => {
                 if (tab.id !== undefined) {
                     Promise.resolve(
                         anyBrowser.tabs.sendMessage(tab.id, {
-                            action: 'UDAEnvironmentChanged',
+                            action: TAB_ACTION.ENVIRONMENT_CHANGED,
                             data: environmentInfo(),
                         }),
                     ).catch(() => {});
@@ -182,13 +188,86 @@ interface WorkerRequest {
     data?: unknown;
 }
 
+/** One handler for each worker action; the extra keys of its result join `{ success: true }`. */
+type WorkerHandler = (
+    request: WorkerRequest,
+    tabId: number | undefined,
+) => Promise<Record<string, unknown> | void>;
+
+/** `getusersessiondata` and `UDAGetNewToken` share this logic (`UDAGetNewToken` forces a token refresh). */
+const handleSessionRequest: WorkerHandler = async (request, tabId) => {
+    if (
+        await resumeKeycloakSession(
+            tabId,
+            request.action === WORKER_ACTION.GET_NEW_TOKEN,
+        )
+    )
+        return;
+    if (keycloakSettings() && !chromeIdentityCanSignIn()) {
+        // the Chrome identity flow cannot finish without the secret: signed out (session key
+        // only, as for a signed-out profile) until the Sign-in button runs the Keycloak sign-in
+        if (!sessionData.sessionKey)
+            sessionData = await UDAGetSessionKey(sessionData);
+        await sendToTab(tabId, TAB_ACTION.ALERT_MESSAGE_DATA, ALERT_CODE.LOGIN);
+        return;
+    }
+    await legacySession(request.action);
+};
+
+/**
+ * The handlers by action. A `Map`, not a plain object: `get('constructor')` is `undefined`.
+ * `UDAGetEnvironment` is not here: the listener answers it before any other work.
+ */
+const workerHandlers = new Map<string, WorkerHandler>([
+    [WORKER_ACTION.GET_USER_SESSION_DATA, handleSessionRequest],
+    [WORKER_ACTION.GET_NEW_TOKEN, handleSessionRequest],
+    [
+        WORKER_ACTION.SIGN_IN,
+        // the user pressed Sign in: the only place a sign-in window may open
+        async (_request, tabId) => {
+            await signIn(tabId, false);
+        },
+    ],
+    [
+        WORKER_ACTION.SIGN_IN_KEYCLOAK,
+        async (_request, tabId) => {
+            await signIn(tabId, true);
+        },
+    ],
+    [
+        WORKER_ACTION.SIGN_OUT,
+        async () => {
+            await signOut();
+        },
+    ],
+    [
+        WORKER_ACTION.RENEW_ACCESS_TOKEN,
+        // the panel's token is about to expire: the access token only, never the refresh token
+        async (_request, tabId) => ({
+            accessToken: await panelAccessToken(tabId),
+        }),
+    ],
+    [
+        WORKER_ACTION.AUTHENTICATE,
+        async () => {
+            await LoginWithBrowser(sessionData, false);
+        },
+    ],
+    [
+        WORKER_ACTION.CREATE_SESSION,
+        async (request) => {
+            await keyCloakStore(sessionData, request.data);
+        },
+    ],
+]);
+
 // listen for the requests made from webpage for accessing userdata
 browserVar.runtime.onMessage.addListener(function (
     request: WorkerRequest,
     sender: { tab?: { id?: number } } | undefined,
     sendResponse: (response?: unknown) => void,
 ) {
-    if (request.action === 'UDAGetEnvironment') {
+    if (request.action === WORKER_ACTION.GET_ENVIRONMENT) {
         environmentReady.then(() => sendResponse(environmentInfo()));
         return true;
     }
@@ -201,42 +280,10 @@ browserVar.runtime.onMessage.addListener(function (
             allowedEnvironment(request.pageEnvironment, tierStamp) ??
                 ownChoice.environment,
         );
-        if (
-            request.action === 'getusersessiondata' ||
-            request.action === 'UDAGetNewToken'
-        ) {
-            if (
-                await resumeKeycloakSession(
-                    tabId,
-                    request.action === 'UDAGetNewToken',
-                )
-            )
-                return;
-            if (keycloakSettings() && !chromeIdentityCanSignIn()) {
-                // the Chrome identity flow cannot finish without the secret: signed out (session key
-                // only, as for a signed-out profile) until the Sign-in button runs the Keycloak sign-in
-                if (!sessionData.sessionKey)
-                    sessionData = await UDAGetSessionKey(sessionData);
-                await sendToTab(tabId, 'UDAAlertMessageData', 'login');
-                return;
-            }
-            await legacySession(request.action);
-        } else if (
-            request.action === 'UDASignIn' ||
-            request.action === 'UDASignInKeycloak'
-        ) {
-            // the user pressed Sign in: the only place a sign-in window may open
-            await signIn(tabId, request.action === 'UDASignInKeycloak');
-        } else if (request.action === 'UDASignOut') {
-            await signOut();
-        } else if (request.action === 'UDARenewAccessToken') {
-            // the panel's token is about to expire: the access token only, never the refresh token
-            return { accessToken: await panelAccessToken(tabId) };
-        } else if (request.action === 'authtenicate') {
-            await LoginWithBrowser(sessionData, false);
-        } else if (request.action === 'createSession') {
-            await keyCloakStore(sessionData, request.data);
-        }
+        // `Map.get` never resolves an inherited name (`constructor`, `toString`, `__proto__`);
+        // an unknown action runs nothing and still answers `{ success: true }`
+        const handler = workerHandlers.get(request.action);
+        if (handler) return handler(request, tabId);
     };
 
     handleMessage()
@@ -269,7 +316,7 @@ async function legacySession(action: string) {
             typeof storedSessionData['sessionKey'] != 'object'
         ) {
             sessionData = storedSessionData;
-            if (action === 'UDAGetNewToken') {
+            if (action === WORKER_ACTION.GET_NEW_TOKEN) {
                 await generateNewToken();
             } else if (
                 storedSessionData.hasOwnProperty('authenticated') &&
@@ -407,7 +454,7 @@ async function resumeKeycloakSession(
     await UDAStorageService.add(sessionData, UDASessionName);
     await sendToTab(
         tabId,
-        'UDAAuthenticatedUserSessionData',
+        TAB_ACTION.AUTHENTICATED_USER_SESSION_DATA,
         JSON.stringify(sessionData),
     );
     return true;
@@ -452,7 +499,7 @@ async function bindKeycloakSession(
     await UDAStorageService.add(sessionData, UDASessionName);
     await sendToTab(
         tabId,
-        'UDAAuthenticatedUserSessionData',
+        TAB_ACTION.AUTHENTICATED_USER_SESSION_DATA,
         JSON.stringify(sessionData),
     );
 }
@@ -482,13 +529,21 @@ async function signIn(tabId: number | undefined, keycloakChosen: boolean) {
     ) {
         if (!identity) {
             // the button did nothing before: tell the user why
-            await sendToTab(tabId, 'UDAAlertMessageData', 'signin-no-identity');
+            await sendToTab(
+                tabId,
+                TAB_ACTION.ALERT_MESSAGE_DATA,
+                ALERT_CODE.SIGNIN_NO_IDENTITY,
+            );
             return;
         }
-        await legacySession('getusersessiondata');
+        await legacySession(WORKER_ACTION.GET_USER_SESSION_DATA);
         // the token service gave no token: that flow stops without a word, so say it here
         if (!sessionData.authData?.token)
-            await sendToTab(tabId, 'UDAAlertMessageData', 'signin-failed');
+            await sendToTab(
+                tabId,
+                TAB_ACTION.ALERT_MESSAGE_DATA,
+                ALERT_CODE.SIGNIN_FAILED,
+            );
         return;
     }
     try {
@@ -502,23 +557,27 @@ async function signIn(tabId: number | undefined, keycloakChosen: boolean) {
             '[UDA Background] Keycloak sign-in did not complete:',
             describeError(err),
         );
-        await sendToTab(tabId, 'UDAAlertMessageData', signInFailureCode(err));
+        await sendToTab(
+            tabId,
+            TAB_ACTION.ALERT_MESSAGE_DATA,
+            signInFailureCode(err),
+        );
     }
 }
 
 /** What the panel shows when the sign-in did not complete (texts live in the panel): cancelled, no connection, or failed. */
-function signInFailureCode(err: unknown): string {
+function signInFailureCode(err: unknown): AlertCode {
     if (err instanceof KeycloakAuthError) {
-        if (err.code === 'cancelled') return 'signin-cancelled';
+        if (err.code === 'cancelled') return ALERT_CODE.SIGNIN_CANCELLED;
         return err.code.startsWith('http_5')
-            ? 'signin-network'
-            : 'signin-failed';
+            ? ALERT_CODE.SIGNIN_NETWORK
+            : ALERT_CODE.SIGNIN_FAILED;
     }
     const message = (err as Error)?.message || '';
     return err instanceof TypeError ||
         /network|failed to fetch|timeout/i.test(message)
-        ? 'signin-network'
-        : 'signin-failed';
+        ? ALERT_CODE.SIGNIN_NETWORK
+        : ALERT_CODE.SIGNIN_FAILED;
 }
 
 /** Sign-out: ends the Keycloak session (if any) and forgets the stored session and tokens. */
@@ -541,7 +600,11 @@ async function panelAccessToken(
         clearAuthToken();
         await UDAStorageService.remove(UDASessionName);
         sessionData = new UDASessionData();
-        await sendToTab(tabId, 'UDAAlertMessageData', 'session-expired');
+        await sendToTab(
+            tabId,
+            TAB_ACTION.ALERT_MESSAGE_DATA,
+            ALERT_CODE.SESSION_EXPIRED,
+        );
         return null;
     }
     return { token: tokens.accessToken, expiresAt: tokens.expiresAt };

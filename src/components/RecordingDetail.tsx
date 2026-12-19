@@ -40,6 +40,7 @@ import { removeToolTip } from '../util/addToolTip';
 import { addNotification } from '../util/addNotification';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
 import { describeError } from '../util/describeError';
+import { PANEL_EVENT } from '../messaging/contract';
 
 interface RecordingDetailProps {
     title?: string;
@@ -213,13 +214,13 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         on('BackToSearchResults', handleBackNavEvent);
         on('PausePlay', handlePauseEvent);
         on('ContinuePlay', handlePlayStartedEvent);
-        on('UDAPlaybackCompleted', handlePlayCompletedEvent);
+        on(PANEL_EVENT.PLAYBACK_COMPLETED, handlePlayCompletedEvent);
 
         return () => {
             off('BackToSearchResults', handleBackNavEvent);
             off('PausePlay', handlePauseEvent);
             off('ContinuePlay', handlePlayStartedEvent);
-            off('UDAPlaybackCompleted', handlePlayCompletedEvent);
+            off(PANEL_EVENT.PLAYBACK_COMPLETED, handlePlayCompletedEvent);
         };
     }, []);
 

@@ -12,6 +12,7 @@ import { Countdown } from './Countdown';
 import { RecordingScreen } from './RecordingScreen';
 import { LoginScreen } from './LoginScreen';
 import { useAuth } from '../contexts/AuthContext';
+import { PANEL_EVENT } from '../messaging/contract';
 
 /**
  * Recording states — stepEditor and saving are managed internally
@@ -29,8 +30,9 @@ export default function HomePageUser() {
 
     useEffect(() => {
         const handler = () => setConfig({ ...window.UDAGlobalConfig });
-        window.addEventListener('UDAConfigUpdated', handler);
-        return () => window.removeEventListener('UDAConfigUpdated', handler);
+        window.addEventListener(PANEL_EVENT.CONFIG_UPDATED, handler);
+        return () =>
+            window.removeEventListener(PANEL_EVENT.CONFIG_UPDATED, handler);
     }, []);
 
     /**

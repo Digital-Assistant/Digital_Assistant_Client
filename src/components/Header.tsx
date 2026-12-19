@@ -8,6 +8,7 @@ import { coreSDK } from '../services/coreSDK';
 import { describeError } from '../util/describeError';
 import { recordUserClickData } from '@udan/digital-assistant-sdk';
 import { EnvironmentBadge } from './EnvironmentBadge';
+import { PANEL_EVENT } from '../messaging/contract';
 
 interface HeaderProps {
     onRecClick?: () => void;
@@ -164,12 +165,12 @@ export function Header({
     }, []);
 
     const handleMinimize = () => {
-        recordUserClickData('UDAPanelClosed');
+        recordUserClickData(PANEL_EVENT.PANEL_CLOSED);
         setIsPanelVisible(!isPanelVisible);
     };
 
     const handleClose = () => {
-        recordUserClickData('UDAPanelClosed');
+        recordUserClickData(PANEL_EVENT.PANEL_CLOSED);
         setIsPanelVisible(false);
     };
 
