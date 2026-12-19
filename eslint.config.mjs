@@ -36,6 +36,25 @@ const compilerRules = Object.fromEntries(
 const buttonTypeSelector =
     "JSXOpeningElement[name.name='button']:not(:has(JSXAttribute[name.name='type']))";
 
+// Tests: `assert.equal(<element>, null)` and `assert.equal(<element>, <element>)` are cheap when they
+// pass. When they fail, node diffs the DOM element with its React fiber tree (more than 12 GB) and the
+// message is lost. Use `assertAbsent` / `assertSameElement` from tests/helpers/domAssert.ts.
+const elementCall =
+    '/^(queryBy|queryAllBy|querySelector|getElementById|closest)/';
+const elementProperty =
+    '/^(activeElement|parentElement|parentNode|firstChild|lastChild|firstElementChild|lastElementChild|nextSibling|previousSibling|nextElementSibling|previousElementSibling)$/';
+const domElementAssertSelector = [
+    "CallExpression[callee.object.name='assert'][callee.property.name=/^(equal|strictEqual|notEqual|notStrictEqual|deepEqual|deepStrictEqual)$/]",
+    ':matches(',
+    [0, 1]
+        .flatMap((n) => [
+            `[arguments.${n}.callee.property.name=${elementCall}]`,
+            `[arguments.${n}.property.name=${elementProperty}]`,
+        ])
+        .join(', '),
+    ')',
+].join('');
+
 export default defineConfig([
     {
         ignores: [
@@ -88,6 +107,25 @@ export default defineConfig([
                     selector: buttonTypeSelector,
                     message:
                         'A button needs an explicit type: type="button" or type="submit".',
+                },
+            ],
+        },
+    },
+    {
+        // Flat config replaces the options of a rule, so the button rule is repeated here.
+        files: ['tests/**/*.{js,jsx,ts,tsx,mjs}'],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: buttonTypeSelector,
+                    message:
+                        'A button needs an explicit type: type="button" or type="submit".',
+                },
+                {
+                    selector: domElementAssertSelector,
+                    message:
+                        'Do not compare a DOM element with assert.equal or assert.deepEqual: when it fails, node diffs the element with its React fibers (over 12 GB). Use assertAbsent(element) or assertSameElement(actual, expected) from tests/helpers/domAssert.ts.',
                 },
             ],
         },

@@ -14,6 +14,7 @@ silenceConsoleLog();
 
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent, assertSameElement } from '../helpers/domAssert.ts';
 
 // main.tsx runs when it is imported: it builds the host, attaches the shadow root and renders once
 // the runtime environment is known (at once here: the page has no extension marker).
@@ -34,10 +35,9 @@ test('the host element is <udan-root>, a child of <html>', () => {
     const hosts = document.documentElement.querySelectorAll('udan-root');
     assert.equal(hosts.length, 1);
     assert.equal(hosts[0].tagName.toLowerCase(), 'udan-root');
-    assert.equal(hosts[0].parentElement, document.documentElement);
-    assert.equal(
+    assertSameElement(hosts[0].parentElement, document.documentElement);
+    assertAbsent(
         document.querySelector('udan'),
-        null,
         'the old <udan> element is gone',
     );
 });
@@ -58,7 +58,7 @@ test('the panel renders into reactDiv (#udan-react-app-root), the only element o
     const shadowRoot = document.getElementById('udan-react-root')!.shadowRoot!;
     const reactDiv = shadowRoot.getElementById('udan-react-app-root');
     assert.ok(reactDiv, 'reactDiv is in the shadow root');
-    assert.equal(reactDiv.parentNode, shadowRoot);
+    assertSameElement(reactDiv.parentNode, shadowRoot);
     assert.ok(reactDiv.childElementCount > 0, 'the panel is inside reactDiv');
     const outside = Array.from(shadowRoot.children).filter(
         (child) =>

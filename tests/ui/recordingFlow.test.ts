@@ -12,6 +12,7 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent } from '../helpers/domAssert.ts';
 import React from 'react';
 import { makeNode, makeConfig } from '../helpers/uiFixtures.ts';
 
@@ -90,6 +91,36 @@ async function goToNaming(user: ReturnType<typeof setup>, name?: string) {
 const recordedCount = () =>
     (StorageUtil.getFromStore(CONFIG.RECORDING_SEQUENCE, false) ?? []).length;
 const savePayload = () => calls.finalSaveSequence.at(-1)![0];
+/**
+ * Lets the promise chain of the component run to its end. Only microtasks are waiting, so one turn
+ * of the event loop (`setImmediate`, which the fake clock does not touch) is enough.
+ */
+const settle = () =>
+    act(async () => {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    });
+/**
+ * Clicks save with the wait for the search index on the fake clock, and ends it. A save that
+ * succeeds waits `CONFIG.indexInterval` before it clears the recorded steps and closes the screen;
+ * on the real clock that timer outlives the test and clears the steps of a later one. user-event
+ * waits on a real setTimeout after each action, so the click is a fireEvent.
+ */
+async function saveOnFakeClock() {
+    mock.timers.enable({ apis: ['setTimeout'] });
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    });
+    await settle();
+    assert.ok(calls.finalSaveSequence, 'the save reached the SDK');
+}
+/** Runs out the wait for the search index of `saveOnFakeClock`; the screen closes. */
+async function finishSave() {
+    await act(async () => {
+        mock.timers.tick(CONFIG.indexInterval);
+    });
+    await settle();
+    mock.timers.reset();
+}
 
 test('record: with nothing recorded yet the screen asks the user to click through the site', () => {
     renderScreen();
@@ -99,10 +130,7 @@ test('record: with nothing recorded yet the screen asks the user to click throug
             'Navigate and click through the website to capture steps here',
         ),
     );
-    assert.equal(
-        screen.queryByRole('button', { name: 'Finish Recording' }),
-        null,
-    );
+    assertAbsent(screen.queryByRole('button', { name: 'Finish Recording' }));
 });
 
 test('record: the steps captured by the SDK are listed and the last one is open in the form', async () => {
@@ -156,9 +184,8 @@ test('name: Finish Recording opens the naming screen with the recorded steps, al
     assert.ok(screen.getByText('1. Open the shop'));
     assert.ok(screen.getByText('2. Add to cart'));
     // The permissions are folded away; those of the config start ticked on a new recording.
-    assert.equal(
+    assertAbsent(
         screen.queryByRole('checkbox', { name: 'enableForAllDomains' }),
-        null,
     );
     await user.click(screen.getByRole('button', { name: 'Show Permissions' }));
     assert.equal(
@@ -312,12 +339,13 @@ test('save: unticking and ticking permissions changes what is saved', async () =
     await user.click(screen.getByRole('button', { name: 'Show Permissions' }));
 
     await user.click(screen.getByRole('checkbox', { name: 'hidden' }));
-    await user.click(screen.getByRole('button', { name: 'save' }));
+    await saveOnFakeClock();
 
     assert.deepEqual(savePayload().additionalParams, {
         enableForAllDomains: true,
         hidden: false,
     });
+    await finishSave();
 });
 
 test('save: slow replay adds slowPlaybackTime to the saved parameters', async () => {
@@ -334,9 +362,10 @@ test('save: slow replay adds slowPlaybackTime to the saved parameters', async ()
     );
     await user.clear(delay);
     await user.type(delay, '7');
-    await user.click(screen.getByRole('button', { name: 'save' }));
+    await saveOnFakeClock();
 
     assert.equal(savePayload().additionalParams.slowPlaybackTime, 7);
+    await finishSave();
 });
 
 test('save: with status selection the chosen status is saved, without a choice the status flag is set', async () => {
@@ -349,8 +378,9 @@ test('save: with status selection the chosen status is saved, without a choice t
         }),
     });
     await goToNaming(user, 'Buy');
-    await user.click(screen.getByRole('button', { name: 'save' }));
+    await saveOnFakeClock();
     assert.deepEqual(savePayload().additionalParams, { enableStatus: 1 });
+    await finishSave();
     cleanup();
 
     seedRecording();
@@ -362,8 +392,9 @@ test('save: with status selection the chosen status is saved, without a choice t
     });
     await goToNaming(user, 'Buy');
     await user.selectOptions(await screen.findByRole('combobox'), '2');
-    await user.click(screen.getByRole('button', { name: 'save' }));
+    await saveOnFakeClock();
     assert.deepEqual(savePayload().additionalParams, { status: 2 });
+    await finishSave();
 });
 
 test('save: a profanity-cleaned name is the name that is saved', async () => {
@@ -387,14 +418,17 @@ test('save: a profanity-cleaned name is the name that is saved', async () => {
         '**** route',
     );
 
-    await user.click(screen.getByRole('button', { name: 'save' }));
+    await saveOnFakeClock();
 
     assert.deepEqual(JSON.parse(savePayload().name), ['**** route']);
+    // The toast library mounts a toast on a timer: let a little of the fake time pass.
+    await act(async () => {
+        mock.timers.tick(100);
+    });
     assert.ok(
-        await screen.findByText(
-            'Profanity has been removed from sequence name.',
-        ),
+        screen.getByText('Profanity has been removed from sequence name.'),
     );
+    await finishSave();
 });
 
 test('failed save: the SDK rejects, the naming screen comes back with an error and the steps are kept', async () => {
