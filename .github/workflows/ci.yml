@@ -187,6 +187,61 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # Screenshot tests of the panel (tests/screenshots, Playwright): the built zip runs in Chromium
+  # against the offline mock servers and each screen is compared with its baseline image in
+  # tests/screenshots/baseline/. Fails when an image differs or its baseline is missing (the run
+  # never creates one). On a failure it writes the complete set of actual images again (update mode,
+  # separate folder) and uploads it as `screenshots-actual`, plus the diffs as `screenshots-diff`; the
+  # operator takes the images from there (README "Screenshot tests").
+  screenshots:
+    needs: [changes, build]
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: client-zip
+          path: out
+      - run: npm ci --ignore-scripts
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+      # Headless Chromium: no display server is needed. Fails when an image differs or a baseline is missing.
+      - name: Compare the screens with the baselines
+        id: compare
+        run: npm run test:screenshots
+      # A compare run writes no actual image for a missing baseline, so after a failure the specs run again
+      # in update mode into a folder of their own. This step only makes the images; the job stays failed
+      # (the compare step failed), and this step's own failure would fail it too.
+      - name: Write the actual images
+        if: failure() && steps.compare.outcome == 'failure'
+        env:
+          SCREENSHOT_DIR: out/screenshots-actual
+        run: npm run test:screenshots:update
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && steps.compare.outcome == 'failure'
+        with:
+          name: screenshots-actual
+          path: out/screenshots-actual
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && steps.compare.outcome == 'failure'
+        with:
+          name: screenshots-diff
+          path: out/screenshots
+          retention-days: 14
+          if-no-files-found: ignore
+
   # Enforced production dependency audit against scripts/ci/audit-baseline.json:
   # fails on any unallowlisted or expired HIGH/CRITICAL prod advisory.
   audit:
@@ -258,7 +313,7 @@ jobs:
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [changes, build, typecheck, e2e, audit, gitleaks, workflow-lint]
+    needs: [changes, build, typecheck, e2e, screenshots, audit, gitleaks, workflow-lint]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

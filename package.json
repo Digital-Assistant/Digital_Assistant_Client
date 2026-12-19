@@ -109,6 +109,8 @@
     "test:coverage": "node --import ./scripts/test/register-ts.mjs --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=35 --test \"tests/**/*.test.ts\"",
     "test:ui": "node --import ./scripts/test/register-ts.mjs --test-reporter=spec --test \"tests/ui/**/*.test.ts\"",
     "test:ui:file": "node --import ./scripts/test/register-ts.mjs --test-reporter=spec --test --test-timeout=20000",
-    "test:e2e": "node tests/e2e/extension-e2e.mjs"
+    "test:e2e": "node tests/e2e/extension-e2e.mjs",
+    "test:screenshots": "playwright test --config tests/screenshots/playwright.config.ts",
+    "test:screenshots:update": "playwright test --config tests/screenshots/playwright.config.ts --update-snapshots=all"
   }
 }

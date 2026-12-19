@@ -44,7 +44,14 @@ flowchart LR
     ART -- "download, verify" --> SR
     SR --> CS
     SR --> CWS[("Chrome Web Store item<br/>TEST or PROD, STAGED_PUBLISH")]
+    CI -- "job screenshots" --> SS["npm run test:screenshots<br/>tests/screenshots"]
+    ART -- "download into out/" --> SS
+    SS --> SA[("artifact screenshots-actual<br/>14 days, on a failed compare")]
 ```
+
+CI jobs that call no script of this folder run `npm` commands: `typecheck` (`npx tsc --noEmit`, `npm run test:coverage`), `e2e` (`npm run test:e2e`) and `screenshots`. The `screenshots` job needs `changes` and `build`, runs on `ubuntu-24.04` only when the code changed, downloads `client-zip` into `out/`, installs Chromium and runs `npm run test:screenshots` headless (Playwright, `tests/screenshots/`). Each screen of the panel is compared with its baseline image in `tests/screenshots/baseline/`; the job fails when an image differs or when its baseline is missing, because the run never creates a baseline. After a failed compare, a step with `if: failure()` runs the specs again with `--update-snapshots=all` into `out/screenshots-actual`, and the job uploads that complete set as the artifact `screenshots-actual` and the diffs (`out/screenshots`) as `screenshots-diff` (14 days); the job stays failed. To approve a screen that changes on purpose, copy the images from that artifact into `tests/screenshots/baseline/` and commit them in the same PR (main README, "Screenshot tests").
+
+`CI Gate` (the one required check) needs `changes`, `build`, `typecheck`, `e2e`, `screenshots`, `audit`, `gitleaks` and `workflow-lint`. It fails when any of them failed or was cancelled; `skipped` passes, which is what a docs-only change gives for the jobs that need `changes.outputs.code`.
 
 | Script | Called by | What it does |
 |---|---|---|
