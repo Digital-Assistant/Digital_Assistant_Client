@@ -67,7 +67,6 @@ module.exports = (env, argv) => {
                     test: /\.(js|jsx)$/,
                     exclude: /(node_modules|bower_components)/,
                     loader: "babel-loader",
-                    options: { presets: ["@babel/env", "@babel/preset-react"] },
                 },
                 {
                     test: /\.(ts|tsx)$/,
@@ -79,11 +78,6 @@ module.exports = (env, argv) => {
                     test: /\.css$/,
                     exclude: /node_modules/,
                     use: [customStyleLoader, "css-loader"],
-                },
-                {
-                    test: /\.s(a|c)ss$/,
-                    exclude: /node_modules/,
-                    use: [customStyleLoader, "css-loader", "sass-loader"],
                 },
                 {
                     test: /\.(png|jpe?g|gif|eot|ttf|woff|woff2)$/i,
@@ -113,7 +107,7 @@ module.exports = (env, argv) => {
             }),
         ],
         resolve: {
-            extensions: [".tsx", ".ts", ".js", ".css", ".scss"],
+            extensions: [".tsx", ".ts", ".js", ".css"],
             modules: ["./node_modules"],
             alias: {
                 process: "process/browser",

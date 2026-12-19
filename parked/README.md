@@ -72,7 +72,8 @@ The live styles in `src/index.css` are precompiled and do not contain all classe
 | `tailwind-merge` | 3.5.0 |
 | `vaul` | 1.1.2 |
 
-These are the versions installed when the files were parked, with React 19.
+These are the versions installed when the files were parked, with React 19. `clsx`, `lucide-react` and
+`tailwind-merge` are still installed, the others are not.
 
 ## `experiments/`
 

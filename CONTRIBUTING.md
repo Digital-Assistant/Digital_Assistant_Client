@@ -19,6 +19,7 @@ The repo has no commit hooks. The checks below run in CI, so run them yourself b
 3. Run the checks:
    - `npx tsc --noEmit` (type check)
    - `npm test` (unit tests in `tests/`)
+   - `npm run knip` (no unused files or packages)
    - `npm run build:prod` (build)
 4. Update the docs in the same change when it alters behaviour or a decision.
 
