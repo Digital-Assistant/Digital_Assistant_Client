@@ -1,3 +1,4 @@
+/** @future savingProgress - dormant: imported but not rendered by any screen; kept in the tree, do not delete */
 import { useState, useEffect } from "react";
 import svgPaths from "../imports/svg-kh6ah24w99";
 

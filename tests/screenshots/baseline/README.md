@@ -7,7 +7,7 @@ differs (0 differing pixels allowed) or when its baseline is missing. No compare
 Only images made on the CI runner belong here. Fonts of another machine give other pixels, so an image
 made on a laptop is not a baseline. The 14 names: `login`, `error-sign-in`, `recordings-list`,
 `recordings-empty`, `error-search`, `recording-detail`, `step-edit`, `dialog-delete`, `dialog-share`,
-`dialog-report-issue`, `recording-in-progress`, `recording-naming`, `recording-saving`, `error-save`.
+`report-issue-coming-soon`, `recording-in-progress`, `recording-naming`, `recording-saving`, `error-save`.
 
 To create the baselines (the folder has only this file) or to approve a change on purpose:
 

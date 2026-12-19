@@ -178,7 +178,7 @@ npm run e2e:behaviour -- --build <dir> --backend http://localhost:<port>/api [--
 
 ## Screenshot tests
 
-`tests/screenshots/` holds Playwright specs that take a screenshot of each screen of the panel and compare it with a baseline image: login, list of recordings, empty list, recording detail, step edit, recording in progress, naming, saving, the error states (failed sign-in, failed save, failed search) and the dialogs (delete, share, report an issue). They load the built extension zip from `out/` (or `EXTENSION_ZIP`) in Chromium against the offline mock servers of `tests/e2e/mock-servers.mjs`; no call leaves the machine. Viewport, locale, time zone, clock, font, animations, caret and toasts are fixed, and the specs are written so that two runs on the same machine give the same pixels.
+`tests/screenshots/` holds Playwright specs that take a screenshot of each screen of the panel and compare it with a baseline image: login, list of recordings, empty list, recording detail, step edit, recording in progress, naming, saving, the error states (failed sign-in, failed save, failed search), the dialogs (delete, share) and the "Coming soon" hint of the Report control, which opens no dialog (`report-issue-coming-soon`). They load the built extension zip from `out/` (or `EXTENSION_ZIP`) in Chromium against the offline mock servers of `tests/e2e/mock-servers.mjs`; no call leaves the machine. Viewport, locale, time zone, clock, font, animations, caret and toasts are fixed, and the specs are written so that two runs on the same machine give the same pixels.
 
 ```
 scripts/ci/generate-env.sh --build production && scripts/ci/package-extension.sh   # the zip in out/ (the CI build job does this)

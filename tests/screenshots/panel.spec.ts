@@ -118,12 +118,88 @@ test.describe("recording detail", () => {
         await app.expectScreen("dialog-share", [app.panel.getByText(/^http:\/\/127\.0\.0\.1:\d+/)]);
     });
 
-    test("dialog: report an issue", async ({ launch }) => {
+    // The three "Coming soon" controls (src/features/FutureControl.tsx). The hint is hidden with CSS, so these
+    // tests read the computed style: Playwright's isVisible() treats opacity 0 as visible and would pass anyway.
+    for (const name of ["Skip previous", "Skip next", "Report"]) {
+        test(`coming soon: ${name}`, async ({ launch }) => {
+            const app = await launch({ search: "steps" });
+            await openDetail(app);
+            const control = button(app, name);
+            await expect(control).toBeVisible();
+            await expect(control).toHaveAttribute("aria-disabled", "true");
+            // The description is there while the hint is hidden.
+            const hintId = await control.getAttribute("aria-describedby");
+            expect(hintId).toBeTruthy();
+            await expect(control).toHaveAccessibleDescription("Coming soon");
+
+            const hints = app.panel.locator('[role="tooltip"]');
+            const own = app.panel.locator(`[id="${hintId}"]`);
+            const shown = () => hints.evaluateAll((els) => els.filter((el) => {
+                const css = getComputedStyle(el);
+                return css.visibility !== "hidden" && Number(css.opacity) > 0;
+            }).length);
+            const styleOf = () => own.evaluate((el) => {
+                const css = getComputedStyle(el);
+                return { opacity: Number(css.opacity), visibility: css.visibility, position: css.position, cursor: getComputedStyle(el.previousElementSibling as Element).cursor };
+            });
+
+            // At rest: invisible and out of the flow (it moves nothing).
+            const rest = await styleOf();
+            expect(rest.opacity === 0 || rest.visibility === "hidden").toBe(true);
+            expect(rest.position).toBe("absolute");
+            expect(rest.cursor).toBe("not-allowed");
+            expect(await shown()).toBe(0);
+            const dim = await control.evaluate((el) => Number(getComputedStyle(el).opacity));
+            expect(dim).toBeGreaterThanOrEqual(0.6);
+
+            // Hover: the hint is shown, readable, inside the panel, and it is the only one.
+            const checkShown = async () => {
+                await expect.poll(async () => (await styleOf()).visibility).toBe("visible");
+                expect((await styleOf()).opacity).toBe(1);
+                expect(await shown()).toBe(1);
+                await expect(own).toHaveText("Coming soon");
+                const box = (await own.boundingBox())!;
+                const view = app.page.viewportSize()!;
+                const host = (await app.panel.boundingBox())!;
+                expect(box.width).toBeGreaterThan(40);
+                expect(box.x).toBeGreaterThanOrEqual(Math.max(0, host.x));
+                expect(box.x + box.width).toBeLessThanOrEqual(Math.min(view.width, host.x + host.width));
+                expect(box.y + box.height).toBeLessThanOrEqual(Math.min(view.height, host.y + host.height));
+                // Nothing in front of the hint: the element at its centre is the hint itself once clicks pass through it.
+                const covered = await own.evaluate((el) => {
+                    const r = el.getBoundingClientRect();
+                    const root = el.getRootNode() as Document | ShadowRoot;
+                    const hit = root.elementsFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                    return hit.indexOf(el) > 0 && hit.slice(0, hit.indexOf(el)).some((h) => h.tagName !== "BODY");
+                });
+                expect(covered).toBe(false);
+            };
+            await control.hover();
+            await checkShown();
+            await app.page.mouse.move(2, 2);
+            await expect.poll(async () => await shown()).toBe(0);
+
+            // Keyboard: Tab reaches the control, and the hint shows on focus.
+            for (let i = 0; i < 40; i++) {
+                if (await control.evaluate((el) => (el.getRootNode() as ShadowRoot).activeElement === el)) break;
+                await app.page.keyboard.press("Tab");
+            }
+            expect(await control.evaluate((el) => (el.getRootNode() as ShadowRoot).activeElement === el)).toBe(true);
+            await checkShown();
+        });
+    }
+
+    // Report opens no dialog. Playwright waits for an enabled control, and aria-disabled="true" is not
+    // enabled, so the click is forced. It still focuses the control, so its hint stays shown for the screenshot.
+    test("report issue: Coming soon", async ({ launch }) => {
         const app = await launch({ search: "steps" });
         await openDetail(app);
-        await button(app, "Report").click();
-        await app.panel.getByPlaceholder("Description").waitFor();
-        await app.expectScreen("dialog-report-issue");
+        const report = button(app, "Report");
+        await expect(report).toBeVisible();
+        await report.click({ force: true });
+        await expect(app.panel.getByPlaceholder("Description")).toHaveCount(0);
+        await expect(app.panel.getByText("Report Recording Issue")).toHaveCount(0);
+        await app.expectScreen("report-issue-coming-soon");
     });
 });
 

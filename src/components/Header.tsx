@@ -395,7 +395,7 @@ export function Header({
               </div>
             </button>
             )}
-            {/* Language selector — only shown when enableMultilingual is true */}
+            {/** @future translate - the language selector is only shown when enableMultilingual is true; it is off until translate is redesigned */}
             {config?.enableMultilingual && (
             <div className="relative">
               <button
@@ -520,7 +520,7 @@ export function Header({
               </div>
             </button>
             )}
-            {/* Language selector — only shown when enableMultilingual is true */}
+            {/** @future translate - the language selector is only shown when enableMultilingual is true; it is off until translate is redesigned */}
             {config?.enableMultilingual && (
             <div className="relative">
               <button

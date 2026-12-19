@@ -1,3 +1,4 @@
+/** @future labelEditor - dormant: not rendered by any screen; kept in the tree, do not delete */
 import { useState, useEffect } from "react";
 // import { Button } from "@/components/ui/button"; // Assuming we have a button component, or use standard HTML/Tailwind
 // import { Input } from "@/components/ui/input"; // Assuming Input

@@ -17,6 +17,7 @@ const { PlayerControls } = await import("../../src/components/PlayerControls.tsx
 const { Step } = await import("../../src/components/Step.tsx");
 const { StepsList } = await import("../../src/components/StepsList.tsx");
 const { FeedbackButtons } = await import("../../src/components/FeedbackButtons.tsx");
+const { ReportIssueDialog } = await import("../../src/components/ReportIssueDialog.tsx");
 const { DeleteDialog } = await import("../../src/components/DeleteDialog.tsx");
 const { ShareDialog } = await import("../../src/components/ShareDialog.tsx");
 
@@ -98,7 +99,9 @@ test("PlayerControls: the main button plays when idle or paused, pauses when pla
     assert.deepEqual(calls, ["play", "pause", "play", "replay"]);
 });
 
-test("PlayerControls: the skip buttons call their handlers", async () => {
+// Changed for the "Coming soon" controls (src/features/FutureControl.tsx): the skip buttons are not
+// built, so a click calls no handler (the old test expected both handlers to be called).
+test("PlayerControls: the skip buttons are Coming soon and call no handler", async () => {
     const user = setup();
     const calls: string[] = [];
     render(
@@ -110,7 +113,7 @@ test("PlayerControls: the skip buttons call their handlers", async () => {
     );
     await user.click(screen.getByRole("button", { name: "Skip previous" }));
     await user.click(screen.getByRole("button", { name: "Skip next" }));
-    assert.deepEqual(calls, ["previous", "next"]);
+    assert.deepEqual(calls, []);
 });
 
 test("Step: shows title, delay and the failed hint; play on the row, edit only when enabled", async () => {
@@ -174,12 +177,25 @@ test("FeedbackButtons: like and dislike call their handlers", async () => {
     assert.deepEqual(calls, ["like", "dislike"]);
 });
 
-test("FeedbackButtons: report needs an issue type and a description before it submits", async () => {
+// Changed for the "Coming soon" controls: no backend receives a report yet, so the Report control opens
+// no dialog and reports nothing. The two old tests drove the dialog through the control; the dialog is
+// not reachable from the control now, so they are replaced by this test and by the two tests below,
+// which render ReportIssueDialog directly (the dialog stays in the tree for later).
+test("FeedbackButtons: report is Coming soon, opens no dialog and reports nothing", async () => {
     const user = setup();
     const reports: Array<[string, string]> = [];
     render(h(FeedbackButtons, { onReport: (type: string, text: string) => reports.push([type, text]) }));
 
     await user.click(screen.getByRole("button", { name: "Report" }));
+    assert.equal(screen.queryByText("Report Recording Issue"), null, "no dialog opens");
+    assert.equal(screen.queryByPlaceholderText("Description"), null);
+    assert.deepEqual(reports, []);
+});
+
+test("ReportIssueDialog: submit needs an issue type and a description", async () => {
+    const user = setup();
+    const reports: Array<[string, string]> = [];
+    render(h(ReportIssueDialog, { onSubmit: (type: string, text: string) => reports.push([type, text]), onCancel: () => {} }));
     assert.ok(screen.getByText("Report Recording Issue"));
 
     // Nothing chosen yet: submit does nothing.
@@ -192,16 +208,15 @@ test("FeedbackButtons: report needs an issue type and a description before it su
     await user.click(screen.getByRole("button", { name: "submit" }));
 
     assert.deepEqual(reports, [["Sync Issue", "Steps are out of order"]]);
-    assert.equal(screen.queryByText("Report Recording Issue"), null, "the dialog closes after a report");
 });
 
-test("FeedbackButtons: the report dialog closes on Cancel without a report", async () => {
+test("ReportIssueDialog: Cancel closes without a report", async () => {
     const user = setup();
     let reported = 0;
-    render(h(FeedbackButtons, { onReport: () => reported++ }));
-    await user.click(screen.getByRole("button", { name: "Report" }));
+    let cancelled = 0;
+    render(h(ReportIssueDialog, { onSubmit: () => reported++, onCancel: () => cancelled++ }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    assert.equal(screen.queryByText("Report Recording Issue"), null);
+    assert.equal(cancelled, 1);
     assert.equal(reported, 0);
 });
 

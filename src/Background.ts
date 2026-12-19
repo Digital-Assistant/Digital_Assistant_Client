@@ -195,7 +195,10 @@ browserVar.runtime.onMessage.addListener(function (request, sender, sendResponse
 	return true;
 });
 
-/** The session of the Chrome identity flow (compatibility until PK15), as before the Keycloak sign-in. */
+/**
+ * The session of the Chrome identity flow (compatibility until PK15), as before the Keycloak sign-in.
+ * @future legacySession - needed until PK15; do not delete before then
+ */
 async function legacySession(action: string) {
 	const storedSessionData = await UDAStorageService.get(UDASessionName);
 	if (!storedSessionData) {
