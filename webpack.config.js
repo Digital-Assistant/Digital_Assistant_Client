@@ -81,11 +81,6 @@ module.exports = (env, argv) => {
                     use: [customStyleLoader, "css-loader"],
                 },
                 {
-                    test: /\.s(a|c)ss$/,
-                    exclude: /node_modules/,
-                    use: [customStyleLoader, "css-loader", "sass-loader"],
-                },
-                {
                     test: /\.(png|jpe?g|gif|eot|ttf|woff|woff2)$/i,
                     type: "asset",
                 },
@@ -113,7 +108,7 @@ module.exports = (env, argv) => {
             }),
         ],
         resolve: {
-            extensions: [".tsx", ".ts", ".js", ".css", ".scss"],
+            extensions: [".tsx", ".ts", ".js", ".css"],
             modules: ["./node_modules"],
             alias: {
                 process: "process/browser",
