@@ -31,8 +31,8 @@ a local pin (`file:`, `link:`, a path) or set `UDAN_SDK_PATH` in a workflow. `sc
 pin in CI, and a PROD release also needs a released, non-prerelease SDK
 ([ADR 0002](docs/adr/0002-local-sdk-alias-and-sdk-pin-guard.md)).
 
-CI also runs more checks (for example gitleaks, a workflow lint, the store packaging and release tests, and a
-report-only `npm audit`). The list and the scripts are in
+CI also runs more checks (for example gitleaks, a workflow lint, the store packaging and release tests, and
+an enforced `npm audit` of the production dependencies, `scripts/ci/audit-check.sh`). The list and the scripts are in
 [`scripts/ci/README.md`](scripts/ci/README.md).
 
 ## Commits and pull requests
