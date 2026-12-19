@@ -34,7 +34,7 @@ export function LanguageSelector({ onClose, selectedLanguage, onSelect }: Langua
 
         <div className="max-h-[180px] overflow-y-auto">
           {languages.map((lang) => (
-            <button
+            <button type="button"
               key={lang.code}
               onClick={() => {
                 onSelect(lang.code, lang.name);

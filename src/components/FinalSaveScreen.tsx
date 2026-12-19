@@ -140,7 +140,7 @@ export function FinalSaveScreen({
           {/* Enable slow replay */}
           {config?.enableSlowReplay && (
             <div className="flex flex-col gap-2 mb-4">
-              <button onClick={() => setSlowPlayback(!slowPlayback)} className="flex items-center gap-1">
+              <button type="button" onClick={() => setSlowPlayback(!slowPlayback)} className="flex items-center gap-1">
                 <div className="h-[16px] w-[32px]">
                   <svg className="block size-full" fill="none" viewBox="0 0 32 16">
                     {slowPlayback ? (
@@ -209,7 +209,7 @@ export function FinalSaveScreen({
                     placeholder="Enter Label"
                     className={`flex-1 bg-white border ${inputError[`label${index}`]?.error ? "border-red-500" : "border-neutral-300"} h-[46px] rounded-[8px] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none`}
                   />
-                  <button onClick={() => removeLabel(index)} className="w-6 h-6 flex items-center justify-center">
+                  <button type="button" onClick={() => removeLabel(index)} className="w-6 h-6 flex items-center justify-center">
                     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="black"><path d="M6 18L18 6M6 6l12 12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                 </div>
@@ -221,7 +221,7 @@ export function FinalSaveScreen({
                 )}
               </div>
             ))}
-            <button onClick={addLabel} className="w-full bg-black h-[47px] rounded-[8px] flex items-center justify-center gap-[10px] hover:opacity-90 mt-2">
+            <button type="button" onClick={addLabel} className="w-full bg-black h-[47px] rounded-[8px] flex items-center justify-center gap-[10px] hover:opacity-90 mt-2">
               <svg className="w-[14px] h-[14px]" fill="none" preserveAspectRatio="none" viewBox="0 0 14 14"><path d={svgPathsNew.p11195800} fill="white" /></svg>
               <span className="font-['Raleway',sans-serif] text-[20px] text-white">Add Alias</span>
             </button>
@@ -232,7 +232,7 @@ export function FinalSaveScreen({
       {/* Permissions */}
       {config?.enablePermissions && config?.permissions && (
         <div className="mt-3 flex flex-col items-end gap-1 w-full">
-          <button onClick={() => setAdvBtnShow(!advBtnShow)} className={`${advBtnShow ? 'bg-black w-full' : 'bg-[#969696] w-[218px]'} h-[47px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white transition-all`}>
+          <button type="button" onClick={() => setAdvBtnShow(!advBtnShow)} className={`${advBtnShow ? 'bg-black w-full' : 'bg-[#969696] w-[218px]'} h-[47px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white transition-all`}>
             {advBtnShow ? 'Hide Permissions' : 'Show Permissions'}
           </button>
           {advBtnShow && (
@@ -250,8 +250,8 @@ export function FinalSaveScreen({
 
       {/* Action buttons */}
       <div className="mt-4 flex gap-[10px] w-full mb-4">
-        <button onClick={onCancel} disabled={disableForm} className="flex-1 bg-[#969696] h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white disabled:opacity-50">Cancel</button>
-        <button onClick={onSubmit} disabled={disableForm || screenInfoNotAvailable} className="flex-1 bg-black h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white disabled:opacity-50">save</button>
+        <button type="button" onClick={onCancel} disabled={disableForm} className="flex-1 bg-[#969696] h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white disabled:opacity-50">Cancel</button>
+        <button type="button" onClick={onSubmit} disabled={disableForm || screenInfoNotAvailable} className="flex-1 bg-black h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white disabled:opacity-50">save</button>
       </div>
     </div>
   );

@@ -35,7 +35,7 @@ export function LoginScreen() {
       )}
 
       {/* Login Button - Google Style */}
-      <button
+      <button type="button"
         onClick={login}
         disabled={signingIn}
         className="flex items-center gap-3 bg-white border-2 border-[#d9d9d9] rounded-lg px-6 py-3 hover:bg-[#f8f8f8] hover:border-[#8e8e93] disabled:opacity-60 disabled:cursor-wait transition-all duration-200 shadow-sm hover:shadow-md group"

@@ -134,7 +134,7 @@ export function TitleBar({ title, onBack, onTitleChange, onShare, onDelete, onEd
 
       <div className="flex items-center gap-2 shrink-0 pt-1">
         {isOwner && onEdit && (
-          <button
+          <button type="button"
             onClick={onEdit}
             className={cn(
               "px-3 py-1 bg-gray-100 hover:bg-gray-200 border border-gray-200 rounded text-sm font-medium text-gray-700 transition-colors h-8 flex items-center justify-center min-w-[50px]",

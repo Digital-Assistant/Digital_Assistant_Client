@@ -10,6 +10,7 @@ import { App, startApp, type AppOptions } from "./helpers/app";
 const test = base.extend<{ launch: (options?: AppOptions) => Promise<App> }>({
     launch: async ({}, use) => {
         const apps: App[] = [];
+        // eslint-disable-next-line react-hooks/rules-of-hooks -- `use` is the Playwright fixture callback, not a React hook
         await use(async (options) => {
             const app = await startApp(options);
             apps.push(app);

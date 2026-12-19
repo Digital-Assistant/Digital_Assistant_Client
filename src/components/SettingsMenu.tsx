@@ -24,7 +24,7 @@ export function SettingsMenu({ onClose }: SettingsMenuProps) {
       {/* Menu Dropdown */}
       <div className="absolute right-0 top-10 z-50 w-48 bg-white rounded-lg shadow-lg border border-[#d9d9d9] overflow-hidden">
         <div className="py-1">
-          <button
+          <button type="button"
             onClick={handleLogout}
             className="w-full px-4 py-2 text-left text-[14px] font-['Roboto',sans-serif] text-[#1e1e1e] hover:bg-[#f6f6f6] transition-colors flex items-center gap-2"
           >

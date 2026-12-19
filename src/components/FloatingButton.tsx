@@ -86,7 +86,7 @@ export function FloatingButton({ customIcon, onOpen }: { customIcon?: string; on
   };
 
   return (
-    <button
+    <button type="button"
       ref={buttonRef}
       onMouseDown={handleMouseDown}
       onClick={handleClick}

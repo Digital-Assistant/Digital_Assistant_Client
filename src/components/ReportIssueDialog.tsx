@@ -44,7 +44,7 @@ export function ReportIssueDialog({ onSubmit, onCancel }: ReportIssueDialogProps
         {/* Issue Type Dropdown */}
         <div className="absolute left-[8px] top-[23.63px]">
           <div className="absolute bg-neutral-50 border border-[#dbdbdb] border-solid h-[16px] rounded-[2px] w-[192px]" />
-          <button
+          <button type="button"
             onClick={(e) => {
               e.stopPropagation();
               setShowDropdown(!showDropdown);
@@ -73,7 +73,7 @@ export function ReportIssueDialog({ onSubmit, onCancel }: ReportIssueDialogProps
               "bg-white border border-[#dbdbdb] rounded-[2px]"
             )} style={{ boxShadow: '0px 2px 8px rgba(0, 0, 0, 0.2)' }}>
               {issueTypes.map((type) => (
-                <button
+                <button type="button"
                   key={type}
                   onClick={() => {
                     setIssueType(type);
@@ -112,7 +112,7 @@ export function ReportIssueDialog({ onSubmit, onCancel }: ReportIssueDialogProps
         
         {/* Submit Button */}
         <div className="absolute bg-black h-[18px] left-[129px] rounded-[2px] top-[82.63px] w-[71px]">
-          <button
+          <button type="button"
             onClick={handleSubmit}
             className="flex flex-row items-center justify-center size-full"
           >
@@ -126,7 +126,7 @@ export function ReportIssueDialog({ onSubmit, onCancel }: ReportIssueDialogProps
         
         {/* Cancel Button */}
         <div className="absolute bg-[#969696] h-[16px] left-[8px] rounded-[2px] top-[84.63px] w-[71px]">
-          <button
+          <button type="button"
             onClick={onCancel}
             className="flex flex-row items-center justify-center size-full"
           >

@@ -70,7 +70,7 @@ export function SavingProgress({ totalSteps, onComplete }: SavingProgressProps) 
 
       {/* Done Button */}
       {isComplete && (
-        <button
+        <button type="button"
           onClick={onComplete}
           className="bg-black w-[456px] h-[50px] rounded-[8px] flex items-center justify-center hover:opacity-90 transition-opacity mt-8"
         >

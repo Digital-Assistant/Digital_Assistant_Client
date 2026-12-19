@@ -11,12 +11,6 @@
   "ignoreDependencies": [
     "buffer",
     "tailwindcss",
-    "eslint",
-    "@eslint/js",
-    "typescript-eslint",
-    "eslint-plugin-react-hooks",
-    "eslint-plugin-jsx-a11y",
-    "globals",
     "prettier",
     "html-validate"
   ],

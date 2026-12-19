@@ -372,7 +372,7 @@ export function StepForm({
     const renderActionButtons = () => {
         return (
             <div className="flex gap-[10px] mb-3">
-                <button
+                <button type="button"
                     onClick={onCancel}
                     style={{
                         flex: 1,
@@ -390,7 +390,7 @@ export function StepForm({
                     Cancel
                 </button>
                 {mode === 'editing' && onValidate && (
-                    <button
+                    <button type="button"
                         onClick={handleValidate}
                         disabled={!validationRequired}
                         style={{
@@ -410,7 +410,7 @@ export function StepForm({
                         Validate
                     </button>
                 )}
-                <button
+                <button type="button"
                     onClick={handleSaveStep}
                     disabled={mode === 'editing' && onValidate && !validationCompleted}
                     style={{
@@ -459,7 +459,7 @@ export function StepForm({
             <div className="bg-[#d5d5d5] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2">
                     <p className="font-['Roboto',sans-serif] text-[20px] text-[#1c1c1e] leading-[normal]">Step {stepNumber}</p>
-                    <button onClick={onClose || onCancel} className="w-6 h-6 flex items-center justify-center hover:opacity-80 transition-opacity" aria-label="Close">
+                    <button type="button" onClick={onClose || onCancel} className="w-6 h-6 flex items-center justify-center hover:opacity-80 transition-opacity" aria-label="Close">
                         <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
                             <path d={svgPaths.p3f2c8580} fill="black" />
                         </svg>
@@ -474,7 +474,7 @@ export function StepForm({
                             </p>
                             {/* Edit pencil: always shown in editing mode; in recording mode only when enableEditClickedName is true */}
                             {(mode === 'editing' || config?.enableEditClickedName) && (
-                            <button onClick={() => setIsEditingHome(true)} className="absolute right-3 w-6 h-6 hover:opacity-80 transition-opacity" aria-label="Edit">
+                            <button type="button" onClick={() => setIsEditingHome(true)} className="absolute right-3 w-6 h-6 hover:opacity-80 transition-opacity" aria-label="Edit">
                                 <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
                                     <path d={svgPaths.p157c33f0} fill="white" />
                                 </svg>
@@ -490,7 +490,7 @@ export function StepForm({
                                 className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[20px] text-black tracking-[0.25px] leading-[20px]"
                                 autoFocus
                             />
-                            <button onClick={handleSaveHome} className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px]" aria-label="Save">
+                            <button type="button" onClick={handleSaveHome} className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px]" aria-label="Save">
                                 <svg className="block w-9 h-[42px]" fill="none" preserveAspectRatio="none" viewBox="0 0 36 42">
                                     <g filter="url(`#filter0_dd_${mode}`)">
                                         <rect fill="black" height="30" rx="4" width="28" x="4" y="4" />
@@ -520,7 +520,7 @@ export function StepForm({
                     <div className="flex items-center gap-6 mb-5">
                         {(config.enableSkipDuringPlay || mode === 'editing') && (
                             <div className="flex items-center gap-1.5">
-                                <button
+                                <button type="button"
                                     onClick={() => {
                                         setSkipDuringPlay(!skipDuringPlay);
                                         if (storeRecording && recordData.length > 0) storeRecording(toggleSkipDuringPlay(recordData, stepIndex));
@@ -538,7 +538,7 @@ export function StepForm({
                                     }
                                 }}>Skip during play</label>
                                 <div className="relative">
-                                    <button onMouseEnter={() => setShowSkipTooltip(true)} onMouseLeave={() => setShowSkipTooltip(false)} className="w-[18px] h-[18px]">
+                                    <button type="button" onMouseEnter={() => setShowSkipTooltip(true)} onMouseLeave={() => setShowSkipTooltip(false)} className="w-[18px] h-[18px]">
                                         <svg className="block size-full" fill="none" viewBox="0 0 17 17"><circle cx="8.5" cy="8.5" fill="black" r="8.5" /><path d={svgPathsNew.p1e8c400} fill="white" /></svg>
                                     </button>
                                     {showSkipTooltip && <div className="absolute top-full left-0 mt-2 bg-black text-white text-[12px] px-3 py-2 rounded-md z-50 w-[200px]">Skip this step during playback</div>}
@@ -547,7 +547,7 @@ export function StepForm({
                         )}
 
                         <div className="flex items-center gap-1.5">
-                            <button
+                            <button type="button"
                                 onClick={() => {
                                     setPersonalInformation(!personalInformation);
                                     if (storeRecording && recordData.length > 0) storeRecording(togglePersonalInfo(recordData, stepIndex));
@@ -565,7 +565,7 @@ export function StepForm({
                                 }
                             }}>Personal information</label>
                             <div className="relative">
-                                <button onMouseEnter={() => setShowPersonalTooltip(true)} onMouseLeave={() => setShowPersonalTooltip(false)} className="w-[18px] h-[18px]">
+                                <button type="button" onMouseEnter={() => setShowPersonalTooltip(true)} onMouseLeave={() => setShowPersonalTooltip(false)} className="w-[18px] h-[18px]">
                                     <svg className="block size-full" fill="none" viewBox="0 0 17 17"><circle cx="8.5" cy="8.5" fill="black" r="8.5" /><path d={svgPathsNew.p1e8c400} fill="white" /></svg>
                                 </button>
                                 {showPersonalTooltip && <div className="absolute top-full right-0 mt-2 bg-black text-white text-[12px] px-3 py-2 rounded-md z-50 w-[200px]">This field contains personal information</div>}
@@ -629,7 +629,7 @@ export function StepForm({
                                         placeholder="Custom Tool Tip (optional)"
                                         className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
                                     />
-                                    <button onClick={handleSaveTooltip} className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded" aria-label="Save tool tip">
+                                    <button type="button" onClick={handleSaveTooltip} className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded" aria-label="Save tool tip">
                                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="white"><path d="M5 13l4 4L19 7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
                                     </button>
                                 </div>
@@ -665,7 +665,7 @@ export function StepForm({
                                     placeholder="Input label (e.g. First Name)"
                                     className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
                                 />
-                                <button
+                                <button type="button"
                                     onClick={() => {
                                         if (storeRecording && recordData.length > 0) {
                                             storeRecording(updateCustomMetadataService(recordData, stepIndex, 'inputType', inputTypeValue));
@@ -686,7 +686,7 @@ export function StepForm({
                                     placeholder="Input description (e.g. Enter the user's first name)"
                                     className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
                                 />
-                                <button
+                                <button type="button"
                                     onClick={() => {
                                         if (storeRecording && recordData.length > 0) {
                                             storeRecording(updateCustomMetadataService(recordData, stepIndex, 'inputTypeDescription', inputTypeDescription));
@@ -706,7 +706,7 @@ export function StepForm({
 
                     {mode === 'recording' && (
                         <div className="mt-4">
-                            <button
+                            <button type="button"
                                 onClick={handleFinalAction}
                                 className="w-full bg-black h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white hover:opacity-90 transition-opacity mb-3"
                             >

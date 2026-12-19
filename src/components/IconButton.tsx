@@ -18,7 +18,7 @@ export function IconButton({
   ...props
 }: IconButtonProps) {
   return (
-    <button
+    <button type="button"
       className={cn(
         "relative shrink-0 transition-opacity hover:opacity-[var(--widget-button-hover-opacity)]",
         {
