@@ -653,7 +653,7 @@ export function RecordingDetail(props: RecordingDetailProps) {
       if (updated[key]) {
         delete updated[key];
       } else {
-        updated[key] = updated[key];
+        updated[key] = value || true;
       }
       return updated;
     });
