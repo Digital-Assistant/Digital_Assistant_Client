@@ -1,0 +1,6 @@
+# Commits that only change the layout of the code. `git blame` skips them.
+# GitHub uses this file by itself. Locally, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# chore: format the code with Prettier (#690)
+d90e01e1d982102d9ce5410cb5fad2d5973fb358
