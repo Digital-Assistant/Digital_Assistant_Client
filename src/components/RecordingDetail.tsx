@@ -41,17 +41,6 @@ import { addNotification } from "../util/addNotification";
 import {
   coreSDK as DigitalAssistantCoreSDK,
 } from "../services/coreSDK";
-import { UDAConsoleLogger } from "@udan/digital-assistant-sdk";
-
-// Fix for circular structure error in Core package's matchNode/searchNodes
-// The Core implementation uses JSON.stringify for logging, which fails on DOM elements
-UDAConsoleLogger.info = (mes: any, level: number = 0) => {
-  // Use console.log directly which handles circular references in browser devtools
-  // or suppress if needed. Using console.log mimics the safe local behavior.
-  if (process.env.NODE_ENV === 'development') {
-    console.log(mes);
-  }
-};
 
 interface RecordingDetailProps {
   title?: string;
@@ -68,13 +57,18 @@ interface RecordingDetailProps {
   visible?: boolean;
 }
 
+// The early returns live in this thin wrapper, so the hooks of `RecordingDetailBody` run in the same
+// order on each render (a hook after a conditional return breaks the rules of hooks). The body is keyed by
+// the recording id: another recording in the same place starts fresh (its vote and other state stay apart).
 export function RecordingDetail(props: RecordingDetailProps) {
-  const { title, onBack, onShare, onDelete, data, showLoader, config, playHandler, isPlaying, cancelHandler, refetchSearch, visible } = props;
-
-  // ... (rest of code) ...
-
   if (!props.data) return null;
   if (props.visible === false) return null;
+  return <RecordingDetailBody key={props.data.id} {...props} />;
+}
+
+function RecordingDetailBody(props: RecordingDetailProps) {
+  const { title, onBack, onShare, onDelete, data, showLoader, config, playHandler, isPlaying, cancelHandler, refetchSearch, visible } = props;
+
   const [selectedRecordingDetails, setSelectedRecordingDetails] = useState<any>(data);
   const [userId, setUserId] = useState<string | null>(null);
   const [playStatus, setPlayStatus] = useState<string>("");
@@ -159,15 +153,21 @@ export function RecordingDetail(props: RecordingDetailProps) {
 
   // No longer needed: initialization is handled by PlaybackService in SDK
 
+  // The listeners below are registered once; they read the latest config and `backNav` through refs,
+  // so a config change or a new recording after the first render is not ignored.
+  const configRef = useRef(config);
+  configRef.current = config;
+  const backNavRef = useRef<(forceRefresh?: boolean, openPanel?: boolean) => Promise<void>>(async () => {});
+
   useEffect(() => {
-    const handleBackNavEvent = () => backNav();
+    const handleBackNavEvent = () => backNavRef.current();
     const handlePauseEvent = () => setPlayStatus('paused');
     const handlePlayStartedEvent = () => setPlayStatus('playing');
     const handlePlayCompletedEvent = () => {
       setPlayStatus('completed');
       // If enableHidePanelAfterCompletion is true, navigate back without opening the panel
-      if (config?.enableHidePanelAfterCompletion) {
-        backNav(false, false);
+      if (configRef.current?.enableHidePanelAfterCompletion) {
+        backNavRef.current(false, false);
       } else {
         trigger("openPanel", { action: 'openPanel' });
       }
@@ -285,6 +285,7 @@ export function RecordingDetail(props: RecordingDetailProps) {
     if (cancelHandler) cancelHandler(forceRefresh);
     if (onBack) onBack();
   };
+  backNavRef.current = backNav;
 
   const shareUrl = selectedRecordingDetails?.id
     ? generateShareUrl(selectedRecordingDetails.id)
@@ -336,7 +337,15 @@ export function RecordingDetail(props: RecordingDetailProps) {
 
   const handleVote = async (type: 'up' | 'down') => {
     if (!selectedRecordingDetails?.id) return;
-    let record: any = await vote({ id: selectedRecordingDetails.id }, type);
+    let record: any;
+    try {
+      record = await vote({ id: selectedRecordingDetails.id }, type);
+    } catch (e) {
+      // Keep the counts and the user's vote as they were, and tell the user.
+      console.error("Error sending vote:", e);
+      addNotification("Error", "Failed to record your vote. Please try again.", "error");
+      return;
+    }
 
     const newDetails = { ...selectedRecordingDetails };
     newDetails.upVoteCount = record.upVoteCount;

@@ -285,6 +285,19 @@ test("Background UDARenewAccessToken & UDASignIn errors: sends session-expired, 
     assert.equal(unknownRes.success, true);
 });
 
+test("Background logs: no console call prints a token, session key, user id, email or the session object", async () => {
+    // `generateNewToken` only runs in a build that carries the client secret, which no test build has,
+    // so the check reads the source: each console call's arguments must not name those values.
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("../src/Background.ts", import.meta.url), "utf8");
+    const calls = source.match(/console\.(?:log|info|debug|warn|error)\([^;]*\);/g) ?? [];
+    assert.ok(calls.length > 0, "the worker still logs its non-secret messages");
+    const secretNames = /sessionData|sessionKey|storedSessionData|authData|token|userId|user id|email|refresh|password|secret/i;
+    for (const call of calls) {
+        assert.doesNotMatch(call, secretNames, `a log line names a secret value: ${call}`);
+    }
+});
+
 test("Background tabs.onActivated updates SDK activeTabId and error in handler returns { success: false }", async () => {
     for (const fn of chromeState.tabActivatedListeners) {
         fn({ tabId: 42 });

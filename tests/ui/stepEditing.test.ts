@@ -319,8 +319,7 @@ function renderForm(props: Record<string, any> = {}) {
                 recordData,
                 stepIndex: 0,
                 config: makeConfig(),
-                // A stable list: the default `[]` of the component loops (see stepFormStableLabels.ts).
-                sequenceLabels: [],
+                // `sequenceLabels` is left out on purpose: the component has a stable default for it.
                 ...handlers,
                 ...props,
             }),
@@ -328,6 +327,48 @@ function renderForm(props: Record<string, any> = {}) {
     );
     return handlers;
 }
+
+test("StepForm without sequenceLabels settles: no render loop (stable default for the prop)", async () => {
+    // The default `sequenceLabels = []` was a new array on each render, and an effect that depends on
+    // it ran on each render without end (React: "Maximum update depth exceeded").
+    // The counter throws above a limit, so a loop fails this test at once. Without it the loop never
+    // ends and `npm test` hangs (a synchronous loop blocks timers, so a test timeout cannot stop it).
+    const MAX_COMMITS = 50;
+    let commits = 0;
+    const recordData = [makeNode({ id: 1, label: "Open the cart" })];
+    render(
+        h(
+            React.Profiler,
+            {
+                id: "step-form",
+                onRender: () => {
+                    commits++;
+                    if (commits > MAX_COMMITS) {
+                        throw new Error(`StepForm render loop: more than ${MAX_COMMITS} commits while idle`);
+                    }
+                },
+            },
+            h(StepForm, {
+                mode: "editing",
+                stepNumber: 1,
+                title: "Open the cart",
+                recordData,
+                stepIndex: 0,
+                config: makeConfig(),
+                onCancel: () => {},
+            }),
+        ),
+    );
+    await act(async () => {});
+    const settled = commits;
+    // A short real window, longer than the 100 ms reset timer of the form.
+    await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+    });
+
+    assert.ok(settled < 20, `the form settles after a few renders (got ${settled})`);
+    assert.equal(commits, settled, "no further render while idle");
+});
 
 test("StepForm (editing): Validate and Save step follow the validation flags and pass the step to the handlers", async () => {
     const user = setup();

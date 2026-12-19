@@ -5,6 +5,7 @@ import { RecordingCard } from "./RecordingCard";
 import { RecordingDetail } from "./RecordingDetail";
 import { fetchSearchResults, fetchRecord, fetchDomain, CONFIG, getRowObject, StorageUtil, recordUserClickData, trigger } from "@udan/digital-assistant-sdk";
 import { generateShareUrl } from "../util";
+import { coreSDK as DigitalAssistantCoreSDK } from "../services/coreSDK";
 import { useAuth } from "../contexts/AuthContext";
 import { FUTURE_FEATURES } from "../features/futureFeatures";
 
@@ -58,8 +59,6 @@ export function SearchResults({ searchKeyword = "" }: SearchResultsProps) {
 
   // SDK Subscription to keep selectedRecording in sync during playback
   useEffect(() => {
-    // Import SDK dynamically if not already available (though it is imported at top)
-    const { coreSDK: DigitalAssistantCoreSDK } = require("../services/coreSDK");
     const unsubscribe = DigitalAssistantCoreSDK.subscribe((newState: any) => {
       const sdkSelected = newState.recording?.selectedRecordingDetails;
       if (sdkSelected && sdkSelected.id === selectedRecording?.id) {
