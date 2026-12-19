@@ -16,7 +16,9 @@
   "devDependencies": {
     "@babel/core": "^7.29.7",
     "@babel/preset-env": "^7.28.5",
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.63.0",
+    "@size-limit/file": "14.3.0",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "^16.3.1",
     "@testing-library/user-event": "14.6.15",
@@ -28,17 +30,25 @@
     "copy-webpack-plugin": "^14.0.0",
     "css-loader": "^7.1.2",
     "css-minimizer-webpack-plugin": "^8.0.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "html-validate": "11.29.0",
     "jsdom": "31.3.0",
     "knip": "6.57.0",
     "playwright-core": "1.63.0",
+    "prettier": "3.10.3",
     "process": "^0.11.10",
     "react-test-renderer": "^19.2.3",
+    "size-limit": "14.3.0",
     "style-loader": "^3.3.4",
     "tailwind-merge": "^3.4.0",
     "tailwindcss": "^4.1.18",
     "terser-webpack-plugin": "^5.3.16",
     "ts-loader": "^9.5.4",
     "typescript": "~5.7.3",
+    "typescript-eslint": "8.76.0",
     "webpack": "5.112.2",
     "webpack-cli": "^6.0.1"
   },
@@ -57,5 +67,10 @@
     "test:screenshots": "playwright test --config tests/screenshots/playwright.config.ts",
     "test:screenshots:update": "playwright test --config tests/screenshots/playwright.config.ts --update-snapshots=all",
     "knip": "knip"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    }
   }
 }
