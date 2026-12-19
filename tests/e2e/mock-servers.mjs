@@ -22,6 +22,42 @@ const MOCK_SEQUENCES = [
     },
 ];
 
+// Recordings with steps, for the screenshot specs (tests/screenshots). Served only when a spec sets
+// `behaviour.search` to "steps"; the default list above stays as the E2E check expects it.
+// `objectdata` is a JSON string, as in the backend.
+function mockStep(id, label) {
+    return {
+        id,
+        clickednodename: label,
+        domain: "127.0.0.1",
+        urlpath: "/",
+        html5: "0",
+        clickedpath: "",
+        objectdata: JSON.stringify({ meta: { displayText: label }, node: {} }),
+    };
+}
+
+const MOCK_SEQUENCES_WITH_STEPS = [
+    {
+        id: "9101",
+        name: "E2E Checkout Flow",
+        status: "Active",
+        usersessionid: "9001",
+        upVoteCount: 0,
+        downVoteCount: 0,
+        userclicknodesSet: [mockStep(9201, "Open the cart"), mockStep(9202, "Enter the address"), mockStep(9203, "Pay")],
+    },
+    {
+        id: "9102",
+        name: "E2E Account Settings",
+        status: "Active",
+        usersessionid: "9001",
+        upVoteCount: 0,
+        downVoteCount: 0,
+        userclicknodesSet: [mockStep(9211, "Open the profile"), mockStep(9212, "Change the language")],
+    },
+];
+
 function makeJwt(payload) {
     const encode = (obj) => Buffer.from(JSON.stringify(obj), "utf8").toString("base64url");
     return `${encode({ alg: "RS256", typ: "JWT" })}.${encode(payload)}.e2e-sig`;
@@ -88,6 +124,20 @@ export async function startMockServers() {
     const activeRefreshTokens = new Map();
     const revokedRefreshTokens = new Set();
     const recordedRequests = [];
+
+    // What the screenshot specs change per screen. The defaults are what the E2E check uses.
+    //   search: "default" | "steps" (recordings with steps) | "empty" (no recordings) | "error" (HTTP 500)
+    //   save:   "ok" | "fail" (HTTP 500 on the save calls) | "hold" (save calls wait for releaseSave())
+    const behaviour = { search: "default", save: "ok" };
+    let saveGate = null;
+    const holdSave = () => {
+        if (behaviour.save !== "hold") return Promise.resolve();
+        saveGate ??= new Promise((resolve) => {
+            releaseSaveGate = resolve;
+        });
+        return saveGate;
+    };
+    let releaseSaveGate = () => {};
 
     const corsHeaders = {
         "Access-Control-Allow-Origin": "*",
@@ -314,10 +364,17 @@ export async function startMockServers() {
                 if (!domain || !userSessionId) {
                     return json(res, 400, { error: "domain and userSessionId are required" });
                 }
+                if (behaviour.search === "error") {
+                    return json(res, 500, { error: "Search is not available" });
+                }
+                if (behaviour.search === "empty") {
+                    return json(res, 200, []);
+                }
+                const source = behaviour.search === "steps" ? MOCK_SEQUENCES_WITH_STEPS : MOCK_SEQUENCES;
                 const query = (url.searchParams.get("query") || "").trim().toLowerCase();
                 const filtered = query
-                    ? MOCK_SEQUENCES.filter((s) => s.name.toLowerCase().includes(query))
-                    : MOCK_SEQUENCES;
+                    ? source.filter((s) => s.name.toLowerCase().includes(query))
+                    : source;
                 return json(res, 200, filtered);
             }
 
@@ -328,6 +385,10 @@ export async function startMockServers() {
             }
 
             if (method === "POST" && (path === "/api/clickevents/clickednode" || path === "/api/clickevents/recordsequencedata")) {
+                await holdSave();
+                if (behaviour.save === "fail") {
+                    return json(res, 500, { error: "The recording could not be saved" });
+                }
                 return json(res, 200, JSON.parse(rawBody || "{}"));
             }
 
@@ -349,6 +410,14 @@ export async function startMockServers() {
         keycloakUrl: baseUrl,
         recordedRequests,
         revokedRefreshTokens,
+        behaviour,
+        /** Changes the answers of the mock API for the next requests (see `behaviour`). */
+        setBehaviour: (next) => Object.assign(behaviour, next),
+        /** Lets the save calls that wait because `behaviour.save` is "hold" go on. */
+        releaseSave: () => {
+            releaseSaveGate();
+            saveGate = null;
+        },
         close: () => new Promise((resolve) => server.close(resolve)),
     };
 }
