@@ -100,6 +100,21 @@ const KEPT_FROM_NODE = new Set([
     "Buffer",
 ]);
 
+/**
+ * A render loop in an effect never ends: React only warns ("Maximum update depth exceeded") and the test
+ * run hangs. Turn that warning into an error. It is thrown inside the effect, so React unmounts the tree,
+ * which stops the loop, and the test that mounted it fails with a clear message.
+ */
+function failOnRenderLoop(): void {
+    const original = console.error;
+    console.error = (...args: any[]) => {
+        if (String(args[0]).includes("Maximum update depth exceeded")) {
+            throw new Error("Render loop: React reports 'Maximum update depth exceeded' (an effect sets state on each render)");
+        }
+        original(...args);
+    };
+}
+
 export function installJsdomEnv(options: { url?: string } = {}): JsdomEnv {
     const g = globalThis as any;
     const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
@@ -198,6 +213,8 @@ export function installJsdomEnv(options: { url?: string } = {}): JsdomEnv {
         }
         win.close();
     };
+
+    failOnRenderLoop();
 
     return { dom, window: win, blockedRequests, teardown };
 }

@@ -259,6 +259,131 @@ test("vote: Like and Dislike go to the SDK with the recording id", async () => {
     assert.deepEqual(calls.recordUserClickData.at(-1), ["downVote", "", 42]);
 });
 
+test("vote: a failed vote is caught, nothing changes in the UI and the user is told", async () => {
+    const user = setup();
+    impl.vote = async () => {
+        throw new Error("vote failed");
+    };
+    const { Toaster } = await import("sonner");
+    const data = makeRecording();
+    render(
+        h(
+            React.Fragment,
+            null,
+            h(Toaster),
+            h(RecordingDetail, { data, title: "Fallback title", config: makeConfig(), onBack: mock.fn() }),
+        ),
+    );
+    await ownerReady();
+    await act(async () => {});
+    const fillOf = (name: string) =>
+        screen.getByRole("button", { name }).querySelector("path")?.getAttribute("fill");
+
+    await user.click(screen.getByRole("button", { name: "Like" }));
+    await act(async () => {});
+
+    assert.equal(calls.vote.length, 1);
+    assert.equal(fillOf("Like"), "none", "the vote is not shown as given");
+    assert.equal(fillOf("Dislike"), "none");
+    assert.equal(
+        (calls.recordUserClickData ?? []).some((c: any[]) => c[0] === "upVote"),
+        false,
+        "no vote is recorded for analytics",
+    );
+    assert.ok(await screen.findByText("Failed to record your vote. Please try again."));
+});
+
+test("hidden: hiding the detail on the same instance removes its listeners and shows it fresh again", async () => {
+    // The early returns sit above the hooks of the body. With them in the same component, a hide
+    // renders no hooks at all: React does not warn, but it drops the effects without running their
+    // cleanups, so the old listeners stay on `document` and a completed playback still reacts.
+    const errors: string[] = [];
+    const originalError = console.error;
+    console.error = (...args: any[]) => {
+        errors.push(args.map(String).join(" "));
+    };
+    try {
+        const data = makeRecording();
+        const props = { title: "Fallback title", config: makeConfig(), onBack: mock.fn() };
+        const view = render(h(RecordingDetail, { ...props, data }));
+        await ownerReady();
+
+        view.rerender(h(RecordingDetail, { ...props, data, visible: false }));
+        assert.equal(view.container.innerHTML, "");
+        await act(async () => {
+            document.dispatchEvent(new CustomEvent("UDAPlaybackCompleted"));
+        });
+        assert.deepEqual(panel.types(), [], "a hidden detail does not react to the SDK's events");
+
+        view.rerender(h(RecordingDetail, { ...props, data, visible: true }));
+        assert.ok(await screen.findByRole("heading", { name: "Checkout flow" }));
+        assert.ok(screen.getByRole("button", { name: "Play" }), "the shown detail starts fresh");
+    } finally {
+        console.error = originalError;
+    }
+    assert.deepEqual(
+        errors.filter((e) => /hook|Rendered (more|fewer)/i.test(e)),
+        [],
+        "no hook-order error",
+    );
+});
+
+test("another recording in the same place starts fresh: no vote or other state of the previous one stays", async () => {
+    const user = setup();
+    impl.vote = async () => ({ upVoteCount: 5, downVoteCount: 1 });
+    const first = makeRecording();
+    const second = makeRecording({ id: 43, names: ["Other flow"] });
+    const props = { title: "Fallback title", config: makeConfig(), onBack: mock.fn() };
+    const view = render(h(RecordingDetail, { ...props, data: first }));
+    await ownerReady();
+    await act(async () => {});
+    const fillOf = (name: string) =>
+        screen.getByRole("button", { name }).querySelector("path")?.getAttribute("fill");
+    await user.click(screen.getByRole("button", { name: "Like" }));
+    assert.equal(fillOf("Like"), "hsl(var(--widget-icon-active))", "the vote on the first recording is shown");
+
+    view.rerender(h(RecordingDetail, { ...props, data: second }));
+    await act(async () => {});
+
+    assert.ok(screen.getByRole("heading", { name: "Other flow" }), "the second recording is shown");
+    assert.equal(fillOf("Like"), "none", "the vote of the first recording does not carry over");
+    assert.deepEqual(calls.getVoteRecord.at(-1), [{ id: 43 }], "the vote of the second recording is read");
+});
+
+test("playback listeners read the latest config: a config change after the first render is used", async () => {
+    const data = makeRecording();
+    const onBack = mock.fn();
+    const cancelHandler = mock.fn();
+    const props = { title: "Fallback title", onBack, cancelHandler, data };
+    const view = render(h(RecordingDetail, { ...props, config: makeConfig({ enableHidePanelAfterCompletion: false }) }));
+    await ownerReady();
+
+    view.rerender(h(RecordingDetail, { ...props, config: makeConfig({ enableHidePanelAfterCompletion: true }) }));
+    await act(async () => {
+        document.dispatchEvent(new CustomEvent("UDAPlaybackCompleted"));
+    });
+
+    assert.equal(onBack.mock.callCount(), 1, "the detail went back, as the new config says");
+    assert.equal(panel.types().includes("openPanel"), false, "the panel is not opened again");
+});
+
+test("playback listeners call the latest backNav: the BackToSearchResults event reaches the new onBack, not the first", async () => {
+    const data = makeRecording();
+    const firstOnBack = mock.fn();
+    const latestOnBack = mock.fn();
+    const props = { title: "Fallback title", config: makeConfig(), data };
+    const view = render(h(RecordingDetail, { ...props, onBack: firstOnBack }));
+    await ownerReady();
+
+    view.rerender(h(RecordingDetail, { ...props, onBack: latestOnBack }));
+    await act(async () => {
+        document.dispatchEvent(new CustomEvent("BackToSearchResults"));
+    });
+
+    assert.equal(latestOnBack.mock.callCount(), 1, "the new onBack is called");
+    assert.equal(firstOnBack.mock.callCount(), 0, "the first onBack, held by an old closure, is not called");
+});
+
 test("vote: the button of the stored vote is filled and a new vote moves the fill", async () => {
     const user = setup();
     impl.getVoteRecord = async () => ({ upvote: 1, downvote: 0 });

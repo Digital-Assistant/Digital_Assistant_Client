@@ -19,12 +19,6 @@ const sdk = await import("@udan/digital-assistant-sdk");
 const boundary = await import("../helpers/sdkBoundary.ts");
 const core = await import("../helpers/coreSdkMock.ts");
 
-// SearchResults.tsx calls require("../services/coreSDK") inside an effect
-(globalThis as any).require = (id: string) => {
-    if (id.includes("coreSDK")) return { coreSDK: core.coreSDK };
-    throw new Error(`Unexpected dynamic require in a UI test: ${id}`);
-};
-
 const { AuthProvider } = await import("../../src/contexts/AuthContext.tsx");
 const { PanelPositionProvider } = await import("../../src/contexts/PanelPositionContext.tsx");
 const { Layout } = await import("../../src/components/Layout.tsx");

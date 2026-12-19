@@ -24,13 +24,6 @@ g.window.UDAGlobalConfig = {
 g.UDAGlobalConfig = g.window.UDAGlobalConfig;
 
 const sdk = await import("@udan/digital-assistant-sdk");
-const { coreSDK } = await import("../src/services/coreSDK.ts");
-
-// SearchResults.tsx calls require("../services/coreSDK") inside an effect
-g.require = (id: string) => {
-    if (id.includes("coreSDK")) return { coreSDK };
-    throw new Error(`Unexpected dynamic require in component test: ${id}`);
-};
 
 const { AuthProvider, useAuth } = await import("../src/contexts/AuthContext.tsx");
 const { PanelPositionProvider } = await import("../src/contexts/PanelPositionContext.tsx");

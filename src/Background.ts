@@ -394,7 +394,7 @@ async function panelAccessToken(tabId: number | undefined): Promise<{ token: str
 }
 
 async function generateNewToken() {
-	console.log(sessionData);
+	// No log line here: `sessionData` holds the session key, the user id, the email and the token.
 	await UDABindAuthenticatedAccount(sessionData, true);
 }
 

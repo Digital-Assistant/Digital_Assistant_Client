@@ -55,6 +55,10 @@ interface StepFormProps {
     onPermissionsChange?: (key: string, value: any) => void;
 }
 
+// One shared empty list for the `sequenceLabels` default. A `= []` default makes a new array on each
+// render, and the effect that depends on `sequenceLabels` then runs on each render without end.
+const NO_SEQUENCE_LABELS: { label: string; profanity?: boolean }[] = [];
+
 export function StepForm({
     mode,
     stepNumber,
@@ -76,7 +80,7 @@ export function StepForm({
     onFinalSave,
     completedSteps = [],
     sequenceName = "",
-    sequenceLabels = [],
+    sequenceLabels = NO_SEQUENCE_LABELS,
     permissionsConfig,
     tmpPermissions = {},
     onPermissionsChange,
