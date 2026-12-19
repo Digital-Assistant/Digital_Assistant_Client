@@ -15,7 +15,7 @@ map. [`README.md`](../../README.md) and [`AGENTS.md`](../../AGENTS.md) hold the 
 | `UDAInjectHeaders` | `src/InjectHeaders.js` | Content script at `document_start`. Adds a script tag for `UDAHeaders.js` to the page |
 | `UDAHeaders` | `src/Headers.js` | Runs in the page. Starts click tracking early, through `src/util/headers/clickTracking.js` |
 | `UDAPluginSDK` | `src/ExtensionSDK.js` | Content script at `document_end`. Checks browser and screen size, adds a script tag for `UDASdk.js`, and passes messages between the page and the background worker |
-| `UDASdk` | `src/main.tsx` | Runs in the page. Mounts the React panel (`src/App.tsx`) in a shadow root once the TEST or PROD choice is known (or after a short timeout) |
+| `UDASdk` | `src/main.tsx` | Runs in the page. Mounts the React panel (`src/App.tsx`) once the TEST or PROD choice is known (or after a short timeout). The mount is a `<udan-root>` element, a child of `<html>`, that holds `#udan-react-root` with an open shadow root; the panel renders into the `#udan-react-app-root` div inside that shadow root |
 | `UDABackground` | `src/Background.ts` | Service worker. Sign-in, session, and the environment choice |
 | `UDAOptions` | `src/Options.ts` | Script of the options page `public/options.html` |
 | `UDALoad` | `src/InjectSDK.js` | Not in the manifest. Entry point for host pages loading the built Client by `<script>`; loads `src/AuthService.ts` and `src/main.tsx` directly |

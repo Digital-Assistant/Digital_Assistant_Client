@@ -10,8 +10,8 @@ import { initRuntimeEnvironment } from "./services/runtimeEnvironment";
 
 const htmlTag = document.querySelector("html");
 
-// create udan custom container and push udan shadow
-const udanContainer = document.createElement("udan");
+// create the udan-root host element (a custom element name: valid, and it cannot clash with a page tag)
+const udanContainer = document.createElement("udan-root");
 
 // react mounter
 const rootDiv = document.createElement("div");
@@ -21,7 +21,9 @@ rootDiv.classList.add("uda_exclude");
 // const rootShadow = rootDiv.attachShadow({ mode: "open" });
 udanContainer.appendChild(rootDiv);
 
-// check if html available
+// The host stays a child of <html>. Tested in Chromium with <body> as the parent: body.replaceWith(...) or
+// body.innerHTML = "" removes the panel, there is no <body> to append to at document_start, and a body with
+// transform, filter or contain: paint moves, scales or clips the position: fixed panel. <html> had none of these.
 if (htmlTag) {
     htmlTag.appendChild(udanContainer);
 }
@@ -42,7 +44,8 @@ reactDiv.setAttribute('id', 'udan-react-app-root');
 // Append react root to shadow root
 shadowRoot.appendChild(reactDiv);
 
-const reactRoot = createRoot(shadowRoot);
+// The panel renders into reactDiv, the element created above for it, not into the shadow root itself.
+const reactRoot = createRoot(reactDiv);
 
 // Render once the environment (TEST or PROD) is known (or after a short timeout), so the
 // first requests of the panel already go to the right backend.
