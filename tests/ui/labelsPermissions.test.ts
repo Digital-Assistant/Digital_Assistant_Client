@@ -189,27 +189,32 @@ test("permissions: unticking a permission that is set removes it from the saved 
     assert.deepEqual(lastPayload().additionalParams, {});
 });
 
-// Known bug, fixed in PR 1.1: `handlePermissions` in src/components/RecordingDetail.tsx runs
-// `updated[key] = updated[key]` for a permission that is not set, so ticking it never turns it on
-// and `handleFinalSave` sends no permission. This test states the CORRECT behaviour (tick a
-// permission, save, the payload holds it), so it fails today; `todo` keeps the run green and reports it
-// as a todo. Remove the `todo` option in PR 1.1, when the fix lands.
-test(
-    "permissions: ticking a permission that is not set turns it on and the save sends it",
-    { todo: "PR 1.1: handlePermissions never sets a permission on" },
-    async () => {
-        const user = setup();
-        renderDetail();
-        await openLabelEditor(user);
+test("permissions: ticking a permission that is not set turns it on and the save sends it", async () => {
+    const user = setup();
+    renderDetail();
+    await openLabelEditor(user);
 
-        await user.click(screen.getByRole("checkbox", { name: "enableForAllDomains" }));
-        assert.equal((screen.getByRole("checkbox", { name: "enableForAllDomains" }) as HTMLInputElement).checked, true);
-        await user.click(screen.getByRole("button", { name: "save" }));
+    await user.click(screen.getByRole("checkbox", { name: "enableForAllDomains" }));
+    assert.equal((screen.getByRole("checkbox", { name: "enableForAllDomains" }) as HTMLInputElement).checked, true);
+    await user.click(screen.getByRole("button", { name: "save" }));
 
-        assert.equal(Boolean(lastPayload().additionalParams.enableForAllDomains), true);
-        assert.equal(lastPayload().additionalParams.hidden, true, "the permission that was set stays");
-    },
-);
+    assert.equal(Boolean(lastPayload().additionalParams.enableForAllDomains), true);
+    assert.equal(lastPayload().additionalParams.hidden, true, "the permission that was set stays");
+});
+
+test("permissions: a permission switched off and on again is sent on save", async () => {
+    const user = setup();
+    renderDetail();
+    await openLabelEditor(user);
+
+    await user.click(screen.getByRole("checkbox", { name: "hidden" }));
+    assert.equal((screen.getByRole("checkbox", { name: "hidden" }) as HTMLInputElement).checked, false);
+    await user.click(screen.getByRole("checkbox", { name: "hidden" }));
+    assert.equal((screen.getByRole("checkbox", { name: "hidden" }) as HTMLInputElement).checked, true);
+    await user.click(screen.getByRole("button", { name: "save" }));
+
+    assert.equal(Boolean(lastPayload().additionalParams.hidden), true);
+});
 
 test("permissions: the section can be hidden and shown; it is absent when permissions are off", async () => {
     const user = setup();
