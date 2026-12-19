@@ -24,13 +24,11 @@ export default function HomePageUser() {
     const [searchKeyword, setSearchKeyword] = useState('');
     const [displayKeyword, setDisplayKeyword] = useState('');
     const [config, setConfig] = useState<any>(
-        typeof window !== 'undefined'
-            ? (window as any).UDAGlobalConfig
-            : undefined,
+        typeof window !== 'undefined' ? window.UDAGlobalConfig : undefined,
     );
 
     useEffect(() => {
-        const handler = () => setConfig({ ...(window as any).UDAGlobalConfig });
+        const handler = () => setConfig({ ...window.UDAGlobalConfig });
         window.addEventListener('UDAConfigUpdated', handler);
         return () => window.removeEventListener('UDAConfigUpdated', handler);
     }, []);

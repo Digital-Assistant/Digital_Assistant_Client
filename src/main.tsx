@@ -30,12 +30,15 @@ if (htmlTag) {
 
 // attach shadow to the container
 export const shadowHost = document.getElementById('udan-react-root');
-shadowHost.attachShadow({ mode: 'open' });
+if (!shadowHost) {
+    // only reachable when the page has no <html> element to hold the host
+    throw new TypeError('The udan-react-root element is not in the page');
+}
 
 // adding react application into shadow dom
 
-// Get the shadow root
-const shadowRoot = document.getElementById('udan-react-root').shadowRoot;
+// The open shadow root of the host (the same object as shadowHost.shadowRoot)
+const shadowRoot = shadowHost.attachShadow({ mode: 'open' });
 
 // Create div element for react to render into
 const reactDiv = document.createElement('div');

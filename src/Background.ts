@@ -71,7 +71,9 @@ updateBrowserPlugin(true);
 /**
  * Storing the active tab id to fetch for further data.
  */
-browserVar.tabs.onActivated.addListener(function (activeInfo) {
+browserVar.tabs.onActivated.addListener(function (activeInfo: {
+    tabId: number;
+}) {
     updateActiveTabId(activeInfo.tabId);
 });
 
@@ -172,76 +174,81 @@ anyBrowser.storage?.onChanged?.addListener((changes: any, area: string) => {
     });
 });
 
+/** A message that a page or the panel sends to the worker through the content script. */
+interface WorkerRequest {
+    action: string;
+    pageEnvironment?: unknown;
+    data?: unknown;
+}
+
 // listen for the requests made from webpage for accessing userdata
-browserVar.runtime.onMessage.addListener(
-    function (request, sender, sendResponse) {
-        if (request.action === 'UDAGetEnvironment') {
-            environmentReady.then(() => sendResponse(environmentInfo()));
-            return true;
-        }
-
-        const tabId: number | undefined = sender?.tab?.id;
-        const handleMessage = async (): Promise<Record<
-            string,
-            unknown
-        > | void> => {
-            await environmentReady;
-            // a page that set `environment` itself wins for its own messages
-            applyEnvironment(
-                allowedEnvironment(request.pageEnvironment, tierStamp) ??
-                    ownChoice.environment,
-            );
-            if (
-                request.action === 'getusersessiondata' ||
-                request.action === 'UDAGetNewToken'
-            ) {
-                if (
-                    await resumeKeycloakSession(
-                        tabId,
-                        request.action === 'UDAGetNewToken',
-                    )
-                )
-                    return;
-                if (keycloakSettings() && !chromeIdentityCanSignIn()) {
-                    // the Chrome identity flow cannot finish without the secret: signed out (session key
-                    // only, as for a signed-out profile) until the Sign-in button runs the Keycloak sign-in
-                    if (!sessionData.sessionKey)
-                        sessionData = await UDAGetSessionKey(sessionData);
-                    await sendToTab(tabId, 'UDAAlertMessageData', 'login');
-                    return;
-                }
-                await legacySession(request.action);
-            } else if (
-                request.action === 'UDASignIn' ||
-                request.action === 'UDASignInKeycloak'
-            ) {
-                // the user pressed Sign in: the only place a sign-in window may open
-                await signIn(tabId, request.action === 'UDASignInKeycloak');
-            } else if (request.action === 'UDASignOut') {
-                await signOut();
-            } else if (request.action === 'UDARenewAccessToken') {
-                // the panel's token is about to expire: the access token only, never the refresh token
-                return { accessToken: await panelAccessToken(tabId) };
-            } else if (request.action === 'authtenicate') {
-                await LoginWithBrowser(sessionData, false);
-            } else if (request.action === 'createSession') {
-                await keyCloakStore(sessionData, request.data);
-            }
-        };
-
-        handleMessage()
-            .then((extra) => sendResponse({ success: true, ...(extra || {}) }))
-            .catch((err) => {
-                const error =
-                    err instanceof Error ? err : new Error(String(err));
-                console.error('[UDA Background] onMessage error:', error);
-                sendResponse({ success: false, error: error.message });
-            });
-
-        // Return true to keep the message channel open for async sendResponse
+browserVar.runtime.onMessage.addListener(function (
+    request: WorkerRequest,
+    sender: { tab?: { id?: number } } | undefined,
+    sendResponse: (response?: unknown) => void,
+) {
+    if (request.action === 'UDAGetEnvironment') {
+        environmentReady.then(() => sendResponse(environmentInfo()));
         return true;
-    },
-);
+    }
+
+    const tabId: number | undefined = sender?.tab?.id;
+    const handleMessage = async (): Promise<Record<string, unknown> | void> => {
+        await environmentReady;
+        // a page that set `environment` itself wins for its own messages
+        applyEnvironment(
+            allowedEnvironment(request.pageEnvironment, tierStamp) ??
+                ownChoice.environment,
+        );
+        if (
+            request.action === 'getusersessiondata' ||
+            request.action === 'UDAGetNewToken'
+        ) {
+            if (
+                await resumeKeycloakSession(
+                    tabId,
+                    request.action === 'UDAGetNewToken',
+                )
+            )
+                return;
+            if (keycloakSettings() && !chromeIdentityCanSignIn()) {
+                // the Chrome identity flow cannot finish without the secret: signed out (session key
+                // only, as for a signed-out profile) until the Sign-in button runs the Keycloak sign-in
+                if (!sessionData.sessionKey)
+                    sessionData = await UDAGetSessionKey(sessionData);
+                await sendToTab(tabId, 'UDAAlertMessageData', 'login');
+                return;
+            }
+            await legacySession(request.action);
+        } else if (
+            request.action === 'UDASignIn' ||
+            request.action === 'UDASignInKeycloak'
+        ) {
+            // the user pressed Sign in: the only place a sign-in window may open
+            await signIn(tabId, request.action === 'UDASignInKeycloak');
+        } else if (request.action === 'UDASignOut') {
+            await signOut();
+        } else if (request.action === 'UDARenewAccessToken') {
+            // the panel's token is about to expire: the access token only, never the refresh token
+            return { accessToken: await panelAccessToken(tabId) };
+        } else if (request.action === 'authtenicate') {
+            await LoginWithBrowser(sessionData, false);
+        } else if (request.action === 'createSession') {
+            await keyCloakStore(sessionData, request.data);
+        }
+    };
+
+    handleMessage()
+        .then((extra) => sendResponse({ success: true, ...(extra || {}) }))
+        .catch((err) => {
+            const error = err instanceof Error ? err : new Error(String(err));
+            console.error('[UDA Background] onMessage error:', error);
+            sendResponse({ success: false, error: error.message });
+        });
+
+    // Return true to keep the message channel open for async sendResponse
+    return true;
+});
 
 /**
  * The session of the Chrome identity flow (compatibility until PK15), as before the Keycloak sign-in.

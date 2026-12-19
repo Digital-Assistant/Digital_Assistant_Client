@@ -62,11 +62,12 @@ on('UDAGetNewToken', async (data) => {
 });
 
 export const UDACheckUserSessionData = async (
-    storedSessionData,
+    storedSessionJson: string,
     getSession: boolean = true,
     renewToken: boolean = false,
 ) => {
-    storedSessionData = JSON.parse(storedSessionData);
+    const storedSessionData: UDASessionData | null =
+        JSON.parse(storedSessionJson);
     if (
         storedSessionData !== null &&
         storedSessionData.hasOwnProperty('sessionKey') &&

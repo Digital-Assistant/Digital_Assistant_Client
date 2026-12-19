@@ -104,11 +104,12 @@ test('FutureControl: keeps the icon, is aria-disabled, shows Coming soon and nev
         h(
             'div',
             { onClick: () => reachedParent++ },
-            h(
-                FutureControl,
-                { id: 'skipStep', label: 'Skip next', onClick: () => called++ },
-                h('svg', { 'data-testid': 'icon' }),
-            ),
+            h(FutureControl, {
+                id: 'skipStep',
+                label: 'Skip next',
+                onClick: () => called++,
+                children: h('svg', { 'data-testid': 'icon' }),
+            }),
         ),
     );
 
