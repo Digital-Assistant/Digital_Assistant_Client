@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CONFIG } from "@udan/digital-assistant-sdk";
 
+/** @future translate - the language list is hidden while translate is off (see src/features/futureFeatures.ts) */
 interface LanguageSelectorProps {
   onClose: () => void;
   selectedLanguage: string;

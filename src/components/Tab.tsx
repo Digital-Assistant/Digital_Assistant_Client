@@ -1,3 +1,4 @@
+/** @future resultTabs - the Trending, Popular and Latest tabs use this component; SearchResults keeps them hidden until the feature is built */
 interface TabProps {
   label: string;
   iconPath: string;

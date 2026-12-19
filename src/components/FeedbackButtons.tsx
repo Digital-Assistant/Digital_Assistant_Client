@@ -2,6 +2,7 @@ import svgPathsDetail from "../imports/svg-0ikchrah8d";
 import { useState } from "react";
 import { ReportIssueDialog } from "./ReportIssueDialog";
 import { IconButton } from "./IconButton";
+import { FutureControl } from "../features/FutureControl";
 import { cn } from "../lib/cn";
 
 interface FeedbackButtonsProps {
@@ -81,11 +82,8 @@ export function FeedbackButtons({ isLiked, isDisliked, onLike, onDislike, onRepo
 
       {/* Report */}
       <div className="relative overflow-visible">
-        <IconButton
-          onClick={handleReportClick}
-          size="md"
-          aria-label="Report"
-        >
+        {/** @future reportIssue - no backend receives a report yet, so the control is shown as "Coming soon" instead of opening a form that discards the input */}
+        <FutureControl id="reportIssue" label="Report" size="md" hintAlign="end" onClick={handleReportClick}>
           <div className="size-6">
             <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
               <g clipPath="url(#clip0_report)">
@@ -98,8 +96,9 @@ export function FeedbackButtons({ isLiked, isDisliked, onLike, onDislike, onRepo
               </defs>
             </svg>
           </div>
-        </IconButton>
+        </FutureControl>
 
+        {/* The dialog is kept and wired back in when the backend exists. FutureControl never calls the handler above. */}
         {showReportDialog && (
           <ReportIssueDialog
             onSubmit={handleReportSubmit}

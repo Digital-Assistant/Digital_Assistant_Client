@@ -1,3 +1,4 @@
+/** @future permissionsPanel - dormant: imported but not rendered by any screen; kept in the tree, do not delete */
 import { translate } from "../util/translation";
 
 interface PermissionsPanelProps {

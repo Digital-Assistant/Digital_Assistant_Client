@@ -353,6 +353,11 @@ export function RecordingDetail(props: RecordingDetailProps) {
   };
 
 
+  /**
+   * @future inlineTitleEdit - changing the name in place is not built; this handler only logs.
+   * Names can already be changed through label editing ("Edit labels"); confirm whether inline
+   * title edit is still wanted before building it.
+   */
   const handleTitleChange = (newTitle: string) => {
     console.log("Title changed to:", newTitle);
     // TODO: Implement title update logic (API call) if needed, similar to updateStatusChange or simple update
@@ -511,6 +516,7 @@ export function RecordingDetail(props: RecordingDetailProps) {
     }
   };
 
+  /** @future reportIssue - the Report control is shown as "Coming soon"; this handler is never called until a backend receives reports */
   const handleReport = (issueType: string, description: string) => {
     console.log("Report submitted:", { issueType, description });
     // Add report submission logic
@@ -829,6 +835,7 @@ export function RecordingDetail(props: RecordingDetailProps) {
               }}
               onPause={pause}
               onReplay={replay}
+              /** @future skipStep - the skip controls are shown as "Coming soon"; this handler is never called until the feature is built */
               onSkipNext={() => {
                 // trigger next?
               }}

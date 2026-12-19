@@ -1,5 +1,6 @@
 import svgPathsDetail from "../imports/svg-0ikchrah8d";
 import { IconButton } from "./IconButton";
+import { FutureControl } from "../features/FutureControl";
 import { useState, useEffect } from "react";
 
 interface PlayerControlsProps {
@@ -25,11 +26,8 @@ export function PlayerControls({ status = 'idle', onSkipPrevious, onPlay, onPaus
   return (
     <div className="content-stretch flex gap-[10px] items-center px-0 py-4 rounded-[var(--widget-radius-sm)] w-full">
       {/* Skip Previous */}
-      <IconButton
-        onClick={onSkipPrevious}
-        size="lg"
-        aria-label="Skip previous"
-      >
+      {/** @future skipStep - skip to the previous step is not built; shown as "Coming soon" until it is */}
+      <FutureControl id="skipStep" label="Skip previous" size="lg" iconDimmed onClick={onSkipPrevious}>
         <div className="size-9">
           <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 36 36">
             <g clipPath="url(#clip0_skip_prev)">
@@ -42,7 +40,7 @@ export function PlayerControls({ status = 'idle', onSkipPrevious, onPlay, onPaus
             </defs>
           </svg>
         </div>
-      </IconButton>
+      </FutureControl>
 
       {/* Play/Pause/Restart Button */}
       <IconButton
@@ -95,11 +93,8 @@ export function PlayerControls({ status = 'idle', onSkipPrevious, onPlay, onPaus
       </IconButton>
 
       {/* Skip Next */}
-      <IconButton
-        onClick={onSkipNext}
-        size="lg"
-        aria-label="Skip next"
-      >
+      {/** @future skipStep - skip to the next step is not built; shown as "Coming soon" until it is */}
+      <FutureControl id="skipStep" label="Skip next" size="lg" onClick={onSkipNext}>
         <div className="size-9">
           <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 36 36">
             <g clipPath="url(#clip0_skip_next)">
@@ -112,7 +107,7 @@ export function PlayerControls({ status = 'idle', onSkipPrevious, onPlay, onPaus
             </defs>
           </svg>
         </div>
-      </IconButton>
+      </FutureControl>
     </div>
   );
 }

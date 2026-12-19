@@ -20,7 +20,7 @@ setDefaultErrorReporter((error, context) => {
 
 // Initialize Core SDK
 const config = new DigitalAssistantConfiguration(CONFIG);
-// Translate is switched off until it is redesigned (the Google Translate key was removed; see docs/TODO.md "Redesign translate").
+/** @future translate - switched off until it is redesigned (the Google Translate key was removed); see src/features/futureFeatures.ts */
 // Remove this line when the redesigned translate lands.
 CustomConfig.enableMultilingual = false;
 // Apply default CustomConfig configuration

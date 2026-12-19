@@ -6,6 +6,7 @@ import { RecordingDetail } from "./RecordingDetail";
 import { fetchSearchResults, fetchRecord, fetchDomain, CONFIG, getRowObject, StorageUtil, recordUserClickData, trigger } from "@udan/digital-assistant-sdk";
 import { generateShareUrl } from "../util";
 import { useAuth } from "../contexts/AuthContext";
+import { FUTURE_FEATURES } from "../features/futureFeatures";
 
 // A search result as the list needs it. Structural on purpose: the SDK's
 // `SequenceList` (SDK dev and later) and the untyped result of SDK 0.15.0 both fit.
@@ -205,31 +206,32 @@ export function SearchResults({ searchKeyword = "" }: SearchResultsProps) {
 
   return (
     <>
-      {/* Tabs - hidden until trending/popular/latest functionality is implemented
-      <nav
-        className="w-full h-10 flex gap-0 mb-6"
-        aria-label="Recording filters"
-      >
-        <Tab
-          label="Trending"
-          iconPath={svgPaths.p1e798d80}
-          isSelected={activeTab === "trending"}
-          onClick={() => setActiveTab("trending")}
-        />
-        <Tab
-          label="Popular"
-          iconPath={svgPaths.p104c9d00}
-          isSelected={activeTab === "popular"}
-          onClick={() => setActiveTab("popular")}
-        />
-        <Tab
-          label="Latest"
-          iconPath={svgPaths.pf69a800}
-          isSelected={activeTab === "latest"}
-          onClick={() => setActiveTab("latest")}
-        />
-      </nav>
-      */}
+      {/** @future resultTabs - hidden until trending/popular/latest functionality is implemented; the registry status "planned" keeps them off */}
+      {FUTURE_FEATURES.resultTabs.status !== "planned" && (
+        <nav
+          className="w-full h-10 flex gap-0 mb-6"
+          aria-label="Recording filters"
+        >
+          <Tab
+            label="Trending"
+            iconPath={svgPaths.p1e798d80}
+            isSelected={activeTab === "trending"}
+            onClick={() => setActiveTab("trending")}
+          />
+          <Tab
+            label="Popular"
+            iconPath={svgPaths.p104c9d00}
+            isSelected={activeTab === "popular"}
+            onClick={() => setActiveTab("popular")}
+          />
+          <Tab
+            label="Latest"
+            iconPath={svgPaths.pf69a800}
+            isSelected={activeTab === "latest"}
+            onClick={() => setActiveTab("latest")}
+          />
+        </nav>
+      )}
 
       {/* Recording Cards */}
       <div className="w-full flex flex-col gap-[10px] pb-4">

@@ -61,6 +61,11 @@ export function TitleBar({ title, onBack, onTitleChange, onShare, onDelete, onEd
       </div>
 
       <div className="flex-1 min-w-0">
+        {/**
+          * @future inlineTitleEdit - nothing sets isEditingTitle to true, so this input is never shown.
+          * Names can already be changed through label editing ("Edit labels"); confirm whether inline
+          * title edit is still wanted before building it.
+          */}
         {isEditingTitle ? (
           <div className="w-full relative flex items-center gap-2">
             <div className={cn(

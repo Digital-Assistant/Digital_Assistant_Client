@@ -8,6 +8,8 @@
  *
  * For standalone SDK usage, implement alternative authentication methods
  * (OAuth, JWT, etc.) that don't rely on browser extension APIs.
+ *
+ * @future loginWithBrowser - the old Chrome identity flow; needed until PK15, do not delete before then
  */
 
 import {
