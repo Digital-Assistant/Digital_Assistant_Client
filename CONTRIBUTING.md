@@ -21,9 +21,14 @@ The repo has no commit hooks. The checks below run in CI, so run them yourself b
    - `npm run format:check` (Prettier; `npm run format` rewrites the files, and the paths in `.prettierignore` stay as they are)
    - `npm run typecheck` (`strict` type check of `src` and of `tests`; no new `any`, no `!` non-null assertion, no `@ts-ignore` or `@ts-expect-error`: give the value a real type; the `UDA*` globals are typed in `src/types/globals.d.ts`)
    - `npm test` (unit tests in `tests/`)
+   - `npm run test:coverage` (the same suite with a line-coverage limit of 52% on every file of `src/`, see below)
    - `npm run knip` (no unused files or packages)
    - `npm run build:prod` (build)
 4. Update the docs in the same change when it alters behaviour or a decision.
+
+### How the coverage count works
+
+`node --experimental-test-coverage` reports only the files that a test loads. `tests/coverageAllSrc.test.ts` walks `src/` and loads each file once in a `jsdom` window (a new file is counted with no change in the test), so each live file is in the total, also an entry script or an options page that no other test imports. A file that needs a real page or the extension runtime can throw while it loads; its lines that did not run count as 0%, and the file is never excluded. The limit is `--test-coverage-lines` in the `test:coverage` script. It was 35, a floor below the real value, and it is 52 now: the measured line coverage was 52.48% before this test and is 52.92% with it, rounded down. Five files were not counted before: `src/Headers.js`, `src/InjectHeaders.js`, `src/InjectSDK.js`, `src/Options.ts` and `src/imports/svg-onrwwfl8wg.ts`. The limit rises after each phase of the refactor that adds tests and never falls: raise it in the PR that adds the coverage, never lower it. `npm run test:coverage:files` prints the coverage of each file of `src/`.
 
 ## Trying an SDK change
 
