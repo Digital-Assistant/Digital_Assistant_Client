@@ -22,7 +22,7 @@ command -v shellcheck >/dev/null || { echo "shellcheck not found on PATH" >&2; e
 
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-curl -fsSL -o "$TMP/actionlint.tar.gz" \
+curl -fsSL --retry 5 --retry-all-errors -o "$TMP/actionlint.tar.gz" \
   "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
 echo "${ACTIONLINT_SHA256}  $TMP/actionlint.tar.gz" | sha256sum -c -
 tar -xzf "$TMP/actionlint.tar.gz" -C "$TMP" actionlint

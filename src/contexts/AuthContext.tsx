@@ -21,6 +21,7 @@ import {
     type HostAuthToken,
 } from '@udan/digital-assistant-sdk';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
+import { describeError } from '../util/describeError';
 
 interface AuthContextType {
     isAuthenticated: boolean;
@@ -136,7 +137,7 @@ function applySessionToken(session: unknown) {
     } catch (error) {
         console.warn(
             "UDA: the session's access token was not usable:",
-            (error as Error)?.message,
+            describeError(error),
         );
     }
 }
@@ -230,7 +231,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     });
                 }
             } catch (error) {
-                console.error('Auth initialization error:', error);
+                console.error(
+                    'Auth initialization error:',
+                    describeError(error),
+                );
             } finally {
                 setIsInitialized(true);
             }

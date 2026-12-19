@@ -39,6 +39,7 @@ import { generateShareUrl } from '../util';
 import { removeToolTip } from '../util/addToolTip';
 import { addNotification } from '../util/addNotification';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
+import { describeError } from '../util/describeError';
 
 interface RecordingDetailProps {
     title?: string;
@@ -411,7 +412,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
             record = await vote({ id: selectedRecordingDetails.id }, type);
         } catch (e) {
             // Keep the counts and the user's vote as they were, and tell the user.
-            console.error('Error sending vote:', e);
+            console.error('Error sending vote:', describeError(e));
             addNotification(
                 'Error',
                 'Failed to record your vote. Please try again.',
@@ -594,7 +595,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                     );
                 }
             } catch (e) {
-                console.error('Error saving step:', e);
+                console.error('Error saving step:', describeError(e));
                 addNotification(
                     'Error',
                     'Failed to save step changes.',
@@ -888,7 +889,10 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                 'success',
             );
         } catch (error) {
-            console.error('Failed to save sequence metadata:', error);
+            console.error(
+                'Failed to save sequence metadata:',
+                describeError(error),
+            );
             addNotification(
                 translate('labelsUpdateError'),
                 translate('labelsUpdateDescription'),
@@ -940,7 +944,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                 false,
             );
         } catch (e) {
-            console.error('Error updating status:', e);
+            console.error('Error updating status:', describeError(e));
             addNotification('Error', 'Failed to update status.', 'error');
         } finally {
             if (showLoader) showLoader(false);

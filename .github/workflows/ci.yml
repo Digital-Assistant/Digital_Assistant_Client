@@ -147,13 +147,55 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
-      - run: npx tsc --noEmit
+      # tsc for src (strict) and for tests (tsconfig.tests.json).
+      - run: npm run typecheck
       - run: npm run test:coverage
       - name: Store packaging tests
         run: scripts/ci/test-store-packaging.sh
       # Offline: stub gh/curl/aws, a throw-away key; no network, no store call.
       - name: Store release tests
         run: scripts/ci/test-store-release.sh
+
+  # Static checks that need no build: ESLint, Prettier, knip and html-validate of the options page.
+  lint:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run knip
+      - run: npm run html:check
+
+  # Bundle size limits (the size-limit key of package.json); `npm run size` makes the production build first.
+  size:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run size
 
   e2e:
     needs: [changes, build]
@@ -313,7 +355,7 @@ jobs:
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [changes, build, typecheck, e2e, screenshots, audit, gitleaks, workflow-lint]
+    needs: [changes, build, typecheck, lint, size, e2e, screenshots, audit, gitleaks, workflow-lint]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}

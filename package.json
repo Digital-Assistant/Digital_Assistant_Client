@@ -71,8 +71,54 @@
     "lint": "eslint . --max-warnings 405",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "knip": "knip"
+    "knip": "knip",
+    "size": "npm run build:prod && size-limit",
+    "html:check": "html-validate --config scripts/ci/htmlvalidate.json public/options.html"
   },
+  "size-limit": [
+    {
+      "name": "UDABackground.js",
+      "path": "dist/assets/UDABackground.js",
+      "brotli": false,
+      "limit": "914761 B"
+    },
+    {
+      "name": "UDAPluginSDK.js",
+      "path": "dist/assets/UDAPluginSDK.js",
+      "brotli": false,
+      "limit": "904706 B"
+    },
+    {
+      "name": "UDALoad.js",
+      "path": "dist/assets/UDALoad.js",
+      "brotli": false,
+      "limit": "1382058 B"
+    },
+    {
+      "name": "UDASdk.js",
+      "path": "dist/assets/UDASdk.js",
+      "brotli": false,
+      "limit": "1378806 B"
+    },
+    {
+      "name": "UDAOptions.js",
+      "path": "dist/assets/UDAOptions.js",
+      "brotli": false,
+      "limit": "2098 B"
+    },
+    {
+      "name": "UDAHeaders.js",
+      "path": "dist/assets/UDAHeaders.js",
+      "brotli": false,
+      "limit": "1825 B"
+    },
+    {
+      "name": "UDAInjectHeaders.js",
+      "path": "dist/assets/UDAInjectHeaders.js",
+      "brotli": false,
+      "limit": "222 B"
+    }
+  ],
   "overrides": {
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"

@@ -31,6 +31,6 @@ public/site.webmanifest
 docs/agentic-readiness-report/
 tsconfig*.json
 
-# Protected paths that phase 3.5 owns.
+# CI files keep their own layout.
 .github/
 scripts/ci/

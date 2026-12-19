@@ -5,6 +5,7 @@ import { SettingsMenu } from './SettingsMenu';
 import { usePanelPosition } from '../contexts/PanelPositionContext';
 import { useAuth } from '../contexts/AuthContext';
 import { coreSDK } from '../services/coreSDK';
+import { describeError } from '../util/describeError';
 import { recordUserClickData } from '@udan/digital-assistant-sdk';
 import { EnvironmentBadge } from './EnvironmentBadge';
 
@@ -114,7 +115,7 @@ export function Header({
                         } catch (error) {
                             console.error(
                                 'Translation failed, searching with original text',
-                                error,
+                                describeError(error),
                             );
                         }
                     }

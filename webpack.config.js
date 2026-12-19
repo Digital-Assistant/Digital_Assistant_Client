@@ -138,7 +138,16 @@ module.exports = (env, argv) => {
             minimizer: [
                 new CssMinimizerPlugin(),
                 new TerserPlugin({
-                    terserOptions: { compress: { drop_console: true } },
+                    // Drop only the chatty calls. console.error and console.warn stay in the build.
+                    terserOptions: {
+                        compress: {
+                            pure_funcs: [
+                                'console.log',
+                                'console.debug',
+                                'console.info',
+                            ],
+                        },
+                    },
                 }),
             ],
         };

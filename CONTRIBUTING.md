@@ -23,7 +23,9 @@ The repo has no commit hooks. The checks below run in CI, so run them yourself b
    - `npm test` (unit tests in `tests/`)
    - `npm run test:coverage` (the same suite with a line-coverage limit of 52% on every file of `src/`, see below)
    - `npm run knip` (no unused files or packages)
+   - `npm run html:check` (`html-validate` over `public/options.html`)
    - `npm run build:prod` (build)
+   - `npm run size` (it builds first: each bundle of `dist/assets/` stays under its limit in the `size-limit` key of `package.json`; the limit is the production size plus 2%; raise it only in a PR that says why a bundle grew)
 4. Update the docs in the same change when it alters behaviour or a decision.
 
 ### How the coverage count works
@@ -38,6 +40,8 @@ an SDK CI tarball (`npm install --no-save`), or a `-dev.` prerelease pinned in a
 a local pin (`file:`, `link:`, a path) or set `UDAN_SDK_PATH` in a workflow. `scripts/ci/check-sdk-pin.sh` checks the
 pin in CI, and a PROD release also needs a released, non-prerelease SDK
 ([ADR 0002](docs/adr/0002-local-sdk-alias-and-sdk-pin-guard.md)).
+
+A log line prints no token, session key, user id, email or whole session object. The production build keeps `console.error` and `console.warn` and drops `console.log`, `console.debug` and `console.info`; print an HTTP client error with `describeError(error)` from `src/util/describeError.ts`, never the error object.
 
 CI also runs more checks (for example gitleaks, a workflow lint, the store packaging and release tests, and
 an enforced `npm audit` of the production dependencies, `scripts/ci/audit-check.sh`). The list and the scripts are in
