@@ -47,7 +47,7 @@ export function RecordingCard({
       className="bg-white flex gap-2 h-[83px] items-center px-6 py-3 rounded shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] w-full hover:bg-gray-50 transition-colors relative"
     >
       <div className="flex gap-2 items-center flex-1 min-w-0">
-        <button
+        <button type="button"
           onClick={handlePlayClick}
           className="shrink-0 hover:opacity-80 transition-opacity"
           aria-label={`Play ${title}`}
@@ -79,7 +79,7 @@ export function RecordingCard({
         </h3>
       </div>
       <div className="flex gap-2 items-center shrink-0">
-        <button
+        <button type="button"
           onClick={handleViewClick}
           className="hover:opacity-80 transition-opacity"
           aria-label={`View ${title}`}
@@ -101,7 +101,7 @@ export function RecordingCard({
           </div>
         </button>
         <div className="relative">
-          <button
+          <button type="button"
             onClick={handleShareClick}
             className="hover:opacity-80 transition-opacity"
             aria-label={`Share ${title}`}

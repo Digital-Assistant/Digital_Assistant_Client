@@ -33,7 +33,7 @@ export function ShareDialog({ url = "https://recording.com", onClose }: ShareDia
         <p className="absolute font-['Raleway',sans-serif] font-semibold leading-normal left-[106px] text-[14px] text-black text-nowrap top-[10px] whitespace-pre truncate max-w-[150px]">
           {url}
         </p>
-        <button
+        <button type="button"
           onClick={handleCopy}
           className="absolute left-[262px] size-[25px] top-[6px]"
           aria-label="Copy link"

@@ -15,7 +15,7 @@ export function Tab({
   filled = false,
 }: TabProps) {
   return (
-    <button
+    <button type="button"
       onClick={onClick}
       className={`flex-1 h-full rounded flex items-center justify-center gap-2 px-2 py-2 transition-colors ${
         isSelected

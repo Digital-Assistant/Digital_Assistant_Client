@@ -162,7 +162,7 @@ export function Header({
       <header className="w-full flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           {/* Minimize Button */}
-          <button
+          <button type="button"
             onClick={handleMinimize}
             className="w-6 h-6 border-2 border-[#8e8e93] rounded flex items-end justify-center pb-0.5 hover:bg-gray-100 transition-colors"
             aria-label="Menu"
@@ -171,7 +171,7 @@ export function Header({
           </button>
 
           {/* Position Toggle Button */}
-          <button
+          <button type="button"
             onClick={togglePosition}
             className="w-6 h-6 border-2 border-[#8e8e93] rounded flex items-center justify-center hover:bg-gray-100 transition-colors"
             aria-label="Toggle panel position"
@@ -189,7 +189,7 @@ export function Header({
           </button>
 
           {/* Move/Drag Button */}
-          <button
+          <button type="button"
             className="w-6 h-6 border-2 border-[#8e8e93] rounded flex items-center justify-center hover:bg-gray-100 transition-colors drag-handle cursor-grab active:cursor-grabbing"
             aria-label="Drag to move panel"
             title="Drag to move panel"
@@ -200,7 +200,7 @@ export function Header({
           </button>
 
           {/* Height Toggle Button */}
-          <button
+          <button type="button"
             onClick={togglePanelHeight}
             className="w-6 h-6 border-2 border-[#8e8e93] rounded flex items-center justify-center hover:bg-gray-100 transition-colors"
             aria-label="Toggle panel height"
@@ -237,7 +237,7 @@ export function Header({
         <div className="flex items-center gap-2">
           {/* REC Button */}
           {onRecClick && (
-            <button
+            <button type="button"
               onClick={onRecClick}
               className="flex items-center gap-1 px-2 py-1 rounded-full border border-[#fb2c36] hover:bg-[rgba(251,44,54,0.1)] transition-colors"
               aria-label="Record"
@@ -256,7 +256,7 @@ export function Header({
           {/* Settings menu (Sign Out), only for a signed-in user */}
           {isAuthenticated && (
           <div className="relative">
-            <button
+            <button type="button"
               onClick={() => setShowSettingsMenu(!showSettingsMenu)}
               className="hover:opacity-80 transition-opacity"
               aria-label="Settings"
@@ -292,7 +292,7 @@ export function Header({
           </div>
           )}
 
-          <button
+          <button type="button"
             onClick={handleClose}
             className="w-6 h-6 border-2 border-[#8e8e93] rounded flex items-center justify-center hover:bg-gray-100 transition-colors"
             aria-label="Close"
@@ -337,7 +337,7 @@ export function Header({
               className="flex-1 bg-transparent border-none outline-none px-2 text-base font-['Roboto',sans-serif] text-black placeholder:text-black"
             />
             {searchKeyword && (
-              <button
+              <button type="button"
                 onClick={handleClearSearch}
                 className="shrink-0 hover:opacity-80 transition-opacity mr-2"
                 aria-label="Clear search"
@@ -358,7 +358,7 @@ export function Header({
             )}
             {/* Mic button — only shown when enableSpeechToText is true */}
             {config?.enableSpeechToText && (
-            <button
+            <button type="button"
               onClick={toggleMic}
               className="shrink-0 hover:opacity-80 transition-opacity relative"
               aria-label="Voice search"
@@ -398,7 +398,7 @@ export function Header({
             {/** @future translate - the language selector is only shown when enableMultilingual is true; it is off until translate is redesigned */}
             {config?.enableMultilingual && (
             <div className="relative">
-              <button
+              <button type="button"
                 onClick={() => setShowLanguageSelector(!showLanguageSelector)}
                 className="shrink-0 ml-2 hover:opacity-80 transition-opacity"
                 aria-label="Translate"
@@ -461,7 +461,7 @@ export function Header({
 
             {/* Clear Button - Only shown when there's text */}
             {searchKeyword && (
-              <button
+              <button type="button"
                 onClick={handleClearSearch}
                 className="shrink-0 hover:opacity-80 transition-opacity mr-2"
                 aria-label="Clear search"
@@ -483,7 +483,7 @@ export function Header({
 
             {/* Mic button — only shown when enableSpeechToText is true */}
             {config?.enableSpeechToText && (
-            <button
+            <button type="button"
               onClick={toggleMic}
               className="shrink-0 hover:opacity-80 transition-opacity relative"
               aria-label="Voice search"
@@ -523,7 +523,7 @@ export function Header({
             {/** @future translate - the language selector is only shown when enableMultilingual is true; it is off until translate is redesigned */}
             {config?.enableMultilingual && (
             <div className="relative">
-              <button
+              <button type="button"
                 onClick={() => setShowLanguageSelector(!showLanguageSelector)}
                 className="shrink-0 ml-2 hover:opacity-80 transition-opacity"
                 aria-label="Translate"

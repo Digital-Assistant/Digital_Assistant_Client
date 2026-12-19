@@ -23,7 +23,7 @@ export function PermissionsPanel({
     return (
         <div id="uda-permissions-section" className="p-6 flex flex-col gap-4">
             <div>
-                <button
+                <button type="button"
                     className="text-white bg-blue-600 hover:bg-blue-700 font-medium rounded-lg text-sm px-5 py-2.5 focus:outline-none"
                     onClick={onToggle}
                 >

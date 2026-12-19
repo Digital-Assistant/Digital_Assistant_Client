@@ -27,7 +27,7 @@ export function DeleteDialog({ onConfirm, onCancel }: DeleteDialogProps) {
         
         {/* Yes Button */}
         <div className="absolute bg-[#1c1c1e] h-[16px] rounded-[2px] top-[39px] w-[30px] left-[139px]">
-          <button
+          <button type="button"
             onClick={onConfirm}
             className="flex flex-row items-center justify-center size-full"
           >
@@ -41,7 +41,7 @@ export function DeleteDialog({ onConfirm, onCancel }: DeleteDialogProps) {
         
         {/* No Button */}
         <div className="absolute bg-[#969696] h-[16px] rounded-[2px] top-[39px] w-[30px] left-[107px]">
-          <button
+          <button type="button"
             onClick={onCancel}
             className="flex flex-row items-center justify-center size-full"
           >

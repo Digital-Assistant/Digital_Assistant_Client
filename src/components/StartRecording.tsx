@@ -10,7 +10,7 @@ export function StartRecording({ onStart, onCancel }: StartRecordingProps) {
         Click here to start recording
       </p>
       
-      <button
+      <button type="button"
         onClick={onStart}
         className="bg-[#fb2c36] rounded-full w-[182px] h-[182px] flex items-center justify-center hover:bg-[#e02830] transition-colors shadow-lg"
       >
@@ -19,7 +19,7 @@ export function StartRecording({ onStart, onCancel }: StartRecordingProps) {
         </span>
       </button>
       
-      <button
+      <button type="button"
         onClick={onCancel}
         className="bg-[#969696] rounded-[4px] px-8 py-3 hover:bg-[#808080] transition-colors"
       >

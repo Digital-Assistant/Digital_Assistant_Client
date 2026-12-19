@@ -56,7 +56,7 @@ export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProp
                                 onChange={(e) => handleLabelChange(index, e.target.value)}
                             />
                             {index > 0 && (
-                                <button
+                                <button type="button"
                                     onClick={() => removeLabel(index)}
                                     className="p-1 text-gray-500 hover:text-red-500"
                                 >
@@ -79,7 +79,7 @@ export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProp
             </div>
 
             <div className="flex gap-2 mt-2">
-                <button
+                <button type="button"
                     onClick={addLabel}
                     className="flex items-center gap-1 text-xs text-primary text-blue-600 hover:text-blue-800"
                 >
@@ -88,13 +88,13 @@ export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProp
             </div>
 
             <div className="flex justify-end gap-2 mt-2">
-                <button
+                <button type="button"
                     onClick={handleSave}
                     className="px-3 py-1 bg-blue-600 text-white rounded text-sm flex items-center gap-1 hover:bg-blue-700"
                 >
                     <Save size={14} /> Save
                 </button>
-                <button
+                <button type="button"
                     onClick={onCancel}
                     className="px-3 py-1 bg-gray-200 text-gray-700 rounded text-sm flex items-center gap-1 hover:bg-gray-300"
                 >
