@@ -61,6 +61,7 @@ import {
     type EnvironmentChoice,
 } from './config/runtimeEnvironment';
 import { getTierStamp } from './config/tierStamp';
+import { describeError } from './util/describeError';
 
 // Initialize browser variables
 const browserVar = getBrowserVar();
@@ -106,7 +107,7 @@ async function refreshEnvironment(): Promise<EnvironmentChoice> {
     } catch (err) {
         console.warn(
             '[UDA Background] management.getSelf failed, using PROD:',
-            err,
+            describeError(err),
         );
     }
     tierStamp = await getTierStamp((path) => anyBrowser.runtime.getURL(path));
@@ -118,7 +119,7 @@ async function refreshEnvironment(): Promise<EnvironmentChoice> {
     } catch (err) {
         console.warn(
             '[UDA Background] reading the environment override failed:',
-            err,
+            describeError(err),
         );
     }
     ownChoice = chooseEnvironment(installType, override, tierStamp);
@@ -168,7 +169,7 @@ anyBrowser.storage?.onChanged?.addListener((changes: any, area: string) => {
         } catch (err) {
             console.warn(
                 '[UDA Background] could not notify tabs of the environment change:',
-                err,
+                describeError(err),
             );
         }
     });
@@ -241,9 +242,10 @@ browserVar.runtime.onMessage.addListener(function (
     handleMessage()
         .then((extra) => sendResponse({ success: true, ...(extra || {}) }))
         .catch((err) => {
-            const error = err instanceof Error ? err : new Error(String(err));
+            // The SDK rejects with a plain object, so `String(err)` would hide the message.
+            const error = describeError(err);
             console.error('[UDA Background] onMessage error:', error);
-            sendResponse({ success: false, error: error.message });
+            sendResponse({ success: false, error });
         });
 
     // Return true to keep the message channel open for async sendResponse
@@ -498,7 +500,7 @@ async function signIn(tabId: number | undefined, keycloakChosen: boolean) {
     } catch (err) {
         console.warn(
             '[UDA Background] Keycloak sign-in did not complete:',
-            (err as Error)?.message || err,
+            describeError(err),
         );
         await sendToTab(tabId, 'UDAAlertMessageData', signInFailureCode(err));
     }

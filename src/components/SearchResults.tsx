@@ -15,6 +15,7 @@ import {
 } from '@udan/digital-assistant-sdk';
 import { generateShareUrl } from '../util';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
+import { describeError } from '../util/describeError';
 import { useAuth } from '../contexts/AuthContext';
 import { FUTURE_FEATURES } from '../features/futureFeatures';
 
@@ -130,7 +131,10 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                     hasMorePagesRef.current = false;
                 }
             } catch (error) {
-                console.error('Error fetching recordings:', error);
+                console.error(
+                    'Error fetching recordings:',
+                    describeError(error),
+                );
                 setHasMorePages(false);
                 hasMorePagesRef.current = false;
             } finally {
@@ -176,7 +180,10 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                         );
                     }
                 } catch (e) {
-                    console.error('Failed to load recording from URL:', e);
+                    console.error(
+                        'Failed to load recording from URL:',
+                        describeError(e),
+                    );
                 }
             }
         };

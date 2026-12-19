@@ -441,6 +441,30 @@ test('Background tabs.onActivated updates SDK activeTabId and error in handler r
     assert.match(res.error, /503/);
 });
 
+test('Background: an SDK rejection that is a plain object keeps its message in the log and in the answer', async () => {
+    chromeState.storage.clear();
+    const config = globalThis.UDAGlobalConfig;
+    const saved = { realm: config.realm, clientId: config.clientId };
+    Object.assign(config, { realm: '', clientId: '' });
+    const logged: unknown[][] = [];
+    const realError = console.error;
+    console.error = (...args: unknown[]) => logged.push(args);
+    try {
+        const res = await dispatchRuntimeMessage(
+            { action: 'getusersessiondata' },
+            { tab: { id: 13 } },
+        );
+        assert.equal(res.success, false);
+        assert.match(res.error, /^UDA is not configured: /);
+        assert.deepEqual(logged, [
+            ['[UDA Background] onMessage error:', res.error],
+        ]);
+    } finally {
+        console.error = realError;
+        Object.assign(config, saved);
+    }
+});
+
 test('util/store & services/runtimeEnvironment: localStorage wrapper and page-side TEST stamp lock', async () => {
     const { eventTarget, localStore } = installDomMocks();
     const g = globalThis as any;

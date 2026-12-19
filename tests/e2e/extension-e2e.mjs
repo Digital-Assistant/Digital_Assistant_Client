@@ -318,6 +318,10 @@ async function checkBadgeForZip(zipPath, expectedBadge, mock) {
     }
 }
 
+/** What the worker logs when the build has no realm and client id (UDAConfigurationError of the SDK). */
+const NOT_CONFIGURED =
+    '[UDA Background] onMessage error: UDA is not configured: realm, clientId required (no default is used).';
+
 // ---- Main E2E runner ---------------------------------------------------------------------------
 const zips = discoverZips();
 const mock = await startMockServers();
@@ -335,6 +339,10 @@ try {
         const extDir = join(workRoot, 'unmodified');
         const { buildInfo, tier } = unpackZip(zips.primary, extDir);
         const expectedBadge = tier === 'PROD' ? '' : 'TEST';
+        const envKeysSet = buildInfo?.env_keys_set ?? [];
+        const buildHasAuthConfig =
+            envKeysSet.includes('keycloakRealm') &&
+            envKeysSet.includes('keycloakClientId');
 
         const w = join(workRoot, 'unmodified-run');
         mkdirSync(w, { recursive: true });
@@ -345,7 +353,11 @@ try {
             webErrors.push(String(e.error()?.message || e.error())),
         );
         primaryContext.on('console', (msg) => {
-            if (msg.type() === 'error') consoleErrors.push(msg.text());
+            if (msg.type() !== 'error') return;
+            // A zip that is built without settings has no realm and client id, and the worker says so.
+            // Only this exact line is expected; any other error fails the check.
+            if (!buildHasAuthConfig && msg.text() === NOT_CONFIGURED) return;
+            consoleErrors.push(msg.text());
         });
 
         const worker =
