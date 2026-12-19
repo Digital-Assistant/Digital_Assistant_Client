@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from 'react';
 import {
     getObjData,
     toggleSkipDuringPlay,
@@ -14,13 +14,13 @@ import {
     validateStepNameWithProfanity,
     startValidation,
     updateDraftChanges,
-} from "@udan/digital-assistant-sdk";
-import { coreSDK as DigitalAssistantCoreSDK } from "../services/coreSDK";
-import { translate } from "../util/translation";
-import { addNotification } from "../util/addNotification";
-import svgPaths from "../imports/svg-ckbrelabtn";
-import svgPathsNew from "../imports/svg-k4wo7ducks";
-import svgPathsMulti from "../imports/svg-xxlbqiqnh7";
+} from '@udan/digital-assistant-sdk';
+import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
+import { translate } from '../util/translation';
+import { addNotification } from '../util/addNotification';
+import svgPaths from '../imports/svg-ckbrelabtn';
+import svgPathsNew from '../imports/svg-k4wo7ducks';
+import svgPathsMulti from '../imports/svg-xxlbqiqnh7';
 
 interface StepFormProps {
     mode: 'recording' | 'editing';
@@ -46,7 +46,11 @@ interface StepFormProps {
 
     // Recording mode props
     onSaveStep?: (stepData: any) => void; // alias for onSave in recording
-    onFinalSave?: (data: { name: string; labels: string[]; additionalParams: any }) => void;
+    onFinalSave?: (data: {
+        name: string;
+        labels: string[];
+        additionalParams: any;
+    }) => void;
     completedSteps?: Array<{ number: number; title: string }>;
     sequenceName?: string;
     sequenceLabels?: { label: string; profanity?: boolean }[];
@@ -79,24 +83,26 @@ export function StepForm({
     onSaveStep,
     onFinalSave,
     completedSteps = [],
-    sequenceName = "",
+    sequenceName = '',
     sequenceLabels = NO_SEQUENCE_LABELS,
     permissionsConfig,
     tmpPermissions = {},
     onPermissionsChange,
 }: StepFormProps) {
     const [isEditingHome, setIsEditingHome] = useState(false);
-    const [selectedType, setSelectedType] = useState(type || "Link");
-    const [tooltipValue, setTooltipValue] = useState(tooltip || "");
+    const [selectedType, setSelectedType] = useState(type || 'Link');
+    const [tooltipValue, setTooltipValue] = useState(tooltip || '');
     const [isEditingTooltip, setIsEditingTooltip] = useState(false);
-    const [enableSlowReplay, setEnableSlowReplay] = useState(delay ? true : false);
-    const [delaySeconds, setDelaySeconds] = useState(delay?.toString() || "3");
+    const [enableSlowReplay, setEnableSlowReplay] = useState(
+        delay ? true : false,
+    );
+    const [delaySeconds, setDelaySeconds] = useState(delay?.toString() || '3');
     const [skipDuringPlay, setSkipDuringPlay] = useState(false);
     const [personalInformation, setPersonalInformation] = useState(false);
     const [showSkipTooltip, setShowSkipTooltip] = useState(false);
     const [showPersonalTooltip, setShowPersonalTooltip] = useState(false);
-    const [inputTypeValue, setInputTypeValue] = useState("");
-    const [inputTypeDescription, setInputTypeDescription] = useState("");
+    const [inputTypeValue, setInputTypeValue] = useState('');
+    const [inputTypeDescription, setInputTypeDescription] = useState('');
 
     // Sequence-level state (recording mode)
     const [localSeqName, setLocalSeqName] = useState(sequenceName);
@@ -106,8 +112,12 @@ export function StepForm({
     const isInternalChange = useRef(false);
 
     const currentStep = recordData[stepIndex];
-    const stepMeta = currentStep ? (getObjData(currentStep.objectdata)?.meta ?? {}) : {};
-    const [homeValue, setHomeValue] = useState(stepMeta.displayText || currentStep?.clickednodename || title || "");
+    const stepMeta = currentStep
+        ? (getObjData(currentStep.objectdata)?.meta ?? {})
+        : {};
+    const [homeValue, setHomeValue] = useState(
+        stepMeta.displayText || currentStep?.clickednodename || title || '',
+    );
 
     // 1. Sync local state FROM currentStep (only on mount or step change)
     useEffect(() => {
@@ -118,25 +128,29 @@ export function StepForm({
             // Mark as internal change to prevent the draft sync effect from firing back
             isInternalChange.current = true;
 
-            const newHomeValue = meta.displayText || currentStep.clickednodename || title || "";
+            const newHomeValue =
+                meta.displayText || currentStep.clickednodename || title || '';
             if (homeValue !== newHomeValue) setHomeValue(newHomeValue);
 
             const newSkip = !!meta.skipDuringPlay;
             if (skipDuringPlay !== newSkip) setSkipDuringPlay(newSkip);
 
             const newPersonal = !!meta.isPersonal;
-            if (personalInformation !== newPersonal) setPersonalInformation(newPersonal);
+            if (personalInformation !== newPersonal)
+                setPersonalInformation(newPersonal);
 
-            const newTooltip = meta.tooltipInfo || tooltip || "";
+            const newTooltip = meta.tooltipInfo || tooltip || '';
             if (tooltipValue !== newTooltip) setTooltipValue(newTooltip);
 
-            const newInputType = meta.inputType || "";
-            if (inputTypeValue !== newInputType) setInputTypeValue(newInputType);
+            const newInputType = meta.inputType || '';
+            if (inputTypeValue !== newInputType)
+                setInputTypeValue(newInputType);
 
-            const newInputTypeDesc = meta.inputTypeDescription || "";
-            if (inputTypeDescription !== newInputTypeDesc) setInputTypeDescription(newInputTypeDesc);
+            const newInputTypeDesc = meta.inputTypeDescription || '';
+            if (inputTypeDescription !== newInputTypeDesc)
+                setInputTypeDescription(newInputTypeDesc);
 
-            const delayVal = String(meta.slowPlaybackTime || delay || "");
+            const delayVal = String(meta.slowPlaybackTime || delay || '');
             if (delayVal) {
                 if (!enableSlowReplay) setEnableSlowReplay(true);
                 if (delaySeconds !== delayVal) setDelaySeconds(delayVal);
@@ -146,16 +160,16 @@ export function StepForm({
 
             // Generate options array
             const currentSelectedElement = meta.selectedElement || {
-                inputElement: "",
-                inputType: "",
-                displayName: "Please Select",
-                systemTag: "",
+                inputElement: '',
+                inputType: '',
+                displayName: 'Please Select',
+                systemTag: '',
             };
 
             const tempOptionsArray: any[] = [];
             const elements = fetchHtmlFormElements();
 
-            if (currentSelectedElement.inputElement === "") {
+            if (currentSelectedElement.inputElement === '') {
                 tempOptionsArray.push({
                     value: JSON.stringify(currentSelectedElement),
                     text: currentSelectedElement.displayName,
@@ -170,20 +184,31 @@ export function StepForm({
             }
 
             if (mode === 'editing' && tempOptionsArray.length <= 1) {
-                if (!tempOptionsArray.find(o => o.text === 'Link')) tempOptionsArray.push({ value: 'Link', text: 'Link' });
-                if (!tempOptionsArray.find(o => o.text === 'High Light')) tempOptionsArray.push({ value: 'Highlight', text: 'High Light' });
+                if (!tempOptionsArray.find((o) => o.text === 'Link'))
+                    tempOptionsArray.push({ value: 'Link', text: 'Link' });
+                if (!tempOptionsArray.find((o) => o.text === 'High Light'))
+                    tempOptionsArray.push({
+                        value: 'Highlight',
+                        text: 'High Light',
+                    });
             }
 
             setOptionsArray(tempOptionsArray);
 
             // Set initial selected value
             const isHighlight = isHighlightNode(node);
-            const matchedOption = tempOptionsArray.find(opt => {
+            const matchedOption = tempOptionsArray.find((opt) => {
                 try {
                     const val = JSON.parse(opt.value);
-                    if (isHighlight && val.systemTag === 'highlight') return true;
-                    if (currentSelectedElement.systemTag && val.systemTag === currentSelectedElement.systemTag) return true;
-                    if (currentSelectedElement.displayName === val.displayName) return true;
+                    if (isHighlight && val.systemTag === 'highlight')
+                        return true;
+                    if (
+                        currentSelectedElement.systemTag &&
+                        val.systemTag === currentSelectedElement.systemTag
+                    )
+                        return true;
+                    if (currentSelectedElement.displayName === val.displayName)
+                        return true;
                     return false;
                 } catch (e) {
                     return opt.value === type;
@@ -191,11 +216,12 @@ export function StepForm({
             });
 
             if (matchedOption) {
-                if (selectedType !== matchedOption.value) setSelectedType(matchedOption.value);
-            } else if (isHighlight || type === "Highlight") {
-                if (selectedType !== "Highlight") setSelectedType("Highlight");
+                if (selectedType !== matchedOption.value)
+                    setSelectedType(matchedOption.value);
+            } else if (isHighlight || type === 'Highlight') {
+                if (selectedType !== 'Highlight') setSelectedType('Highlight');
             } else {
-                const finalType = type || "Link";
+                const finalType = type || 'Link';
                 if (selectedType !== finalType) setSelectedType(finalType);
             }
 
@@ -216,12 +242,14 @@ export function StepForm({
             const currentObjData = getObjData(currentStep.objectdata);
             const currentMeta = currentObjData?.meta || {};
 
-            let selectedElement = currentMeta.selectedElement ? { ...currentMeta.selectedElement } : {
-                inputElement: "",
-                inputType: "",
-                displayName: "Please Select",
-                systemTag: "",
-            };
+            let selectedElement = currentMeta.selectedElement
+                ? { ...currentMeta.selectedElement }
+                : {
+                      inputElement: '',
+                      inputType: '',
+                      displayName: 'Please Select',
+                      systemTag: '',
+                  };
 
             if (selectedType === 'Highlight') {
                 selectedElement.systemTag = 'highlight';
@@ -230,10 +258,13 @@ export function StepForm({
                 if (Object.keys(selectedElement).length === 0) {
                     selectedElement = undefined;
                 }
-            } else if (selectedType.startsWith('{') && selectedType.endsWith('}')) {
+            } else if (
+                selectedType.startsWith('{') &&
+                selectedType.endsWith('}')
+            ) {
                 try {
                     const parsed = JSON.parse(selectedType);
-                    if (parsed.inputElement !== "") {
+                    if (parsed.inputElement !== '') {
                         selectedElement = parsed;
                     }
                 } catch (e) {
@@ -250,24 +281,44 @@ export function StepForm({
                         ...currentMeta,
                         displayText: homeValue,
                         tooltipInfo: tooltipValue,
-                        slowPlaybackTime: enableSlowReplay ? parseFloat(delaySeconds) : undefined,
+                        slowPlaybackTime: enableSlowReplay
+                            ? parseFloat(delaySeconds)
+                            : undefined,
                         skipDuringPlay,
                         isPersonal: personalInformation,
                         type: selectedType,
                         selectedElement,
                         ...(inputTypeValue && { inputType: inputTypeValue }),
                         ...(inputTypeDescription && { inputTypeDescription }),
-                    }
-                })
+                    },
+                }),
             };
             DigitalAssistantCoreSDK.dispatch(updateDraftChanges(draft));
         }
-    }, [mode, homeValue, tooltipValue, selectedType, enableSlowReplay, delaySeconds, skipDuringPlay, personalInformation, inputTypeValue, inputTypeDescription]);
+    }, [
+        mode,
+        homeValue,
+        tooltipValue,
+        selectedType,
+        enableSlowReplay,
+        delaySeconds,
+        skipDuringPlay,
+        personalInformation,
+        inputTypeValue,
+        inputTypeDescription,
+    ]);
 
     const handleSaveHome = async () => {
-        const result = await validateStepNameWithProfanity(homeValue, config?.enableProfanity);
+        const result = await validateStepNameWithProfanity(
+            homeValue,
+            config?.enableProfanity,
+        );
         if (!result.success) {
-            addNotification("Validation Error", result.error || "Invalid name", "error");
+            addNotification(
+                'Validation Error',
+                result.error || 'Invalid name',
+                'error',
+            );
             return;
         }
 
@@ -275,30 +326,47 @@ export function StepForm({
         if (result.data?.hasProfanity) {
             processedValue = result.data.cleanedValue;
             setHomeValue(processedValue);
-            addNotification("Profanity Detected", "Profanity has been removed from your step name.", "warning");
+            addNotification(
+                'Profanity Detected',
+                'Profanity has been removed from your step name.',
+                'warning',
+            );
         }
 
         setIsEditingHome(false);
         if (storeRecording && recordData.length > 0) {
-            const updated = updateStepNameService(recordData, stepIndex, processedValue);
+            const updated = updateStepNameService(
+                recordData,
+                stepIndex,
+                processedValue,
+            );
             storeRecording(updated);
-            if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
+            if (mode === 'editing')
+                DigitalAssistantCoreSDK.dispatch(startValidation());
         }
     };
 
     const handleSaveTooltip = () => {
         setIsEditingTooltip(false);
         if (storeRecording && recordData.length > 0) {
-            const result = updateTooltipMetadata(recordData, stepIndex, tooltipValue);
+            const result = updateTooltipMetadata(
+                recordData,
+                stepIndex,
+                tooltipValue,
+            );
             if (result.success && result.data) {
                 storeRecording(result.data);
-                if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
+                if (mode === 'editing')
+                    DigitalAssistantCoreSDK.dispatch(startValidation());
             }
         }
     };
 
     const handleValidate = async () => {
-        const result = await validateStepNameWithProfanity(homeValue, config?.enableProfanity);
+        const result = await validateStepNameWithProfanity(
+            homeValue,
+            config?.enableProfanity,
+        );
         let finalTitle = homeValue;
         if (result.success && result.data?.hasProfanity) {
             finalTitle = result.data.cleanedValue;
@@ -325,7 +393,7 @@ export function StepForm({
             enableSlowReplay,
             delaySeconds,
             skipDuringPlay,
-            personalInformation
+            personalInformation,
         };
 
         if (mode === 'editing' && onSave) {
@@ -336,7 +404,10 @@ export function StepForm({
 
         // In recording mode, we still need to save changes to the local draft
         if (mode === 'recording' && storeRecording && recordData.length > 0) {
-            const profResult = await validateStepNameWithProfanity(homeValue, config?.enableProfanity);
+            const profResult = await validateStepNameWithProfanity(
+                homeValue,
+                config?.enableProfanity,
+            );
             let finalHomeValue = homeValue;
             if (profResult.success && profResult.data?.hasProfanity) {
                 finalHomeValue = profResult.data.cleanedValue;
@@ -349,7 +420,9 @@ export function StepForm({
                 stepEditValue: finalHomeValue,
                 isUpdateMode: false,
                 tooltipInfo: tooltipValue,
-                slowPlaybackTime: enableSlowReplay ? parseFloat(delaySeconds) : undefined,
+                slowPlaybackTime: enableSlowReplay
+                    ? parseFloat(delaySeconds)
+                    : undefined,
                 skipDuringPlay,
                 isPersonal: personalInformation,
             });
@@ -363,8 +436,10 @@ export function StepForm({
         if (onFinalSave) {
             onFinalSave({
                 name: localSeqName,
-                labels: localLabels.map(l => l.label).filter(l => l.trim() !== ""),
-                additionalParams: tmpPermissions
+                labels: localLabels
+                    .map((l) => l.label)
+                    .filter((l) => l.trim() !== ''),
+                additionalParams: tmpPermissions,
             });
         }
     };
@@ -372,7 +447,8 @@ export function StepForm({
     const renderActionButtons = () => {
         return (
             <div className="flex gap-[10px] mb-3">
-                <button type="button"
+                <button
+                    type="button"
                     onClick={onCancel}
                     style={{
                         flex: 1,
@@ -384,53 +460,83 @@ export function StepForm({
                         color: 'white',
                         border: 'none',
                         cursor: 'pointer',
-                        transition: 'opacity 0.2s'
+                        transition: 'opacity 0.2s',
                     }}
                 >
                     Cancel
                 </button>
                 {mode === 'editing' && onValidate && (
-                    <button type="button"
+                    <button
+                        type="button"
                         onClick={handleValidate}
                         disabled={!validationRequired}
                         style={{
                             flex: 1,
-                            backgroundColor: validationRequired ? '#2563eb' : '#9ca3af',
+                            backgroundColor: validationRequired
+                                ? '#2563eb'
+                                : '#9ca3af',
                             height: '50px',
                             borderRadius: '8px',
                             fontFamily: 'Raleway, sans-serif',
                             fontSize: '20px',
                             color: 'white',
                             border: 'none',
-                            cursor: validationRequired ? 'pointer' : 'not-allowed',
+                            cursor: validationRequired
+                                ? 'pointer'
+                                : 'not-allowed',
                             transition: 'all 0.2s',
-                            opacity: validationRequired ? 1 : 0.6
+                            opacity: validationRequired ? 1 : 0.6,
                         }}
                     >
                         Validate
                     </button>
                 )}
-                <button type="button"
+                <button
+                    type="button"
                     onClick={handleSaveStep}
-                    disabled={mode === 'editing' && onValidate && !validationCompleted}
+                    disabled={
+                        mode === 'editing' && onValidate && !validationCompleted
+                    }
                     style={{
                         flex: 1,
                         height: '50px',
                         borderRadius: '8px',
                         fontFamily: 'Raleway, sans-serif',
                         fontSize: '20px',
-                        color: (mode === 'editing' && validationCompleted) ? 'black' : 'white',
+                        color:
+                            mode === 'editing' && validationCompleted
+                                ? 'black'
+                                : 'white',
                         transition: 'all 0.3s ease',
-                        cursor: (mode === 'editing' && onValidate && !validationCompleted) ? 'not-allowed' : 'pointer',
-                        backgroundColor: (mode === 'editing' && onValidate && !validationCompleted)
-                            ? '#9ca3af'
-                            : (mode === 'editing' && validationCompleted)
-                                ? '#EAB308'
-                                : '#000000',
-                        opacity: (mode === 'editing' && onValidate && !validationCompleted) ? 0.5 : 1,
-                        boxShadow: (mode === 'editing' && validationCompleted) ? '0 0 15px rgba(234, 179, 8, 0.6)' : 'none',
-                        fontWeight: (mode === 'editing' && validationCompleted) ? 'bold' : 'normal',
-                        border: 'none'
+                        cursor:
+                            mode === 'editing' &&
+                            onValidate &&
+                            !validationCompleted
+                                ? 'not-allowed'
+                                : 'pointer',
+                        backgroundColor:
+                            mode === 'editing' &&
+                            onValidate &&
+                            !validationCompleted
+                                ? '#9ca3af'
+                                : mode === 'editing' && validationCompleted
+                                  ? '#EAB308'
+                                  : '#000000',
+                        opacity:
+                            mode === 'editing' &&
+                            onValidate &&
+                            !validationCompleted
+                                ? 0.5
+                                : 1,
+                        boxShadow:
+                            mode === 'editing' && validationCompleted
+                                ? '0 0 15px rgba(234, 179, 8, 0.6)'
+                                : 'none',
+                        fontWeight:
+                            mode === 'editing' && validationCompleted
+                                ? 'bold'
+                                : 'normal',
+                        border: 'none',
                     }}
                 >
                     Save step
@@ -440,16 +546,31 @@ export function StepForm({
     };
 
     return (
-        <div className={`${mode === 'recording' ? 'bg-[#f2f2f2] p-3 shadow-[0px_-2px_8px_0px_rgba(0,0,0,0.25),0px_4px_12px_0px_rgba(0,0,0,0.25)]' : ''} rounded-[8px] w-full max-h-[90vh] overflow-y-auto`}>
+        <div
+            className={`${mode === 'recording' ? 'bg-[#f2f2f2] p-3 shadow-[0px_-2px_8px_0px_rgba(0,0,0,0.25),0px_4px_12px_0px_rgba(0,0,0,0.25)]' : ''} rounded-[8px] w-full max-h-[90vh] overflow-y-auto`}
+        >
             {mode === 'recording' && completedSteps.length > 0 && (
                 <div className="mb-3 space-y-2">
                     {completedSteps.map((step) => (
-                        <div key={step.number} className="bg-white content-stretch flex gap-[10px] h-[44px] items-center p-[10px] rounded-[8px]">
-                            <svg className="w-6 h-6 shrink-0" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                                <path d={svgPathsMulti.p2de1ad00} fill="#969696" />
+                        <div
+                            key={step.number}
+                            className="bg-white content-stretch flex gap-[10px] h-[44px] items-center p-[10px] rounded-[8px]"
+                        >
+                            <svg
+                                className="w-6 h-6 shrink-0"
+                                fill="none"
+                                preserveAspectRatio="none"
+                                viewBox="0 0 24 24"
+                            >
+                                <path
+                                    d={svgPathsMulti.p2de1ad00}
+                                    fill="#969696"
+                                />
                             </svg>
                             <div className="flex flex-col font-['Raleway',sans-serif] font-semibold justify-center leading-[0] relative shrink-0 text-[#1c1c1e] text-[20px]">
-                                <p className="leading-[normal] whitespace-pre">{step.title}</p>
+                                <p className="leading-[normal] whitespace-pre">
+                                    {step.title}
+                                </p>
                             </div>
                         </div>
                     ))}
@@ -458,9 +579,21 @@ export function StepForm({
 
             <div className="bg-[#d5d5d5] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2">
-                    <p className="font-['Roboto',sans-serif] text-[20px] text-[#1c1c1e] leading-[normal]">Step {stepNumber}</p>
-                    <button type="button" onClick={onClose || onCancel} className="w-6 h-6 flex items-center justify-center hover:opacity-80 transition-opacity" aria-label="Close">
-                        <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
+                    <p className="font-['Roboto',sans-serif] text-[20px] text-[#1c1c1e] leading-[normal]">
+                        Step {stepNumber}
+                    </p>
+                    <button
+                        type="button"
+                        onClick={onClose || onCancel}
+                        className="w-6 h-6 flex items-center justify-center hover:opacity-80 transition-opacity"
+                        aria-label="Close"
+                    >
+                        <svg
+                            className="block size-full"
+                            fill="none"
+                            preserveAspectRatio="none"
+                            viewBox="0 0 24 24"
+                        >
                             <path d={svgPaths.p3f2c8580} fill="black" />
                         </svg>
                     </button>
@@ -470,15 +603,32 @@ export function StepForm({
                     {!isEditingHome ? (
                         <div className="relative bg-[#969696] h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center px-5">
                             <p className="font-['Roboto',sans-serif] text-[20px] text-white tracking-[0.25px] leading-[20px]">
-                                {homeValue || (stepNumber === 1 && mode === 'recording' ? "Home" : "Step Title")}
+                                {homeValue ||
+                                    (stepNumber === 1 && mode === 'recording'
+                                        ? 'Home'
+                                        : 'Step Title')}
                             </p>
                             {/* Edit pencil: always shown in editing mode; in recording mode only when enableEditClickedName is true */}
-                            {(mode === 'editing' || config?.enableEditClickedName) && (
-                            <button type="button" onClick={() => setIsEditingHome(true)} className="absolute right-3 w-6 h-6 hover:opacity-80 transition-opacity" aria-label="Edit">
-                                <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                                    <path d={svgPaths.p157c33f0} fill="white" />
-                                </svg>
-                            </button>
+                            {(mode === 'editing' ||
+                                config?.enableEditClickedName) && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsEditingHome(true)}
+                                    className="absolute right-3 w-6 h-6 hover:opacity-80 transition-opacity"
+                                    aria-label="Edit"
+                                >
+                                    <svg
+                                        className="block size-full"
+                                        fill="none"
+                                        preserveAspectRatio="none"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path
+                                            d={svgPaths.p157c33f0}
+                                            fill="white"
+                                        />
+                                    </svg>
+                                </button>
                             )}
                         </div>
                     ) : (
@@ -490,22 +640,76 @@ export function StepForm({
                                 className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[20px] text-black tracking-[0.25px] leading-[20px]"
                                 autoFocus
                             />
-                            <button type="button" onClick={handleSaveHome} className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px]" aria-label="Save">
-                                <svg className="block w-9 h-[42px]" fill="none" preserveAspectRatio="none" viewBox="0 0 36 42">
+                            <button
+                                type="button"
+                                onClick={handleSaveHome}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px]"
+                                aria-label="Save"
+                            >
+                                <svg
+                                    className="block w-9 h-[42px]"
+                                    fill="none"
+                                    preserveAspectRatio="none"
+                                    viewBox="0 0 36 42"
+                                >
                                     <g filter="url(`#filter0_dd_${mode}`)">
-                                        <rect fill="black" height="30" rx="4" width="28" x="4" y="4" />
-                                        <path d="M10 19L15.25 24.25L25.75 13" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.25" />
+                                        <rect
+                                            fill="black"
+                                            height="30"
+                                            rx="4"
+                                            width="28"
+                                            x="4"
+                                            y="4"
+                                        />
+                                        <path
+                                            d="M10 19L15.25 24.25L25.75 13"
+                                            stroke="white"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            strokeWidth="2.25"
+                                        />
                                     </g>
                                     <defs>
-                                        <filter colorInterpolationFilters="sRGB" filterUnits="userSpaceOnUse" height="42" id={`filter0_dd_${mode}`} width="36" x="0" y="0">
-                                            <feFlood floodOpacity="0" result="BackgroundImageFix" />
-                                            <feColorMatrix in="SourceAlpha" result="hardAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" />
+                                        <filter
+                                            colorInterpolationFilters="sRGB"
+                                            filterUnits="userSpaceOnUse"
+                                            height="42"
+                                            id={`filter0_dd_${mode}`}
+                                            width="36"
+                                            x="0"
+                                            y="0"
+                                        >
+                                            <feFlood
+                                                floodOpacity="0"
+                                                result="BackgroundImageFix"
+                                            />
+                                            <feColorMatrix
+                                                in="SourceAlpha"
+                                                result="hardAlpha"
+                                                type="matrix"
+                                                values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+                                            />
                                             <feOffset dy="4" />
                                             <feGaussianBlur stdDeviation="2" />
-                                            <feComposite in2="hardAlpha" operator="out" />
-                                            <feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0" />
-                                            <feBlend in2="BackgroundImageFix" mode="normal" result="effect1_dropShadow" />
-                                            <feBlend in="SourceGraphic" in2="effect1_dropShadow" mode="normal" result="shape" />
+                                            <feComposite
+                                                in2="hardAlpha"
+                                                operator="out"
+                                            />
+                                            <feColorMatrix
+                                                type="matrix"
+                                                values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"
+                                            />
+                                            <feBlend
+                                                in2="BackgroundImageFix"
+                                                mode="normal"
+                                                result="effect1_dropShadow"
+                                            />
+                                            <feBlend
+                                                in="SourceGraphic"
+                                                in2="effect1_dropShadow"
+                                                mode="normal"
+                                                result="shape"
+                                            />
                                         </filter>
                                     </defs>
                                 </svg>
@@ -515,67 +719,209 @@ export function StepForm({
                 </div>
 
                 <div className="px-4 mt-3">
-                    <h3 className="font-['Raleway',sans-serif] font-semibold text-[20px] text-[#1c1c1e] mb-2.5 leading-[normal]">Properties</h3>
+                    <h3 className="font-['Raleway',sans-serif] font-semibold text-[20px] text-[#1c1c1e] mb-2.5 leading-[normal]">
+                        Properties
+                    </h3>
 
                     <div className="flex items-center gap-6 mb-5">
-                        {(config.enableSkipDuringPlay || mode === 'editing') && (
+                        {(config.enableSkipDuringPlay ||
+                            mode === 'editing') && (
                             <div className="flex items-center gap-1.5">
-                                <button type="button"
+                                <button
+                                    type="button"
                                     onClick={() => {
                                         setSkipDuringPlay(!skipDuringPlay);
-                                        if (storeRecording && recordData.length > 0) storeRecording(toggleSkipDuringPlay(recordData, stepIndex));
+                                        if (
+                                            storeRecording &&
+                                            recordData.length > 0
+                                        )
+                                            storeRecording(
+                                                toggleSkipDuringPlay(
+                                                    recordData,
+                                                    stepIndex,
+                                                ),
+                                            );
                                     }}
                                     className="w-[22px] h-[22px] border-2 border-black rounded bg-white flex items-center justify-center shrink-0 cursor-pointer"
                                     aria-label="Skip during play"
                                 >
-                                    {skipDuringPlay && <svg className="w-3 h-3" fill="none" viewBox="0 0 12 12"><path d="M2 6L4.5 8.5L10 3" stroke="black" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                                    {skipDuringPlay && (
+                                        <svg
+                                            className="w-3 h-3"
+                                            fill="none"
+                                            viewBox="0 0 12 12"
+                                        >
+                                            <path
+                                                d="M2 6L4.5 8.5L10 3"
+                                                stroke="black"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            />
+                                        </svg>
+                                    )}
                                 </button>
-                                <label className="font-['Jost',sans-serif] text-[14px] text-black cursor-pointer" onClick={() => {
-                                    setSkipDuringPlay(!skipDuringPlay);
-                                    if (storeRecording && recordData.length > 0) {
-                                        storeRecording(toggleSkipDuringPlay(recordData, stepIndex));
-                                        if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
-                                    }
-                                }}>Skip during play</label>
+                                <label
+                                    className="font-['Jost',sans-serif] text-[14px] text-black cursor-pointer"
+                                    onClick={() => {
+                                        setSkipDuringPlay(!skipDuringPlay);
+                                        if (
+                                            storeRecording &&
+                                            recordData.length > 0
+                                        ) {
+                                            storeRecording(
+                                                toggleSkipDuringPlay(
+                                                    recordData,
+                                                    stepIndex,
+                                                ),
+                                            );
+                                            if (mode === 'editing')
+                                                DigitalAssistantCoreSDK.dispatch(
+                                                    startValidation(),
+                                                );
+                                        }
+                                    }}
+                                >
+                                    Skip during play
+                                </label>
                                 <div className="relative">
-                                    <button type="button" onMouseEnter={() => setShowSkipTooltip(true)} onMouseLeave={() => setShowSkipTooltip(false)} className="w-[18px] h-[18px]">
-                                        <svg className="block size-full" fill="none" viewBox="0 0 17 17"><circle cx="8.5" cy="8.5" fill="black" r="8.5" /><path d={svgPathsNew.p1e8c400} fill="white" /></svg>
+                                    <button
+                                        type="button"
+                                        onMouseEnter={() =>
+                                            setShowSkipTooltip(true)
+                                        }
+                                        onMouseLeave={() =>
+                                            setShowSkipTooltip(false)
+                                        }
+                                        className="w-[18px] h-[18px]"
+                                    >
+                                        <svg
+                                            className="block size-full"
+                                            fill="none"
+                                            viewBox="0 0 17 17"
+                                        >
+                                            <circle
+                                                cx="8.5"
+                                                cy="8.5"
+                                                fill="black"
+                                                r="8.5"
+                                            />
+                                            <path
+                                                d={svgPathsNew.p1e8c400}
+                                                fill="white"
+                                            />
+                                        </svg>
                                     </button>
-                                    {showSkipTooltip && <div className="absolute top-full left-0 mt-2 bg-black text-white text-[12px] px-3 py-2 rounded-md z-50 w-[200px]">Skip this step during playback</div>}
+                                    {showSkipTooltip && (
+                                        <div className="absolute top-full left-0 mt-2 bg-black text-white text-[12px] px-3 py-2 rounded-md z-50 w-[200px]">
+                                            Skip this step during playback
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         )}
 
                         <div className="flex items-center gap-1.5">
-                            <button type="button"
+                            <button
+                                type="button"
                                 onClick={() => {
-                                    setPersonalInformation(!personalInformation);
-                                    if (storeRecording && recordData.length > 0) storeRecording(togglePersonalInfo(recordData, stepIndex));
+                                    setPersonalInformation(
+                                        !personalInformation,
+                                    );
+                                    if (storeRecording && recordData.length > 0)
+                                        storeRecording(
+                                            togglePersonalInfo(
+                                                recordData,
+                                                stepIndex,
+                                            ),
+                                        );
                                 }}
                                 className="w-[22px] h-[22px] border-2 border-black rounded bg-white flex items-center justify-center shrink-0 cursor-pointer"
                                 aria-label="Personal information"
                             >
-                                {personalInformation && <svg className="w-3 h-3" fill="none" viewBox="0 0 12 12"><path d="M2 6L4.5 8.5L10 3" stroke="black" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                                {personalInformation && (
+                                    <svg
+                                        className="w-3 h-3"
+                                        fill="none"
+                                        viewBox="0 0 12 12"
+                                    >
+                                        <path
+                                            d="M2 6L4.5 8.5L10 3"
+                                            stroke="black"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </svg>
+                                )}
                             </button>
-                            <label className="font-['Jost',sans-serif] text-[14px] text-black cursor-pointer" onClick={() => {
-                                setPersonalInformation(!personalInformation);
-                                if (storeRecording && recordData.length > 0) {
-                                    storeRecording(togglePersonalInfo(recordData, stepIndex));
-                                    if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
-                                }
-                            }}>Personal information</label>
+                            <label
+                                className="font-['Jost',sans-serif] text-[14px] text-black cursor-pointer"
+                                onClick={() => {
+                                    setPersonalInformation(
+                                        !personalInformation,
+                                    );
+                                    if (
+                                        storeRecording &&
+                                        recordData.length > 0
+                                    ) {
+                                        storeRecording(
+                                            togglePersonalInfo(
+                                                recordData,
+                                                stepIndex,
+                                            ),
+                                        );
+                                        if (mode === 'editing')
+                                            DigitalAssistantCoreSDK.dispatch(
+                                                startValidation(),
+                                            );
+                                    }
+                                }}
+                            >
+                                Personal information
+                            </label>
                             <div className="relative">
-                                <button type="button" onMouseEnter={() => setShowPersonalTooltip(true)} onMouseLeave={() => setShowPersonalTooltip(false)} className="w-[18px] h-[18px]">
-                                    <svg className="block size-full" fill="none" viewBox="0 0 17 17"><circle cx="8.5" cy="8.5" fill="black" r="8.5" /><path d={svgPathsNew.p1e8c400} fill="white" /></svg>
+                                <button
+                                    type="button"
+                                    onMouseEnter={() =>
+                                        setShowPersonalTooltip(true)
+                                    }
+                                    onMouseLeave={() =>
+                                        setShowPersonalTooltip(false)
+                                    }
+                                    className="w-[18px] h-[18px]"
+                                >
+                                    <svg
+                                        className="block size-full"
+                                        fill="none"
+                                        viewBox="0 0 17 17"
+                                    >
+                                        <circle
+                                            cx="8.5"
+                                            cy="8.5"
+                                            fill="black"
+                                            r="8.5"
+                                        />
+                                        <path
+                                            d={svgPathsNew.p1e8c400}
+                                            fill="white"
+                                        />
+                                    </svg>
                                 </button>
-                                {showPersonalTooltip && <div className="absolute top-full right-0 mt-2 bg-black text-white text-[12px] px-3 py-2 rounded-md z-50 w-[200px]">This field contains personal information</div>}
+                                {showPersonalTooltip && (
+                                    <div className="absolute top-full right-0 mt-2 bg-black text-white text-[12px] px-3 py-2 rounded-md z-50 w-[200px]">
+                                        This field contains personal information
+                                    </div>
+                                )}
                             </div>
                         </div>
                     </div>
 
                     {(config.enableNodeTypeSelection || mode === 'editing') && (
                         <div className="mb-5">
-                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black mb-2 block">Type</label>
+                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black mb-2 block">
+                                Type
+                            </label>
                             <div className="relative bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center px-3">
                                 <select
                                     value={selectedType}
@@ -586,60 +932,122 @@ export function StepForm({
                                         let isHighlight = false;
                                         try {
                                             const parsed = JSON.parse(newValue);
-                                            if (parsed.systemTag === 'highlight') isHighlight = true;
+                                            if (
+                                                parsed.systemTag === 'highlight'
+                                            )
+                                                isHighlight = true;
                                         } catch (e) {
-                                            if (newValue === "Highlight") isHighlight = true;
+                                            if (newValue === 'Highlight')
+                                                isHighlight = true;
                                         }
 
-                                        if (isHighlight) setIsEditingTooltip(true);
+                                        if (isHighlight)
+                                            setIsEditingTooltip(true);
 
-                                        if (storeRecording && recordData.length > 0) {
-                                            const updated = updateStepType(recordData, stepIndex, newValue);
+                                        if (
+                                            storeRecording &&
+                                            recordData.length > 0
+                                        ) {
+                                            const updated = updateStepType(
+                                                recordData,
+                                                stepIndex,
+                                                newValue,
+                                            );
                                             storeRecording(updated);
-                                            if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
+                                            if (mode === 'editing')
+                                                DigitalAssistantCoreSDK.dispatch(
+                                                    startValidation(),
+                                                );
                                         }
                                     }}
                                     className="flex-1 bg-transparent border-none outline-none font-['Raleway',sans-serif] text-[14px] text-black appearance-none cursor-pointer"
                                 >
                                     {optionsArray.map((eachOption) => (
-                                        <option key={eachOption.text} value={eachOption.value}>
+                                        <option
+                                            key={eachOption.text}
+                                            value={eachOption.value}
+                                        >
                                             {eachOption.text}
                                         </option>
                                     ))}
                                 </select>
                                 <div className="absolute right-3 w-6 h-6 pointer-events-none">
-                                    <svg className="block size-full" fill="none" viewBox="0 0 24 24"><path d={svgPathsNew.p37cfbaf0} fill="black" /></svg>
+                                    <svg
+                                        className="block size-full"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path
+                                            d={svgPathsNew.p37cfbaf0}
+                                            fill="black"
+                                        />
+                                    </svg>
                                 </div>
                             </div>
                         </div>
                     )}
 
-                    {(config.enableTooltipAddition || mode === 'editing') && (selectedType === "Highlight" || (typeof selectedType === 'string' && selectedType.includes('"systemTag":"highlight"'))) && (
-                        <div className="mb-5">
-                            {!isEditingTooltip && tooltipValue && mode === 'editing' ? (
-                                <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center px-3 cursor-pointer" onClick={() => setIsEditingTooltip(true)}>
-                                    <p className="font-['Roboto',sans-serif] text-[14px] text-black">{tooltipValue}</p>
-                                </div>
-                            ) : (
-                                <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
-                                    <input
-                                        type="text"
-                                        value={tooltipValue}
-                                        onChange={(e) => setTooltipValue(e.target.value)}
-                                        placeholder="Custom Tool Tip (optional)"
-                                        className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
-                                    />
-                                    <button type="button" onClick={handleSaveTooltip} className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded" aria-label="Save tool tip">
-                                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="white"><path d="M5 13l4 4L19 7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    )}
+                    {(config.enableTooltipAddition || mode === 'editing') &&
+                        (selectedType === 'Highlight' ||
+                            (typeof selectedType === 'string' &&
+                                selectedType.includes(
+                                    '"systemTag":"highlight"',
+                                ))) && (
+                            <div className="mb-5">
+                                {!isEditingTooltip &&
+                                tooltipValue &&
+                                mode === 'editing' ? (
+                                    <div
+                                        className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center px-3 cursor-pointer"
+                                        onClick={() =>
+                                            setIsEditingTooltip(true)
+                                        }
+                                    >
+                                        <p className="font-['Roboto',sans-serif] text-[14px] text-black">
+                                            {tooltipValue}
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
+                                        <input
+                                            type="text"
+                                            value={tooltipValue}
+                                            onChange={(e) =>
+                                                setTooltipValue(e.target.value)
+                                            }
+                                            placeholder="Custom Tool Tip (optional)"
+                                            className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={handleSaveTooltip}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded"
+                                            aria-label="Save tool tip"
+                                        >
+                                            <svg
+                                                className="w-4 h-4"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                                stroke="white"
+                                            >
+                                                <path
+                                                    d="M5 13l4 4L19 7"
+                                                    strokeWidth="2"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                     {(config.enableSlowReplay || mode === 'editing') && (
                         <div className="mb-5">
-                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black mb-2 block">Delay</label>
+                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black mb-2 block">
+                                Delay
+                            </label>
                             <input
                                 type="number"
                                 placeholder="Delay in seconds (optional)"
@@ -647,7 +1055,10 @@ export function StepForm({
                                 onChange={(e) => {
                                     setDelaySeconds(e.target.value);
                                     setEnableSlowReplay(!!e.target.value);
-                                    if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
+                                    if (mode === 'editing')
+                                        DigitalAssistantCoreSDK.dispatch(
+                                            startValidation(),
+                                        );
                                 }}
                                 className="w-full bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none"
                             />
@@ -656,47 +1067,105 @@ export function StepForm({
 
                     {config.enableAISearch && (
                         <div className="mb-5 space-y-3">
-                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black block">AI Input</label>
+                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black block">
+                                AI Input
+                            </label>
                             <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
                                 <input
                                     type="text"
                                     value={inputTypeValue}
-                                    onChange={(e) => setInputTypeValue(e.target.value)}
+                                    onChange={(e) =>
+                                        setInputTypeValue(e.target.value)
+                                    }
                                     placeholder="Input label (e.g. First Name)"
                                     className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
                                 />
-                                <button type="button"
+                                <button
+                                    type="button"
                                     onClick={() => {
-                                        if (storeRecording && recordData.length > 0) {
-                                            storeRecording(updateCustomMetadataService(recordData, stepIndex, 'inputType', inputTypeValue));
-                                            if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
+                                        if (
+                                            storeRecording &&
+                                            recordData.length > 0
+                                        ) {
+                                            storeRecording(
+                                                updateCustomMetadataService(
+                                                    recordData,
+                                                    stepIndex,
+                                                    'inputType',
+                                                    inputTypeValue,
+                                                ),
+                                            );
+                                            if (mode === 'editing')
+                                                DigitalAssistantCoreSDK.dispatch(
+                                                    startValidation(),
+                                                );
                                         }
                                     }}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded"
                                     aria-label="Save input label"
                                 >
-                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="white"><path d="M5 13l4 4L19 7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                    <svg
+                                        className="w-4 h-4"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="white"
+                                    >
+                                        <path
+                                            d="M5 13l4 4L19 7"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </svg>
                                 </button>
                             </div>
                             <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
                                 <input
                                     type="text"
                                     value={inputTypeDescription}
-                                    onChange={(e) => setInputTypeDescription(e.target.value)}
+                                    onChange={(e) =>
+                                        setInputTypeDescription(e.target.value)
+                                    }
                                     placeholder="Input description (e.g. Enter the user's first name)"
                                     className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
                                 />
-                                <button type="button"
+                                <button
+                                    type="button"
                                     onClick={() => {
-                                        if (storeRecording && recordData.length > 0) {
-                                            storeRecording(updateCustomMetadataService(recordData, stepIndex, 'inputTypeDescription', inputTypeDescription));
-                                            if (mode === 'editing') DigitalAssistantCoreSDK.dispatch(startValidation());
+                                        if (
+                                            storeRecording &&
+                                            recordData.length > 0
+                                        ) {
+                                            storeRecording(
+                                                updateCustomMetadataService(
+                                                    recordData,
+                                                    stepIndex,
+                                                    'inputTypeDescription',
+                                                    inputTypeDescription,
+                                                ),
+                                            );
+                                            if (mode === 'editing')
+                                                DigitalAssistantCoreSDK.dispatch(
+                                                    startValidation(),
+                                                );
                                         }
                                     }}
                                     className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded"
                                     aria-label="Save input description"
                                 >
-                                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="white"><path d="M5 13l4 4L19 7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                    <svg
+                                        className="w-4 h-4"
+                                        fill="none"
+                                        viewBox="0 0 24 24"
+                                        stroke="white"
+                                    >
+                                        <path
+                                            d="M5 13l4 4L19 7"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </svg>
                                 </button>
                             </div>
                         </div>
@@ -706,7 +1175,8 @@ export function StepForm({
 
                     {mode === 'recording' && (
                         <div className="mt-4">
-                            <button type="button"
+                            <button
+                                type="button"
                                 onClick={handleFinalAction}
                                 className="w-full bg-black h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white hover:opacity-90 transition-opacity mb-3"
                             >

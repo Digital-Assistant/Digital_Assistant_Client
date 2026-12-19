@@ -6,8 +6,8 @@ import {
     CONFIG,
     UDAErrorLogger,
     UDAConsoleLogger,
-} from "@udan/digital-assistant-sdk";
-import { setDefaultErrorReporter } from "../util/safeExecute";
+} from '@udan/digital-assistant-sdk';
+import { setDefaultErrorReporter } from '../util/safeExecute';
 
 setDefaultErrorReporter((error, context) => {
     try {

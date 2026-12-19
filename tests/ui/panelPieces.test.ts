@@ -1,25 +1,31 @@
 // UI behaviour tests of the small panel pieces: start recording, saving progress, the player
 // controls, steps, feedback (vote and report), the delete and share dialogs.
 // jsdom + user-event; the SDK is mocked at its boundary (tests/helpers/sdkBoundary.ts).
-import { registerUiLoaders, installJsdomEnv } from "../helpers/jsdomEnv.ts";
+import { registerUiLoaders, installJsdomEnv } from '../helpers/jsdomEnv.ts';
 registerUiLoaders();
 const env = installJsdomEnv();
 
-import { test, after, afterEach, mock } from "node:test";
-import assert from "node:assert/strict";
-import React from "react";
+import { test, after, afterEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
 
-const { render, cleanup, screen, act, fireEvent } = await import("@testing-library/react");
-const userEvent = (await import("@testing-library/user-event")).default;
-const { StartRecording } = await import("../../src/components/StartRecording.tsx");
-const { SavingProgress } = await import("../../src/components/SavingProgress.tsx");
-const { PlayerControls } = await import("../../src/components/PlayerControls.tsx");
-const { Step } = await import("../../src/components/Step.tsx");
-const { StepsList } = await import("../../src/components/StepsList.tsx");
-const { FeedbackButtons } = await import("../../src/components/FeedbackButtons.tsx");
-const { ReportIssueDialog } = await import("../../src/components/ReportIssueDialog.tsx");
-const { DeleteDialog } = await import("../../src/components/DeleteDialog.tsx");
-const { ShareDialog } = await import("../../src/components/ShareDialog.tsx");
+const { render, cleanup, screen, act, fireEvent } =
+    await import('@testing-library/react');
+const userEvent = (await import('@testing-library/user-event')).default;
+const { StartRecording } =
+    await import('../../src/components/StartRecording.tsx');
+const { SavingProgress } =
+    await import('../../src/components/SavingProgress.tsx');
+const { PlayerControls } =
+    await import('../../src/components/PlayerControls.tsx');
+const { Step } = await import('../../src/components/Step.tsx');
+const { StepsList } = await import('../../src/components/StepsList.tsx');
+const { FeedbackButtons } =
+    await import('../../src/components/FeedbackButtons.tsx');
+const { ReportIssueDialog } =
+    await import('../../src/components/ReportIssueDialog.tsx');
+const { DeleteDialog } = await import('../../src/components/DeleteDialog.tsx');
+const { ShareDialog } = await import('../../src/components/ShareDialog.tsx');
 
 const h = React.createElement;
 const setup = () => userEvent.setup({ delay: null });
@@ -29,246 +35,301 @@ afterEach(() => {
     mock.timers.reset();
 });
 after(() => {
-    assert.deepEqual(env.blockedRequests, [], "no request may leave the process");
+    assert.deepEqual(
+        env.blockedRequests,
+        [],
+        'no request may leave the process',
+    );
     env.teardown();
 });
 
-test("StartRecording: Start and Cancel call their handlers", async () => {
+test('StartRecording: Start and Cancel call their handlers', async () => {
     const user = setup();
     const calls: string[] = [];
-    render(h(StartRecording, { onStart: () => calls.push("start"), onCancel: () => calls.push("cancel") }));
+    render(
+        h(StartRecording, {
+            onStart: () => calls.push('start'),
+            onCancel: () => calls.push('cancel'),
+        }),
+    );
 
-    assert.ok(screen.getByText("Click here to start recording"));
-    await user.click(screen.getByRole("button", { name: "Start" }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-    assert.deepEqual(calls, ["start", "cancel"]);
+    assert.ok(screen.getByText('Click here to start recording'));
+    await user.click(screen.getByRole('button', { name: 'Start' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    assert.deepEqual(calls, ['start', 'cancel']);
 });
 
-test("SavingProgress: the percentage follows the steps and Done appears when the save is complete", async () => {
-    mock.timers.enable({ apis: ["setInterval"] });
+test('SavingProgress: the percentage follows the steps and Done appears when the save is complete', async () => {
+    mock.timers.enable({ apis: ['setInterval'] });
     const user = setup();
     let completed = 0;
     render(h(SavingProgress, { totalSteps: 4, onComplete: () => completed++ }));
 
-    assert.ok(screen.getByText("0%"));
-    assert.equal(screen.queryByRole("button", { name: "Done" }), null);
+    assert.ok(screen.getByText('0%'));
+    assert.equal(screen.queryByRole('button', { name: 'Done' }), null);
 
     await act(async () => {
         mock.timers.tick(1000);
     });
-    assert.ok(screen.getByText("25%"));
+    assert.ok(screen.getByText('25%'));
 
     await act(async () => {
         mock.timers.tick(2000);
     });
-    assert.ok(screen.getByText("75%"));
-    assert.equal(screen.queryByText("Saved Successfully"), null);
+    assert.ok(screen.getByText('75%'));
+    assert.equal(screen.queryByText('Saved Successfully'), null);
 
     await act(async () => {
         mock.timers.tick(1000);
     });
-    assert.ok(screen.getByText("100%"));
-    assert.ok(screen.getByText("Saved Successfully"));
-    await user.click(screen.getByRole("button", { name: "Done" }));
+    assert.ok(screen.getByText('100%'));
+    assert.ok(screen.getByText('Saved Successfully'));
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     assert.equal(completed, 1);
 });
 
-test("PlayerControls: the main button plays when idle or paused, pauses when playing, restarts when completed", async () => {
+test('PlayerControls: the main button plays when idle or paused, pauses when playing, restarts when completed', async () => {
     const user = setup();
     const calls: string[] = [];
     const handlers = {
-        onPlay: () => calls.push("play"),
-        onPause: () => calls.push("pause"),
-        onReplay: () => calls.push("replay"),
+        onPlay: () => calls.push('play'),
+        onPause: () => calls.push('pause'),
+        onReplay: () => calls.push('replay'),
     };
 
-    const { rerender } = render(h(PlayerControls, { status: "idle", ...handlers }));
-    await user.click(screen.getByRole("button", { name: "Play" }));
+    const { rerender } = render(
+        h(PlayerControls, { status: 'idle', ...handlers }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Play' }));
 
-    rerender(h(PlayerControls, { status: "playing", ...handlers }));
-    assert.equal(screen.queryByRole("button", { name: "Play" }), null);
-    await user.click(screen.getByRole("button", { name: "Pause" }));
+    rerender(h(PlayerControls, { status: 'playing', ...handlers }));
+    assert.equal(screen.queryByRole('button', { name: 'Play' }), null);
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
 
-    rerender(h(PlayerControls, { status: "paused", ...handlers }));
-    await user.click(screen.getByRole("button", { name: "Play" }));
+    rerender(h(PlayerControls, { status: 'paused', ...handlers }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
 
-    rerender(h(PlayerControls, { status: "completed", ...handlers }));
-    assert.equal(screen.queryByRole("button", { name: "Play" }), null);
-    await user.click(screen.getByRole("button", { name: "Restart" }));
+    rerender(h(PlayerControls, { status: 'completed', ...handlers }));
+    assert.equal(screen.queryByRole('button', { name: 'Play' }), null);
+    await user.click(screen.getByRole('button', { name: 'Restart' }));
 
-    assert.deepEqual(calls, ["play", "pause", "play", "replay"]);
+    assert.deepEqual(calls, ['play', 'pause', 'play', 'replay']);
 });
 
 // Changed for the "Coming soon" controls (src/features/FutureControl.tsx): the skip buttons are not
 // built, so a click calls no handler (the old test expected both handlers to be called).
-test("PlayerControls: the skip buttons are Coming soon and call no handler", async () => {
+test('PlayerControls: the skip buttons are Coming soon and call no handler', async () => {
     const user = setup();
     const calls: string[] = [];
     render(
         h(PlayerControls, {
-            status: "idle",
-            onSkipPrevious: () => calls.push("previous"),
-            onSkipNext: () => calls.push("next"),
+            status: 'idle',
+            onSkipPrevious: () => calls.push('previous'),
+            onSkipNext: () => calls.push('next'),
         }),
     );
-    await user.click(screen.getByRole("button", { name: "Skip previous" }));
-    await user.click(screen.getByRole("button", { name: "Skip next" }));
+    await user.click(screen.getByRole('button', { name: 'Skip previous' }));
+    await user.click(screen.getByRole('button', { name: 'Skip next' }));
     assert.deepEqual(calls, []);
 });
 
-test("Step: shows title, delay and the failed hint; play on the row, edit only when enabled", async () => {
+test('Step: shows title, delay and the failed hint; play on the row, edit only when enabled', async () => {
     const user = setup();
     const calls: string[] = [];
     const { rerender } = render(
         h(Step, {
-            title: "Open the menu",
+            title: 'Open the menu',
             delay: 3,
             completed: false,
-            onPlay: () => calls.push("play"),
-            onEdit: () => calls.push("edit"),
+            onPlay: () => calls.push('play'),
+            onEdit: () => calls.push('edit'),
         }),
     );
 
-    assert.ok(screen.getByText("Open the menu"));
-    assert.ok(screen.getByText("3 seconds delay"));
-    assert.equal(screen.queryByRole("button", { name: /^Edit / }), null);
+    assert.ok(screen.getByText('Open the menu'));
+    assert.ok(screen.getByText('3 seconds delay'));
+    assert.equal(screen.queryByRole('button', { name: /^Edit / }), null);
     assert.equal(screen.queryByText(/Unable to find/), null);
 
-    await user.click(screen.getByText("Open the menu"));
-    assert.deepEqual(calls, ["play"]);
+    await user.click(screen.getByText('Open the menu'));
+    assert.deepEqual(calls, ['play']);
 
     rerender(
         h(Step, {
-            title: "Open the menu",
+            title: 'Open the menu',
             completed: false,
             failed: true,
             showEditIcon: true,
-            onPlay: () => calls.push("play"),
-            onEdit: () => calls.push("edit"),
+            onPlay: () => calls.push('play'),
+            onEdit: () => calls.push('edit'),
         }),
     );
     assert.ok(screen.getByText(/Unable to find/));
     // The edit button does not start a play (the click does not reach the row).
-    await user.click(screen.getByRole("button", { name: "Edit Open the menu" }));
-    assert.deepEqual(calls, ["play", "edit"]);
+    await user.click(
+        screen.getByRole('button', { name: 'Edit Open the menu' }),
+    );
+    assert.deepEqual(calls, ['play', 'edit']);
 });
 
-test("StepsList: lists every step under the Steps heading", () => {
+test('StepsList: lists every step under the Steps heading', () => {
     render(
         h(StepsList, {
             steps: [
-                { title: "First", completed: true },
-                { title: "Second", completed: false, delay: 2 },
+                { title: 'First', completed: true },
+                { title: 'Second', completed: false, delay: 2 },
             ],
         }),
     );
-    assert.ok(screen.getByRole("heading", { name: "Steps" }));
-    assert.ok(screen.getByText("First"));
-    assert.ok(screen.getByText("Second"));
-    assert.ok(screen.getByText("2 seconds delay"));
+    assert.ok(screen.getByRole('heading', { name: 'Steps' }));
+    assert.ok(screen.getByText('First'));
+    assert.ok(screen.getByText('Second'));
+    assert.ok(screen.getByText('2 seconds delay'));
 });
 
-test("FeedbackButtons: like and dislike call their handlers", async () => {
+test('FeedbackButtons: like and dislike call their handlers', async () => {
     const user = setup();
     const calls: string[] = [];
-    render(h(FeedbackButtons, { onLike: () => calls.push("like"), onDislike: () => calls.push("dislike") }));
-    await user.click(screen.getByRole("button", { name: "Like" }));
-    await user.click(screen.getByRole("button", { name: "Dislike" }));
-    assert.deepEqual(calls, ["like", "dislike"]);
+    render(
+        h(FeedbackButtons, {
+            onLike: () => calls.push('like'),
+            onDislike: () => calls.push('dislike'),
+        }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Like' }));
+    await user.click(screen.getByRole('button', { name: 'Dislike' }));
+    assert.deepEqual(calls, ['like', 'dislike']);
 });
 
 // Changed for the "Coming soon" controls: no backend receives a report yet, so the Report control opens
 // no dialog and reports nothing. The two old tests drove the dialog through the control; the dialog is
 // not reachable from the control now, so they are replaced by this test and by the two tests below,
 // which render ReportIssueDialog directly (the dialog stays in the tree for later).
-test("FeedbackButtons: report is Coming soon, opens no dialog and reports nothing", async () => {
+test('FeedbackButtons: report is Coming soon, opens no dialog and reports nothing', async () => {
     const user = setup();
     const reports: Array<[string, string]> = [];
-    render(h(FeedbackButtons, { onReport: (type: string, text: string) => reports.push([type, text]) }));
+    render(
+        h(FeedbackButtons, {
+            onReport: (type: string, text: string) =>
+                reports.push([type, text]),
+        }),
+    );
 
-    await user.click(screen.getByRole("button", { name: "Report" }));
-    assert.equal(screen.queryByText("Report Recording Issue"), null, "no dialog opens");
-    assert.equal(screen.queryByPlaceholderText("Description"), null);
+    await user.click(screen.getByRole('button', { name: 'Report' }));
+    assert.equal(
+        screen.queryByText('Report Recording Issue'),
+        null,
+        'no dialog opens',
+    );
+    assert.equal(screen.queryByPlaceholderText('Description'), null);
     assert.deepEqual(reports, []);
 });
 
-test("ReportIssueDialog: submit needs an issue type and a description", async () => {
+test('ReportIssueDialog: submit needs an issue type and a description', async () => {
     const user = setup();
     const reports: Array<[string, string]> = [];
-    render(h(ReportIssueDialog, { onSubmit: (type: string, text: string) => reports.push([type, text]), onCancel: () => {} }));
-    assert.ok(screen.getByText("Report Recording Issue"));
+    render(
+        h(ReportIssueDialog, {
+            onSubmit: (type: string, text: string) =>
+                reports.push([type, text]),
+            onCancel: () => {},
+        }),
+    );
+    assert.ok(screen.getByText('Report Recording Issue'));
 
     // Nothing chosen yet: submit does nothing.
-    await user.click(screen.getByRole("button", { name: "submit" }));
+    await user.click(screen.getByRole('button', { name: 'submit' }));
     assert.deepEqual(reports, []);
 
-    await user.click(screen.getByRole("button", { name: "Select Issue Type" }));
-    await user.click(screen.getByRole("button", { name: "Sync Issue" }));
-    await user.type(screen.getByPlaceholderText("Description"), "Steps are out of order");
-    await user.click(screen.getByRole("button", { name: "submit" }));
+    await user.click(screen.getByRole('button', { name: 'Select Issue Type' }));
+    await user.click(screen.getByRole('button', { name: 'Sync Issue' }));
+    await user.type(
+        screen.getByPlaceholderText('Description'),
+        'Steps are out of order',
+    );
+    await user.click(screen.getByRole('button', { name: 'submit' }));
 
-    assert.deepEqual(reports, [["Sync Issue", "Steps are out of order"]]);
+    assert.deepEqual(reports, [['Sync Issue', 'Steps are out of order']]);
 });
 
-test("ReportIssueDialog: Cancel closes without a report", async () => {
+test('ReportIssueDialog: Cancel closes without a report', async () => {
     const user = setup();
     let reported = 0;
     let cancelled = 0;
-    render(h(ReportIssueDialog, { onSubmit: () => reported++, onCancel: () => cancelled++ }));
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    render(
+        h(ReportIssueDialog, {
+            onSubmit: () => reported++,
+            onCancel: () => cancelled++,
+        }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
     assert.equal(cancelled, 1);
     assert.equal(reported, 0);
 });
 
-test("DeleteDialog: Yes confirms, No cancels", async () => {
+test('DeleteDialog: Yes confirms, No cancels', async () => {
     const user = setup();
     const calls: string[] = [];
-    render(h(DeleteDialog, { onConfirm: () => calls.push("confirm"), onCancel: () => calls.push("cancel") }));
+    render(
+        h(DeleteDialog, {
+            onConfirm: () => calls.push('confirm'),
+            onCancel: () => calls.push('cancel'),
+        }),
+    );
 
-    assert.ok(screen.getByText("Delete Recording"));
-    assert.ok(screen.getByText("Are you Sure You Want to Delete?"));
-    await user.click(screen.getByRole("button", { name: "No" }));
-    await user.click(screen.getByRole("button", { name: "Yes" }));
-    assert.deepEqual(calls, ["cancel", "confirm"]);
+    assert.ok(screen.getByText('Delete Recording'));
+    assert.ok(screen.getByText('Are you Sure You Want to Delete?'));
+    await user.click(screen.getByRole('button', { name: 'No' }));
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    assert.deepEqual(calls, ['cancel', 'confirm']);
 });
 
-test("ShareDialog: shows the link, copies it to the clipboard and closes on the backdrop", async () => {
+test('ShareDialog: shows the link, copies it to the clipboard and closes on the backdrop', async () => {
     // The copy starts a two-second timer: it runs on the fake clock, so nothing fires after the test.
-    mock.timers.enable({ apis: ["setTimeout"] });
+    mock.timers.enable({ apis: ['setTimeout'] });
     const written: string[] = [];
     (navigator.clipboard as any).writeText = async (text: string) => {
         written.push(text);
     };
     let closed = 0;
-    const url = "https://app.example.test/?udan=42";
-    const { container } = render(h(ShareDialog, { url, onClose: () => closed++ }));
+    const url = 'https://app.example.test/?udan=42';
+    const { container } = render(
+        h(ShareDialog, { url, onClose: () => closed++ }),
+    );
 
-    assert.ok(screen.getByText("Copy the link"));
+    assert.ok(screen.getByText('Copy the link'));
     assert.ok(screen.getByText(url));
     await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     });
     assert.deepEqual(written, [url]);
 
     await act(async () => {
-        fireEvent.click(container.querySelector("[aria-label='Close dialog']") as Element);
+        fireEvent.click(
+            container.querySelector("[aria-label='Close dialog']") as Element,
+        );
     });
     assert.equal(closed, 1);
 });
 
-test("ShareDialog: the copied mark goes back after two seconds (fake clock)", async () => {
+test('ShareDialog: the copied mark goes back after two seconds (fake clock)', async () => {
     // user-event waits on a real setTimeout after each action, so this test clicks with fireEvent.
-    mock.timers.enable({ apis: ["setTimeout"] });
-    const { container } = render(h(ShareDialog, { url: "https://app.example.test/", onClose: () => {} }));
-    const fill = () => container.querySelector("button[aria-label='Copy link'] rect")?.getAttribute("fill");
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const { container } = render(
+        h(ShareDialog, { url: 'https://app.example.test/', onClose: () => {} }),
+    );
+    const fill = () =>
+        container
+            .querySelector("button[aria-label='Copy link'] rect")
+            ?.getAttribute('fill');
 
-    assert.equal(fill(), "#F3F3F3");
+    assert.equal(fill(), '#F3F3F3');
     await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     });
-    assert.equal(fill(), "#22BB33");
+    assert.equal(fill(), '#22BB33');
     await act(async () => {
         mock.timers.tick(2000);
     });
-    assert.equal(fill(), "#F3F3F3");
+    assert.equal(fill(), '#F3F3F3');
 });

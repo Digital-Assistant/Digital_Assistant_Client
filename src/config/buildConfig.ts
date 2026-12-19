@@ -36,21 +36,21 @@ export interface BuildConfig {
 
 export const buildConfig: Readonly<BuildConfig> = Object.freeze({
     PROD: Object.freeze({
-        apiBaseUrl: process.env.baseProdURL || "",
-        tokenUrl: process.env.tokenProdUrl || "",
-        llmUrl: process.env.llmProdUrl || "",
-        keycloakUrl: process.env.keycloakProdUrl || "",
+        apiBaseUrl: process.env.baseProdURL || '',
+        tokenUrl: process.env.tokenProdUrl || '',
+        llmUrl: process.env.llmProdUrl || '',
+        keycloakUrl: process.env.keycloakProdUrl || '',
     }),
     TEST: Object.freeze({
-        apiBaseUrl: process.env.baseTestURL || "",
-        tokenUrl: process.env.tokenTestUrl || "",
-        llmUrl: process.env.llmTestUrl || "",
-        keycloakUrl: process.env.keycloakTestUrl || "",
+        apiBaseUrl: process.env.baseTestURL || '',
+        tokenUrl: process.env.tokenTestUrl || '',
+        llmUrl: process.env.llmTestUrl || '',
+        keycloakUrl: process.env.keycloakTestUrl || '',
     }),
-    keycloakRealm: process.env.keycloakRealm || "",
-    keycloakClientId: process.env.keycloakClientId || "",
-    keycloakPublicClientId: process.env.keycloakPublicClientId || "",
-    keycloakIdpHint: process.env.keycloakIdpHint || "",
+    keycloakRealm: process.env.keycloakRealm || '',
+    keycloakClientId: process.env.keycloakClientId || '',
+    keycloakPublicClientId: process.env.keycloakPublicClientId || '',
+    keycloakIdpHint: process.env.keycloakIdpHint || '',
 });
 
 export default buildConfig;

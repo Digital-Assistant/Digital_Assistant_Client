@@ -1,6 +1,6 @@
-import {createRoot} from "react-dom/client";
-import App from "./App";
-import { initRuntimeEnvironment } from "./services/runtimeEnvironment";
+import { createRoot } from 'react-dom/client';
+import App from './App';
+import { initRuntimeEnvironment } from './services/runtimeEnvironment';
 
 // createRoot(document.getElementById("root")!).render(<App />);
 
@@ -8,15 +8,15 @@ import { initRuntimeEnvironment } from "./services/runtimeEnvironment";
  * creating shadow root element for UDAN plugin
  */
 
-const htmlTag = document.querySelector("html");
+const htmlTag = document.querySelector('html');
 
 // create the udan-root host element (a custom element name: valid, and it cannot clash with a page tag)
-const udanContainer = document.createElement("udan-root");
+const udanContainer = document.createElement('udan-root');
 
 // react mounter
-const rootDiv = document.createElement("div");
-rootDiv.id = "udan-react-root";
-rootDiv.classList.add("uda_exclude");
+const rootDiv = document.createElement('div');
+rootDiv.id = 'udan-react-root';
+rootDiv.classList.add('uda_exclude');
 
 // const rootShadow = rootDiv.attachShadow({ mode: "open" });
 udanContainer.appendChild(rootDiv);
@@ -30,7 +30,7 @@ if (htmlTag) {
 
 // attach shadow to the container
 export const shadowHost = document.getElementById('udan-react-root');
-shadowHost.attachShadow({mode: 'open'});
+shadowHost.attachShadow({ mode: 'open' });
 
 // adding react application into shadow dom
 
@@ -50,4 +50,3 @@ const reactRoot = createRoot(reactDiv);
 // Render once the environment (TEST or PROD) is known (or after a short timeout), so the
 // first requests of the panel already go to the right backend.
 initRuntimeEnvironment().then(() => reactRoot.render(<App />));
-  

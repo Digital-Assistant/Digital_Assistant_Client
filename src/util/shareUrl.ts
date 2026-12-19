@@ -3,7 +3,7 @@ import { safeExecute } from './safeExecute';
 export const buildShareUrl = (
     recordingId: string,
     href: string,
-    paramName: string
+    paramName: string,
 ): string => {
     return safeExecute(
         () => {
@@ -22,6 +22,6 @@ export const buildShareUrl = (
             return url.toString();
         },
         '',
-        'util.buildShareUrl'
+        'util.buildShareUrl',
     );
 };

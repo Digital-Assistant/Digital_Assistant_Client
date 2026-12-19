@@ -18,10 +18,11 @@
  * are skipped so the SDK defaults apply.
  */
 
-import { buildConfig, type BuildConfig } from "./buildConfig";
+import { buildConfig, type BuildConfig } from './buildConfig';
 
-export type Environment = "TEST" | "PROD";
-export type EnvironmentSource = "page" | "override" | "stamp" | "install-type" | "default";
+export type Environment = 'TEST' | 'PROD';
+export type EnvironmentSource =
+    'page' | 'override' | 'stamp' | 'install-type' | 'default';
 
 export interface EnvironmentChoice {
     environment: Environment;
@@ -29,16 +30,23 @@ export interface EnvironmentChoice {
 }
 
 /** chrome.storage.local key of the options override: "TEST" | "PROD" | unset (automatic). */
-export const ENVIRONMENT_STORAGE_KEY = "udanEnvironment";
+export const ENVIRONMENT_STORAGE_KEY = 'udanEnvironment';
 
 /** SDK config keys (SDK 0.12.0) that the build config can fill. */
-export const BUILD_CONFIG_KEYS = ["apiBaseUrl", "tokenUrl", "llmUrl", "keycloakUrl", "realm", "clientId"] as const;
+export const BUILD_CONFIG_KEYS = [
+    'apiBaseUrl',
+    'tokenUrl',
+    'llmUrl',
+    'keycloakUrl',
+    'realm',
+    'clientId',
+] as const;
 export type BuildConfigKey = (typeof BUILD_CONFIG_KEYS)[number];
 
 export function normalizeEnvironment(value: unknown): Environment | undefined {
-    if (typeof value !== "string") return undefined;
+    if (typeof value !== 'string') return undefined;
     const upper = value.trim().toUpperCase();
-    return upper === "TEST" || upper === "PROD" ? upper : undefined;
+    return upper === 'TEST' || upper === 'PROD' ? upper : undefined;
 }
 
 /**
@@ -47,41 +55,55 @@ export function normalizeEnvironment(value: unknown): Environment | undefined {
  * other case, other value, not a string) is no stamp, and the caller falls back to PROD.
  */
 export function parseTierStamp(text: unknown): Environment | undefined {
-    if (typeof text !== "string") return undefined;
+    if (typeof text !== 'string') return undefined;
     let data: unknown;
     try {
         data = JSON.parse(text);
     } catch {
         return undefined;
     }
-    if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
+    if (!data || typeof data !== 'object' || Array.isArray(data))
+        return undefined;
     const keys = Object.keys(data);
-    if (keys.length !== 1 || keys[0] !== "tier") return undefined;
+    if (keys.length !== 1 || keys[0] !== 'tier') return undefined;
     const tier = (data as { tier: unknown }).tier;
-    return tier === "TEST" || tier === "PROD" ? tier : undefined;
+    return tier === 'TEST' || tier === 'PROD' ? tier : undefined;
 }
 
 /**
  * An environment requested by a page (UDAPluginSDK({ environment })) or by the options override,
  * or undefined when it is not allowed or not valid. With a TEST stamp a PROD request is refused.
  */
-export function allowedEnvironment(requested: unknown, stamp?: Environment): Environment | undefined {
+export function allowedEnvironment(
+    requested: unknown,
+    stamp?: Environment,
+): Environment | undefined {
     const wanted = normalizeEnvironment(requested);
-    return wanted && !(stamp === "TEST" && wanted === "PROD") ? wanted : undefined;
+    return wanted && !(stamp === 'TEST' && wanted === 'PROD')
+        ? wanted
+        : undefined;
 }
 
 /** Steps 2 to 5 of the precedence (the background has no page). `stamp` = parsed `tier.json`, if any. */
-export function chooseEnvironment(installType?: string, override?: unknown, stamp?: Environment): EnvironmentChoice {
+export function chooseEnvironment(
+    installType?: string,
+    override?: unknown,
+    stamp?: Environment,
+): EnvironmentChoice {
     const forced = allowedEnvironment(override, stamp);
-    if (forced) return { environment: forced, source: "override" };
-    if (stamp) return { environment: stamp, source: "stamp" };
-    if (installType === "development") return { environment: "TEST", source: "install-type" };
-    if (installType) return { environment: "PROD", source: "install-type" };
-    return { environment: "PROD", source: "default" };
+    if (forced) return { environment: forced, source: 'override' };
+    if (stamp) return { environment: stamp, source: 'stamp' };
+    if (installType === 'development')
+        return { environment: 'TEST', source: 'install-type' };
+    if (installType) return { environment: 'PROD', source: 'install-type' };
+    return { environment: 'PROD', source: 'default' };
 }
 
 /** Build-config values for one environment, as SDK config keys. Empty values are included as "". */
-export function buildSdkValues(environment: Environment, config: Readonly<BuildConfig> = buildConfig): Record<BuildConfigKey, string> {
+export function buildSdkValues(
+    environment: Environment,
+    config: Readonly<BuildConfig> = buildConfig,
+): Record<BuildConfigKey, string> {
     const urls = config[environment];
     return {
         apiBaseUrl: urls.apiBaseUrl,
@@ -111,18 +133,22 @@ export interface ApplyOptions {
 export function applyBuildConfig(
     configure: (config: Record<string, string>) => unknown,
     environment: Environment,
-    { skip = new Set<string>(), applied = new Set<string>(), config = buildConfig }: ApplyOptions = {},
+    {
+        skip = new Set<string>(),
+        applied = new Set<string>(),
+        config = buildConfig,
+    }: ApplyOptions = {},
 ): Record<string, string> {
     const values = buildSdkValues(environment, config);
     const next: Record<string, string> = {};
-    if (!skip.has("environment")) next.environment = environment;
+    if (!skip.has('environment')) next.environment = environment;
     for (const key of BUILD_CONFIG_KEYS) {
         if (skip.has(key)) continue;
         if (values[key]) {
             next[key] = values[key];
             applied.add(key);
         } else if (applied.has(key)) {
-            next[key] = "";
+            next[key] = '';
             applied.delete(key);
         }
     }

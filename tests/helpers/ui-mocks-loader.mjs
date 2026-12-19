@@ -8,14 +8,18 @@
 //
 // `sdkBoundary.ts` itself imports the real package (its parent URL is exempt from the redirect).
 // `node:test` has no `mock.module` without an extra flag, so the redirect is done here.
-const SDK_BOUNDARY = new URL("./sdkBoundary.ts", import.meta.url).href;
-const CORE_SDK_MOCK = new URL("./coreSdkMock.ts", import.meta.url).href;
+const SDK_BOUNDARY = new URL('./sdkBoundary.ts', import.meta.url).href;
+const CORE_SDK_MOCK = new URL('./coreSdkMock.ts', import.meta.url).href;
 
 export async function resolve(specifier, context, nextResolve) {
-    const parent = context.parentURL ?? "";
-    const fromPackage = parent.includes("/node_modules/");
+    const parent = context.parentURL ?? '';
+    const fromPackage = parent.includes('/node_modules/');
 
-    if (specifier === "@udan/digital-assistant-sdk" && parent !== SDK_BOUNDARY && !fromPackage) {
+    if (
+        specifier === '@udan/digital-assistant-sdk' &&
+        parent !== SDK_BOUNDARY &&
+        !fromPackage
+    ) {
         return { url: SDK_BOUNDARY, shortCircuit: true };
     }
     if (/(^|\/)services\/coreSDK(\.ts)?$/.test(specifier) && !fromPackage) {

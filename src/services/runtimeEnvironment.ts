@@ -13,8 +13,8 @@
  */
 
 // AuthService assigns global.UDAPluginSDK / UDAGlobalConfig at load: it must run first.
-import "../AuthService";
-import { AppConfig } from "@udan/digital-assistant-sdk";
+import '../AuthService';
+import { AppConfig } from '@udan/digital-assistant-sdk';
 import {
     allowedEnvironment,
     applyBuildConfig,
@@ -22,7 +22,7 @@ import {
     type Environment,
     type EnvironmentChoice,
     type EnvironmentSource,
-} from "../config/runtimeEnvironment";
+} from '../config/runtimeEnvironment';
 
 const g = globalThis as any;
 
@@ -36,30 +36,41 @@ let ready: Promise<void> | undefined;
 
 /** Environment the SDK uses right now (the SDK reads UDAGlobalConfig per request). */
 export function getEffectiveEnvironment(): Environment {
-    return normalizeEnvironment(g.UDAGlobalConfig?.environment) ?? "PROD";
+    return normalizeEnvironment(g.UDAGlobalConfig?.environment) ?? 'PROD';
 }
 
 export function getEnvironmentSource(): EnvironmentSource {
-    if (pageSetKeys.has("environment")) return "page";
-    return backendChoice?.source ?? "default";
+    if (pageSetKeys.has('environment')) return 'page';
+    return backendChoice?.source ?? 'default';
 }
 
 function sync() {
-    const environment = pageSetKeys.has("environment") ? getEffectiveEnvironment() : (backendChoice?.environment ?? getEffectiveEnvironment());
-    applyBuildConfig(AppConfig, environment, { skip: pageSetKeys, applied: appliedKeys });
+    const environment = pageSetKeys.has('environment')
+        ? getEffectiveEnvironment()
+        : (backendChoice?.environment ?? getEffectiveEnvironment());
+    applyBuildConfig(AppConfig, environment, {
+        skip: pageSetKeys,
+        applied: appliedKeys,
+    });
 }
 
 function installPageWrapper() {
     if (installed) return;
     installed = true;
     g.UDAPluginSDK = (config: Record<string, unknown>) => {
-        if (config && typeof config === "object") {
+        if (config && typeof config === 'object') {
             for (const [key, value] of Object.entries(config)) {
-                if (typeof value !== "string") continue; // AppConfig rejects other types
-                if (key === "environment" && !normalizeEnvironment(value)) continue;
+                if (typeof value !== 'string') continue; // AppConfig rejects other types
+                if (key === 'environment' && !normalizeEnvironment(value))
+                    continue;
                 // a TEST-stamped install cannot be switched to PROD by a page: drop that request
-                if (key === "environment" && !allowedEnvironment(value, tierStamp)) {
-                    console.warn("[UDA] this extension build is locked to TEST; ignoring environment PROD from the page");
+                if (
+                    key === 'environment' &&
+                    !allowedEnvironment(value, tierStamp)
+                ) {
+                    console.warn(
+                        '[UDA] this extension build is locked to TEST; ignoring environment PROD from the page',
+                    );
                     config = { ...config };
                     delete config[key];
                     continue;
@@ -69,8 +80,14 @@ function installPageWrapper() {
         }
         const result = AppConfig(config as any);
         sync();
-        if (pageSetKeys.has("environment")) {
-            document.dispatchEvent(new CustomEvent("UDAPageEnvironment", { detail: { data: getEffectiveEnvironment() }, bubbles: false, cancelable: false }));
+        if (pageSetKeys.has('environment')) {
+            document.dispatchEvent(
+                new CustomEvent('UDAPageEnvironment', {
+                    detail: { data: getEffectiveEnvironment() },
+                    bubbles: false,
+                    cancelable: false,
+                }),
+            );
         }
         return result;
     };
@@ -79,7 +96,12 @@ function installPageWrapper() {
 function fireReady() {
     g.UDASdkIsReady = true;
     window.dispatchEvent(
-        new CustomEvent("UDASdkReady", { detail: { environment: getEffectiveEnvironment(), source: getEnvironmentSource() } }),
+        new CustomEvent('UDASdkReady', {
+            detail: {
+                environment: getEffectiveEnvironment(),
+                source: getEnvironmentSource(),
+            },
+        }),
     );
 }
 
@@ -93,7 +115,7 @@ export function initRuntimeEnvironment(timeoutMs = 3000): Promise<void> {
     installPageWrapper();
     // Loaded by a host page (SDK CDN bundle), not by the extension's content script: there is
     // no background to ask. Keep the SDK defaults and the page's own config.
-    if (!document.documentElement.hasAttribute("data-udan-extension")) {
+    if (!document.documentElement.hasAttribute('data-udan-extension')) {
         sync();
         fireReady();
         return (ready = Promise.resolve());
@@ -109,10 +131,12 @@ export function initRuntimeEnvironment(timeoutMs = 3000): Promise<void> {
             resolve();
         };
         const timer = setTimeout(() => {
-            console.warn("[UDA] no environment answer from the extension background; keeping the SDK default");
+            console.warn(
+                '[UDA] no environment answer from the extension background; keeping the SDK default',
+            );
             settle();
         }, timeoutMs);
-        document.addEventListener("UDAEnvironmentData", (event: Event) => {
+        document.addEventListener('UDAEnvironmentData', (event: Event) => {
             const data = (event as CustomEvent).detail?.data;
             const environment = normalizeEnvironment(data?.environment);
             if (environment) {
@@ -122,7 +146,13 @@ export function initRuntimeEnvironment(timeoutMs = 3000): Promise<void> {
             }
             settle();
         });
-        document.dispatchEvent(new CustomEvent("UDAGetEnvironment", { detail: { data: "UDAGetEnvironment" }, bubbles: false, cancelable: false }));
+        document.dispatchEvent(
+            new CustomEvent('UDAGetEnvironment', {
+                detail: { data: 'UDAGetEnvironment' },
+                bubbles: false,
+                cancelable: false,
+            }),
+        );
     });
     return ready;
 }

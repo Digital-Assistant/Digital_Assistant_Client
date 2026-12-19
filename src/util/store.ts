@@ -12,7 +12,7 @@ export const setToStore = (data: any, key: string, isRaw: boolean) => {
             localStorage.setItem(key, !isRaw ? JSON.stringify(data) : data);
         },
         undefined,
-        `store.setToStore(${key})`
+        `store.setToStore(${key})`,
     );
 };
 
@@ -30,7 +30,7 @@ export const getFromStore = (key: string, isRaw: boolean) => {
             return undefined;
         },
         undefined,
-        `store.getFromStore(${key})`
+        `store.getFromStore(${key})`,
     );
 };
 
@@ -45,6 +45,6 @@ export const removeFromStore = (key: string) => {
             localStorage.removeItem(key);
         },
         undefined,
-        `store.removeFromStore(${key})`
+        `store.removeFromStore(${key})`,
     );
 };

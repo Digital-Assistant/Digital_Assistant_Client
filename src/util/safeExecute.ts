@@ -2,7 +2,9 @@ export type ErrorReporter = (error: unknown, context: string) => void;
 
 let defaultErrorReporter: ErrorReporter | null = null;
 
-export const setDefaultErrorReporter = (reporter: ErrorReporter | null): void => {
+export const setDefaultErrorReporter = (
+    reporter: ErrorReporter | null,
+): void => {
     defaultErrorReporter = reporter;
 };
 
@@ -14,7 +16,7 @@ export const safeExecute = <T>(
     fn: () => T,
     fallback: T,
     context: string,
-    onError?: ErrorReporter
+    onError?: ErrorReporter,
 ): T => {
     try {
         return fn();

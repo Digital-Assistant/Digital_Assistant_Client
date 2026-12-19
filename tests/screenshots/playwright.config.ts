@@ -10,47 +10,51 @@
 // CI runs the specs once more with `--update-snapshots=all` and SCREENSHOT_DIR=out/screenshots-actual:
 // that writes the complete set of actual images into a folder of its own, which the job uploads.
 // Diffs of changed images go to out/screenshots/ (git-ignored; CI uploads them too).
-import { resolve } from "node:path";
-import { defineConfig } from "@playwright/test";
-import { LOCALE, TIMEZONE, VIEWPORT } from "./helpers/settings";
+import { resolve } from 'node:path';
+import { defineConfig } from '@playwright/test';
+import { LOCALE, TIMEZONE, VIEWPORT } from './helpers/settings';
 
 /** Where the images are read from (compare) or written to (update). Default: the tracked baseline folder. */
-const imageDir = process.env.SCREENSHOT_DIR ? resolve(process.env.SCREENSHOT_DIR) : resolve(__dirname, "baseline");
+const imageDir = process.env.SCREENSHOT_DIR
+    ? resolve(process.env.SCREENSHOT_DIR)
+    : resolve(__dirname, 'baseline');
 
 export default defineConfig({
-    testDir: ".",
-    testMatch: "**/*.spec.ts",
+    testDir: '.',
+    testMatch: '**/*.spec.ts',
     // The update run (SCREENSHOT_DIR set) has its own output folder: Playwright empties it at the start,
     // and the diffs of the compare run must survive.
-    outputDir: process.env.SCREENSHOT_DIR ? "../../out/screenshots-update" : "../../out/screenshots",
+    outputDir: process.env.SCREENSHOT_DIR
+        ? '../../out/screenshots-update'
+        : '../../out/screenshots',
     snapshotPathTemplate: `${imageDir}/{arg}{ext}`,
-    updateSnapshots: "none",
+    updateSnapshots: 'none',
     retries: 0,
     workers: 1,
     fullyParallel: false,
     forbidOnly: !!process.env.CI,
     timeout: 120_000,
-    reporter: [["list"]],
+    reporter: [['list']],
     expect: {
         timeout: 20_000,
         toHaveScreenshot: {
-            animations: "disabled",
-            caret: "hide",
-            scale: "css",
+            animations: 'disabled',
+            caret: 'hide',
+            scale: 'css',
             maxDiffPixels: 0,
         },
     },
     projects: [
         {
-            name: "chromium",
+            name: 'chromium',
             use: {
-                browserName: "chromium",
+                browserName: 'chromium',
                 viewport: { ...VIEWPORT },
                 deviceScaleFactor: 1,
                 locale: LOCALE,
                 timezoneId: TIMEZONE,
-                reducedMotion: "reduce",
-                colorScheme: "light",
+                reducedMotion: 'reduce',
+                colorScheme: 'light',
             },
         },
     ],

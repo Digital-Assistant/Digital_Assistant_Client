@@ -10,9 +10,9 @@
 // Do not mix this helper and `installDomMocks()` of `mockBrowser.ts` in one test file: both define
 // `window` and `document`. Import this file first in a test file, and call `register` of the module
 // loaders (`registerUiLoaders()`) before the dynamic imports of anything in `src/`.
-import { register } from "node:module";
-import { JSDOM } from "jsdom";
-import { installMockBrowser, resetMockChrome } from "./mockBrowser.ts";
+import { register } from 'node:module';
+import { JSDOM } from 'jsdom';
+import { installMockBrowser, resetMockChrome } from './mockBrowser.ts';
 
 export interface JsdomEnv {
     dom: JSDOM;
@@ -37,67 +37,77 @@ export interface EventCapture {
 }
 
 /** Records the events of these types that reach `document` (the SDK's event bus is the document). */
-export function captureDocumentEvents(types: string[], target: EventTarget = document): EventCapture {
-    const seen: EventCapture["seen"] = [];
+export function captureDocumentEvents(
+    types: string[],
+    target: EventTarget = document,
+): EventCapture {
+    const seen: EventCapture['seen'] = [];
     const listeners = types.map((type) => {
-        const listener = (event: Event) => seen.push({ type: event.type, detail: (event as CustomEvent).detail });
+        const listener = (event: Event) =>
+            seen.push({
+                type: event.type,
+                detail: (event as CustomEvent).detail,
+            });
         target.addEventListener(type, listener);
         return { type, listener };
     });
     return {
         seen,
         types: () => seen.map((entry) => entry.type),
-        stop: () => listeners.forEach(({ type, listener }) => target.removeEventListener(type, listener)),
+        stop: () =>
+            listeners.forEach(({ type, listener }) =>
+                target.removeEventListener(type, listener),
+            ),
     };
 }
 
 /** Registers the module loaders: TypeScript/TSX sources of `src/`, and the SDK boundary mocks. */
 export function registerUiLoaders(): void {
-    register("./tsx-loader.mjs", import.meta.url);
-    register("./ui-mocks-loader.mjs", import.meta.url);
+    register('./tsx-loader.mjs', import.meta.url);
+    register('./ui-mocks-loader.mjs', import.meta.url);
 }
 
 // Names that are replaced even when Node has a global of its own: the DOM versions must be the
 // ones of the jsdom window, or `dispatchEvent` refuses the events.
 const FORCED = new Set([
-    "window",
-    "self",
-    "document",
-    "navigator",
-    "localStorage",
-    "sessionStorage",
-    "location",
-    "history",
-    "Event",
-    "EventTarget",
-    "CustomEvent",
-    "MouseEvent",
-    "KeyboardEvent",
-    "FocusEvent",
-    "InputEvent",
-    "PointerEvent",
-    "MutationObserver",
-    "getComputedStyle",
-    "requestAnimationFrame",
-    "cancelAnimationFrame",
-    "DOMException",
+    'window',
+    'self',
+    'document',
+    'navigator',
+    'localStorage',
+    'sessionStorage',
+    'location',
+    'history',
+    'Event',
+    'EventTarget',
+    'CustomEvent',
+    'MouseEvent',
+    'KeyboardEvent',
+    'FocusEvent',
+    'InputEvent',
+    'PointerEvent',
+    'MutationObserver',
+    'getComputedStyle',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
+    'DOMException',
 ]);
 
 // Never copied from the window: Node's own versions are the ones the tests, timers and React need.
 const KEPT_FROM_NODE = new Set([
-    "globalThis",
-    "console",
-    "setTimeout",
-    "clearTimeout",
-    "setInterval",
-    "clearInterval",
-    "setImmediate",
-    "clearImmediate",
-    "queueMicrotask",
-    "performance",
-    "structuredClone",
-    "process",
-    "Buffer",
+    'globalThis',
+    'console',
+    'setTimeout',
+    'clearTimeout',
+    'setInterval',
+    'clearInterval',
+    'setImmediate',
+    'clearImmediate',
+    'queueMicrotask',
+    'performance',
+    'structuredClone',
+    'process',
+    'Buffer',
 ]);
 
 /**
@@ -108,8 +118,10 @@ const KEPT_FROM_NODE = new Set([
 function failOnRenderLoop(): void {
     const original = console.error;
     console.error = (...args: any[]) => {
-        if (String(args[0]).includes("Maximum update depth exceeded")) {
-            throw new Error("Render loop: React reports 'Maximum update depth exceeded' (an effect sets state on each render)");
+        if (String(args[0]).includes('Maximum update depth exceeded')) {
+            throw new Error(
+                "Render loop: React reports 'Maximum update depth exceeded' (an effect sets state on each render)",
+            );
         }
         original(...args);
     };
@@ -117,10 +129,13 @@ function failOnRenderLoop(): void {
 
 export function installJsdomEnv(options: { url?: string } = {}): JsdomEnv {
     const g = globalThis as any;
-    const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
-        url: options.url ?? "https://app.example.test/",
-        pretendToBeVisual: true,
-    });
+    const dom = new JSDOM(
+        '<!doctype html><html><head></head><body></body></html>',
+        {
+            url: options.url ?? 'https://app.example.test/',
+            pretendToBeVisual: true,
+        },
+    );
     const win: any = dom.window;
 
     // ── jsdom gaps ───────────────────────────────────────────────────────────
@@ -162,7 +177,12 @@ export function installJsdomEnv(options: { url?: string } = {}): JsdomEnv {
             enumerable: false,
             get: () => win[name],
             set: (value) => {
-                Object.defineProperty(g, name, { value, configurable: true, writable: true, enumerable: false });
+                Object.defineProperty(g, name, {
+                    value,
+                    configurable: true,
+                    writable: true,
+                    enumerable: false,
+                });
             },
         });
         installed.push(name);
@@ -177,20 +197,24 @@ export function installJsdomEnv(options: { url?: string } = {}): JsdomEnv {
     }
     g.IS_REACT_ACT_ENVIRONMENT = true;
     // A failed query prints the DOM; keep that to a readable length.
-    process.env.DEBUG_PRINT_LIMIT ??= "1500";
+    process.env.DEBUG_PRINT_LIMIT ??= '1500';
 
     // ── the network must not be reachable ────────────────────────────────────
     const blockedRequests: string[] = [];
     const previousFetch = g.fetch;
     g.fetch = (input: any) => {
         blockedRequests.push(String(input?.url ?? input));
-        return Promise.reject(new Error("Network is disabled in the UI tests (fetch)"));
+        return Promise.reject(
+            new Error('Network is disabled in the UI tests (fetch)'),
+        );
     };
     win.fetch = g.fetch;
     win.XMLHttpRequest = class BlockedXhr {
         open(_method: string, url: string) {
             blockedRequests.push(String(url));
-            throw new Error("Network is disabled in the UI tests (XMLHttpRequest)");
+            throw new Error(
+                'Network is disabled in the UI tests (XMLHttpRequest)',
+            );
         }
     };
 

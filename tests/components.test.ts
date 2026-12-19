@@ -1,12 +1,17 @@
 // React UI component tests using React.createElement + react-test-renderer (no jsdom, no .tsx in tests/).
-import { register } from "node:module";
-register("./helpers/tsx-loader.mjs", import.meta.url);
+import { register } from 'node:module';
+register('./helpers/tsx-loader.mjs', import.meta.url);
 
-import { test, beforeEach, afterEach } from "node:test";
-import assert from "node:assert/strict";
-import React from "react";
-import TestRenderer from "react-test-renderer";
-import { installMockBrowser, installDomMocks, resetMockChrome, makeJwt } from "./helpers/mockBrowser.ts";
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import TestRenderer from 'react-test-renderer';
+import {
+    installMockBrowser,
+    installDomMocks,
+    resetMockChrome,
+    makeJwt,
+} from './helpers/mockBrowser.ts';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -16,21 +21,24 @@ const g = globalThis as any;
 
 // Configure SDK runtime config before importing components
 g.window.UDAGlobalConfig = {
-    environment: "TEST",
-    apiBaseUrl: "https://test.example.invalid/api",
-    realm: "UDAN",
-    clientId: "uda-client",
+    environment: 'TEST',
+    apiBaseUrl: 'https://test.example.invalid/api',
+    realm: 'UDAN',
+    clientId: 'uda-client',
 };
 g.UDAGlobalConfig = g.window.UDAGlobalConfig;
 
-const sdk = await import("@udan/digital-assistant-sdk");
+const sdk = await import('@udan/digital-assistant-sdk');
 
-const { AuthProvider, useAuth } = await import("../src/contexts/AuthContext.tsx");
-const { PanelPositionProvider } = await import("../src/contexts/PanelPositionContext.tsx");
-const { EnvironmentBadge } = await import("../src/components/EnvironmentBadge.tsx");
-const { LoginScreen } = await import("../src/components/LoginScreen.tsx");
-const { Header } = await import("../src/components/Header.tsx");
-const { SearchResults } = await import("../src/components/SearchResults.tsx");
+const { AuthProvider, useAuth } =
+    await import('../src/contexts/AuthContext.tsx');
+const { PanelPositionProvider } =
+    await import('../src/contexts/PanelPositionContext.tsx');
+const { EnvironmentBadge } =
+    await import('../src/components/EnvironmentBadge.tsx');
+const { LoginScreen } = await import('../src/components/LoginScreen.tsx');
+const { Header } = await import('../src/components/Header.tsx');
+const { SearchResults } = await import('../src/components/SearchResults.tsx');
 
 const axiosInstance = sdk.apiClient.getAxiosInstance();
 const originalAdapter = axiosInstance.defaults.adapter;
@@ -38,10 +46,10 @@ const originalAdapter = axiosInstance.defaults.adapter;
 const collectText = (node: TestRenderer.ReactTestInstance): string => {
     const parts: string[] = [];
     for (const child of node.children) {
-        if (typeof child === "string") parts.push(child);
+        if (typeof child === 'string') parts.push(child);
         else parts.push(collectText(child));
     }
-    return parts.join(" ").replace(/\s+/g, " ").trim();
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
 };
 
 beforeEach(() => {
@@ -49,10 +57,10 @@ beforeEach(() => {
     localStore.clear();
     sdk.clearAuthToken();
     sdk.AppConfig({
-        environment: "TEST",
-        apiBaseUrl: "https://test.example.invalid/api",
-        realm: "UDAN",
-        clientId: "uda-client",
+        environment: 'TEST',
+        apiBaseUrl: 'https://test.example.invalid/api',
+        realm: 'UDAN',
+        clientId: 'uda-client',
     });
     g.window.UDAGlobalConfig = g.UDAGlobalConfig;
 });
@@ -61,38 +69,48 @@ afterEach(() => {
     axiosInstance.defaults.adapter = originalAdapter;
 });
 
-test("EnvironmentBadge: renders TEST badge in TEST mode, hides in PROD, and reacts to UDAConfigUpdated", async () => {
+test('EnvironmentBadge: renders TEST badge in TEST mode, hides in PROD, and reacts to UDAConfigUpdated', async () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     await TestRenderer.act(async () => {
-        renderer = TestRenderer.create(React.createElement(EnvironmentBadge, { className: "extra" }));
+        renderer = TestRenderer.create(
+            React.createElement(EnvironmentBadge, { className: 'extra' }),
+        );
     });
 
-    const badge = renderer.root.findByProps({ "data-testid": "udan-env-badge" });
-    assert.equal(collectText(badge), "TEST");
+    const badge = renderer.root.findByProps({
+        'data-testid': 'udan-env-badge',
+    });
+    assert.equal(collectText(badge), 'TEST');
 
     // Switch to PROD and dispatch UDAConfigUpdated -> renders null
     await TestRenderer.act(async () => {
-        g.window.UDAGlobalConfig.environment = "PROD";
-        g.window.dispatchEvent(new g.CustomEvent("UDAConfigUpdated"));
+        g.window.UDAGlobalConfig.environment = 'PROD';
+        g.window.dispatchEvent(new g.CustomEvent('UDAConfigUpdated'));
     });
     assert.equal(renderer.toJSON(), null);
 
     // Switch back to TEST -> badge reappears
     await TestRenderer.act(async () => {
-        g.window.UDAGlobalConfig.environment = "TEST";
-        g.window.dispatchEvent(new g.CustomEvent("UDASdkReady"));
+        g.window.UDAGlobalConfig.environment = 'TEST';
+        g.window.dispatchEvent(new g.CustomEvent('UDASdkReady'));
     });
-    assert.equal(collectText(renderer.root.findByProps({ "data-testid": "udan-env-badge" })), "TEST");
+    assert.equal(
+        collectText(
+            renderer.root.findByProps({ 'data-testid': 'udan-env-badge' }),
+        ),
+        'TEST',
+    );
 
     await TestRenderer.act(async () => {
         renderer.unmount();
     });
 });
 
-test("LoginScreen + AuthProvider: handles Sign-in click, busy state, error alert banner, and session transition", async () => {
+test('LoginScreen + AuthProvider: handles Sign-in click, busy state, error alert banner, and session transition', async () => {
     const dispatched: Array<{ type: string; detail: any }> = [];
-    const onReq = (e: Event) => dispatched.push({ type: e.type, detail: (e as CustomEvent).detail });
-    eventTarget.addEventListener("RequestUDASessionData", onReq);
+    const onReq = (e: Event) =>
+        dispatched.push({ type: e.type, detail: (e as CustomEvent).detail });
+    eventTarget.addEventListener('RequestUDASessionData', onReq);
 
     let renderer!: TestRenderer.ReactTestRenderer;
     try {
@@ -107,10 +125,17 @@ test("LoginScreen + AuthProvider: handles Sign-in click, busy state, error alert
         });
 
         // TEST badge visible inside LoginScreen
-        assert.equal(collectText(renderer.root.findByProps({ "data-testid": "udan-env-badge" })), "TEST");
+        assert.equal(
+            collectText(
+                renderer.root.findByProps({ 'data-testid': 'udan-env-badge' }),
+            ),
+            'TEST',
+        );
 
         // Sign-in button initially enabled
-        const btn = renderer.root.findByProps({ "aria-label": "Sign in with Google" });
+        const btn = renderer.root.findByProps({
+            'aria-label': 'Sign in with Google',
+        });
         assert.equal(btn.props.disabled, false);
         assert.match(collectText(btn), /Sign in with Google/);
 
@@ -118,41 +143,59 @@ test("LoginScreen + AuthProvider: handles Sign-in click, busy state, error alert
         await TestRenderer.act(async () => {
             btn.props.onClick();
         });
-        assert.ok(dispatched.some((d) => d.detail?.data === "UDASignIn"));
-        const busyBtn = renderer.root.findByProps({ "aria-label": "Sign in with Google" });
+        assert.ok(dispatched.some((d) => d.detail?.data === 'UDASignIn'));
+        const busyBtn = renderer.root.findByProps({
+            'aria-label': 'Sign in with Google',
+        });
         assert.equal(busyBtn.props.disabled, true);
         assert.match(collectText(busyBtn), /Signing in/);
 
         // Worker returns signin-cancelled alert -> alert banner rendered, button re-enabled
         await TestRenderer.act(async () => {
             g.document.dispatchEvent(
-                new g.CustomEvent("UDAAlertMessageData", { detail: { data: "signin-cancelled" } }),
+                new g.CustomEvent('UDAAlertMessageData', {
+                    detail: { data: 'signin-cancelled' },
+                }),
             );
         });
-        const alertEl = renderer.root.findByProps({ "data-testid": "auth-message" });
+        const alertEl = renderer.root.findByProps({
+            'data-testid': 'auth-message',
+        });
         assert.match(collectText(alertEl), /Sign-in was cancelled/i);
-        assert.equal(renderer.root.findByProps({ "aria-label": "Sign in with Google" }).props.disabled, false);
+        assert.equal(
+            renderer.root.findByProps({ 'aria-label': 'Sign in with Google' })
+                .props.disabled,
+            false,
+        );
 
         // Worker returns authenticated session -> authMessage clears and AuthContext updates
-        const jwt = makeJwt({ sub: "sub-1", azp: "uda-client" });
+        const jwt = makeJwt({ sub: 'sub-1', azp: 'uda-client' });
         await TestRenderer.act(async () => {
             g.document.dispatchEvent(
-                new g.CustomEvent("UDAAuthenticatedUserSessionData", {
+                new g.CustomEvent('UDAAuthenticatedUserSessionData', {
                     detail: {
                         data: JSON.stringify({
-                            sessionKey: "SK-UI-1",
+                            sessionKey: 'SK-UI-1',
                             authenticated: true,
-                            authenticationSource: "keycloak",
-                            authData: { id: "101", token: jwt, expiresAt: Date.now() + 60_000 },
+                            authenticationSource: 'keycloak',
+                            authData: {
+                                id: '101',
+                                token: jwt,
+                                expiresAt: Date.now() + 60_000,
+                            },
                         }),
                     },
                 }),
             );
         });
-        assert.equal(renderer.root.findAllByProps({ "data-testid": "auth-message" }).length, 0);
+        assert.equal(
+            renderer.root.findAllByProps({ 'data-testid': 'auth-message' })
+                .length,
+            0,
+        );
         assert.equal(sdk.getAuthToken()?.token, jwt);
     } finally {
-        eventTarget.removeEventListener("RequestUDASessionData", onReq);
+        eventTarget.removeEventListener('RequestUDASessionData', onReq);
         if (renderer) {
             await TestRenderer.act(async () => {
                 renderer.unmount();
@@ -161,20 +204,20 @@ test("LoginScreen + AuthProvider: handles Sign-in click, busy state, error alert
     }
 });
 
-test("Header: hides Settings menu when signed out, opens Sign Out when authenticated, triggers logout", async () => {
+test('Header: hides Settings menu when signed out, opens Sign Out when authenticated, triggers logout', async () => {
     const dispatched: any[] = [];
     const onReq = (e: Event) => dispatched.push((e as CustomEvent).detail);
-    eventTarget.addEventListener("RequestUDASessionData", onReq);
+    eventTarget.addEventListener('RequestUDASessionData', onReq);
 
     // Pre-seed authenticated session in localStorage
-    const jwt = makeJwt({ sub: "sub-hdr", azp: "uda-client" });
+    const jwt = makeJwt({ sub: 'sub-hdr', azp: 'uda-client' });
     localStore.set(
         sdk.CONFIG.USER_AUTH_DATA_KEY,
         JSON.stringify({
-            sessionKey: "SK-HDR",
+            sessionKey: 'SK-HDR',
             authenticated: true,
-            authenticationSource: "keycloak",
-            authData: { id: "7", token: jwt, expiresAt: Date.now() + 60_000 },
+            authenticationSource: 'keycloak',
+            authData: { id: '7', token: jwt, expiresAt: Date.now() + 60_000 },
         }),
     );
 
@@ -191,8 +234,9 @@ test("Header: hides Settings menu when signed out, opens Sign Out when authentic
                         null,
                         React.createElement(Header, {
                             showSearchBar: true,
-                            searchKeyword: "checkout",
-                            onSearchChange: (d: string, q: string) => searchArgs.push({ display: d, query: q }),
+                            searchKeyword: 'checkout',
+                            onSearchChange: (d: string, q: string) =>
+                                searchArgs.push({ display: d, query: q }),
                         }),
                     ),
                 ),
@@ -200,31 +244,40 @@ test("Header: hides Settings menu when signed out, opens Sign Out when authentic
         });
 
         // Authenticated -> Settings button visible
-        const settingsBtn = renderer.root.findByProps({ "aria-label": "Settings" });
+        const settingsBtn = renderer.root.findByProps({
+            'aria-label': 'Settings',
+        });
         await TestRenderer.act(async () => {
             settingsBtn.props.onClick();
         });
 
         // Sign Out menu item visible
-        const signOutBtn = renderer.root.findAllByType("button").find((b) => collectText(b).includes("Sign Out"));
-        assert.ok(signOutBtn, "Sign Out button should appear in SettingsMenu");
+        const signOutBtn = renderer.root
+            .findAllByType('button')
+            .find((b) => collectText(b).includes('Sign Out'));
+        assert.ok(signOutBtn, 'Sign Out button should appear in SettingsMenu');
 
         // Clear search button triggers onSearchChange("", "")
-        const clearBtn = renderer.root.findByProps({ "aria-label": "Clear search" });
+        const clearBtn = renderer.root.findByProps({
+            'aria-label': 'Clear search',
+        });
         await TestRenderer.act(async () => {
             clearBtn.props.onClick();
         });
-        assert.deepEqual(searchArgs.at(-1), { display: "", query: "" });
+        assert.deepEqual(searchArgs.at(-1), { display: '', query: '' });
 
         // Click Sign Out -> clears auth token, triggers UDASignOut, hides Settings button
         await TestRenderer.act(async () => {
             signOutBtn.props.onClick();
         });
-        assert.ok(dispatched.some((d) => d?.data === "UDASignOut"));
+        assert.ok(dispatched.some((d) => d?.data === 'UDASignOut'));
         assert.equal(sdk.getAuthToken(), null);
-        assert.equal(renderer.root.findAllByProps({ "aria-label": "Settings" }).length, 0);
+        assert.equal(
+            renderer.root.findAllByProps({ 'aria-label': 'Settings' }).length,
+            0,
+        );
     } finally {
-        eventTarget.removeEventListener("RequestUDASessionData", onReq);
+        eventTarget.removeEventListener('RequestUDASessionData', onReq);
         if (renderer) {
             await TestRenderer.act(async () => {
                 renderer.unmount();
@@ -233,32 +286,42 @@ test("Header: hides Settings menu when signed out, opens Sign Out when authentic
     }
 });
 
-test("SearchResults: fetches /api/search/all when authenticated and renders RecordingCard items (or empty state)", async () => {
-    const jwt = makeJwt({ sub: "sub-sr", azp: "uda-client" });
+test('SearchResults: fetches /api/search/all when authenticated and renders RecordingCard items (or empty state)', async () => {
+    const jwt = makeJwt({ sub: 'sub-sr', azp: 'uda-client' });
     localStore.set(
         sdk.CONFIG.USER_AUTH_DATA_KEY,
         JSON.stringify({
-            sessionKey: "SK-SR",
+            sessionKey: 'SK-SR',
             authenticated: true,
-            authenticationSource: "keycloak",
-            authData: { id: "9", token: jwt, expiresAt: Date.now() + 60_000 },
+            authenticationSource: 'keycloak',
+            authData: { id: '9', token: jwt, expiresAt: Date.now() + 60_000 },
         }),
     );
 
     const apiCalls: Array<{ url: string; auth?: string; realm?: string }> = [];
     axiosInstance.defaults.adapter = async (config: any) => {
         apiCalls.push({
-            url: `${config.baseURL || ""}${config.url || ""}`,
+            url: `${config.baseURL || ''}${config.url || ''}`,
             auth: config.headers?.Authorization,
-            realm: config.headers?.["UDAN-Realm"],
+            realm: config.headers?.['UDAN-Realm'],
         });
         return {
             data: [
-                { id: "seq-1", name: "Checkout Flow", status: "Active", userclicknodesSet: [] },
-                { id: "seq-2", name: "Reset Password", status: "Active", userclicknodesSet: [] },
+                {
+                    id: 'seq-1',
+                    name: 'Checkout Flow',
+                    status: 'Active',
+                    userclicknodesSet: [],
+                },
+                {
+                    id: 'seq-2',
+                    name: 'Reset Password',
+                    status: 'Active',
+                    userclicknodesSet: [],
+                },
             ],
             status: 200,
-            statusText: "OK",
+            statusText: 'OK',
             headers: {},
             config,
         };
@@ -270,7 +333,7 @@ test("SearchResults: fetches /api/search/all when authenticated and renders Reco
             React.createElement(
                 AuthProvider,
                 null,
-                React.createElement(SearchResults, { searchKeyword: "" }),
+                React.createElement(SearchResults, { searchKeyword: '' }),
             ),
         );
     });
@@ -278,7 +341,14 @@ test("SearchResults: fetches /api/search/all when authenticated and renders Reco
         await new Promise((r) => setTimeout(r, 40));
     });
 
-    assert.ok(apiCalls.some((c) => c.url.includes("/search/all") && c.auth === `Bearer ${jwt}` && c.realm === "UDAN"));
+    assert.ok(
+        apiCalls.some(
+            (c) =>
+                c.url.includes('/search/all') &&
+                c.auth === `Bearer ${jwt}` &&
+                c.realm === 'UDAN',
+        ),
+    );
     const renderedText = collectText(renderer.root);
     assert.match(renderedText, /Checkout Flow/);
     assert.match(renderedText, /Reset Password/);
@@ -287,7 +357,7 @@ test("SearchResults: fetches /api/search/all when authenticated and renders Reco
     axiosInstance.defaults.adapter = async (config: any) => ({
         data: [],
         status: 200,
-        statusText: "OK",
+        statusText: 'OK',
         headers: {},
         config,
     });
@@ -296,7 +366,9 @@ test("SearchResults: fetches /api/search/all when authenticated and renders Reco
             React.createElement(
                 AuthProvider,
                 null,
-                React.createElement(SearchResults, { searchKeyword: "nonexistent" }),
+                React.createElement(SearchResults, {
+                    searchKeyword: 'nonexistent',
+                }),
             ),
         );
     });

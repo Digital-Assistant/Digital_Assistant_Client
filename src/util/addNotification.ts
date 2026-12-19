@@ -9,14 +9,14 @@
  * The API is intentionally compatible with the core SDK's addNotification:
  *   addNotification(title, description, status, placement)
  */
-import { toast } from "sonner";
-import { safeExecute } from "./safeExecute";
+import { toast } from 'sonner';
+import { safeExecute } from './safeExecute';
 
 export const addNotification = (
     title = '',
     description = '',
     status: 'success' | 'error' | 'info' | 'warning' = 'info',
-    _placement = 'top-end'   // placement not used by sonner, kept for API compat
+    _placement = 'top-end', // placement not used by sonner, kept for API compat
 ) => {
     safeExecute(
         () => {
@@ -39,6 +39,6 @@ export const addNotification = (
             }
         },
         undefined,
-        `addNotification(${status})`
+        `addNotification(${status})`,
     );
 };

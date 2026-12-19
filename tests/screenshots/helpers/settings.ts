@@ -4,11 +4,11 @@
 /** The browser window. The panel is placed by the page size, so it stays fixed. */
 export const VIEWPORT = { width: 1280, height: 900 } as const;
 
-export const LOCALE = "en-US";
-export const TIMEZONE = "UTC";
+export const LOCALE = 'en-US';
+export const TIMEZONE = 'UTC';
 
 /** The clock of every page (Date and Date.now), so a time on a screen cannot change between runs. */
-export const FIXED_TIME = new Date("2026-01-15T10:00:00.000Z");
+export const FIXED_TIME = new Date('2026-01-15T10:00:00.000Z');
 
 /**
  * One font for the page and the panel. Liberation Sans is installed with the browser's system

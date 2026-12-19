@@ -17,8 +17,8 @@ import {
     UDABindAuthenticatedAccount,
     UDASendSessionData,
     UDASessionData,
-    getBrowserVar
-} from "@udan/digital-assistant-sdk";
+    getBrowserVar,
+} from '@udan/digital-assistant-sdk';
 
 /**
  * Authenticate user using Chrome Identity API (Browser Extension Only)
@@ -40,42 +40,51 @@ import {
  */
 export const LoginWithBrowser = async (
     sessionData: UDASessionData,
-    renewToken: boolean
+    renewToken: boolean,
 ): Promise<boolean> => {
     const browserVar = getBrowserVar();
-    sessionData.authenticationSource = "google";
+    sessionData.authenticationSource = 'google';
 
     // Chrome Identity API - only available in browser extensions with proper permissions
     // Requires: "identity" and "identity.email" permissions in manifest.json
-    const data = await browserVar.identity.getProfileUserInfo({ accountStatus: 'ANY' });
+    const data = await browserVar.identity.getProfileUserInfo({
+        accountStatus: 'ANY',
+    });
 
-    if (data && data?.id !== '' && data?.email !== "") {
+    if (data && data?.id !== '' && data?.email !== '') {
         sessionData.authenticated = true;
         sessionData.authData = data;
 
         // Encrypt user ID and email for privacy
-        const encryptedId = await UDADigestMessage(data.id, "SHA-512");
+        const encryptedId = await UDADigestMessage(data.id, 'SHA-512');
         sessionData.authData.id = encryptedId;
 
-        const encryptedEmail = await UDADigestMessage(data.email, "SHA-512");
+        const encryptedEmail = await UDADigestMessage(data.email, 'SHA-512');
         sessionData.authData.email = encryptedEmail;
 
         // Bind the authenticated account using core package utility
         await UDABindAuthenticatedAccount(sessionData, renewToken);
     } else {
         // Send alert if authentication fails
-        await UDASendSessionData(sessionData, "UDAAlertMessageData", "login");
+        await UDASendSessionData(sessionData, 'UDAAlertMessageData', 'login');
     }
 
     return true;
-}
+};
 
 /** The browser's signed-in profile (id and email), or null when none is signed in or the API is missing. */
-export const getBrowserIdentity = async (): Promise<{ id: string; email: string } | null> => {
+export const getBrowserIdentity = async (): Promise<{
+    id: string;
+    email: string;
+} | null> => {
     try {
-        const data = await (getBrowserVar() as any).identity?.getProfileUserInfo?.({ accountStatus: 'ANY' });
-        return data?.id && data?.email ? { id: data.id, email: data.email } : null;
+        const data = await (
+            getBrowserVar() as any
+        ).identity?.getProfileUserInfo?.({ accountStatus: 'ANY' });
+        return data?.id && data?.email
+            ? { id: data.id, email: data.email }
+            : null;
     } catch {
         return null;
     }
-}
+};

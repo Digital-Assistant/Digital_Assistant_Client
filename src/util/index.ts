@@ -6,9 +6,14 @@ import { safeExecute } from './safeExecute';
 import { buildShareUrl } from './shareUrl';
 
 export const generateShareUrl = (recordingId: string): string => {
-  return safeExecute(
-    () => buildShareUrl(recordingId, window?.location?.href ?? '', CONFIG.UDA_URL_Param),
-    '',
-    'util.generateShareUrl'
-  );
+    return safeExecute(
+        () =>
+            buildShareUrl(
+                recordingId,
+                window?.location?.href ?? '',
+                CONFIG.UDA_URL_Param,
+            ),
+        '',
+        'util.generateShareUrl',
+    );
 };
