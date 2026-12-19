@@ -9,21 +9,25 @@ import {
     type AccessTokenDataDetail,
     type AlertCode,
     type AlertDetail,
-    type CreateSessionDetail,
-    type DebugSetDetail,
     type EnvironmentDataDetail,
     type EnvironmentInfo,
     type EnvironmentName,
-    type GetNewTokenDetail,
-    type PageEnvironmentDetail,
     type PageEvent,
-    type RequestSessionDataDetail,
     type SessionDataDetail,
     type TabMessage,
-    type WorkerAction,
     type WorkerRequest,
     type WorkerResponse,
 } from './messaging/contract';
+import {
+    checkCreateSession,
+    checkPageEnvironment,
+    checkSessionRequest,
+    isSignInAction,
+} from './messaging/pageEventChecks';
+import {
+    isTrustedPanelClick,
+    takeTrustedClick,
+} from './messaging/trustedClick';
 import { showDisabledScreenAlert } from './util/screenAlert';
 
 const { enableUDAPlugin, udaBrowserVar, udaIdentifiedBrowser } = checkBrowser();
@@ -62,15 +66,28 @@ if (enableUDAPlugin === false) {
                 : message,
         );
     };
-    /** Listens to a page event. The page sends a `CustomEvent`, so the handler is typed with one. */
-    const onPageEvent = function <Detail>(
+    /**
+     * Listens to a page event. Any script on the page can dispatch it with any `detail`, so a
+     * handler reads the event only through `pageEventChecks.ts`.
+     */
+    const onPageEvent = function (
         type: PageEvent,
-        handler: (event: CustomEvent<Detail>) => void,
+        handler: (event: Event) => void,
     ) {
-        // Cast: `addEventListener` types a handler for `Event`; each of these events is a
-        // `CustomEvent` (its `detail` is not checked here yet).
-        document.addEventListener(type, handler as EventListener);
+        document.addEventListener(type, handler);
     };
+
+    // The time of the last trusted click on the panel, or null. A sign-in request uses it up.
+    // The listener is on `window` in the capture phase: the content script runs in an isolated
+    // world, so a page script cannot remove it or stop the event before it.
+    let trustedClickAt: number | null = null;
+    window.addEventListener(
+        'click',
+        function (event) {
+            if (isTrustedPanelClick(event)) trustedClickAt = Date.now();
+        },
+        true,
+    );
     const dispatchToPage = function <Detail>(type: string, detail: Detail) {
         document.dispatchEvent(
             new CustomEvent(type, {
@@ -100,57 +117,59 @@ if (enableUDAPlugin === false) {
      * the extension was reloaded and this page still runs the old content script), the panel is
      * told here; otherwise the Sign-in button would seem to do nothing.
      */
-    onPageEvent<RequestSessionDataDetail>(
-        PAGE_EVENT.REQUEST_SESSION_DATA,
-        function (data) {
-            const action = data.detail.data;
-            const signIn =
-                action === WORKER_ACTION.SIGN_IN ||
-                action === WORKER_ACTION.SIGN_IN_KEYCLOAK;
-            let answer: Promise<WorkerResponse | undefined>;
-            try {
-                answer = Promise.resolve(
-                    sendToBackground({ action: action, data: action }),
-                );
-            } catch (err) {
-                answer = Promise.reject(err);
+    onPageEvent(PAGE_EVENT.REQUEST_SESSION_DATA, function (event) {
+        // Only the five actions of `PageSessionAction` pass; any other value is dropped.
+        const action = checkSessionRequest(event);
+        if (action === undefined) return;
+        const signIn = isSignInAction(action);
+        if (signIn) {
+            // A sign-in needs a trusted click on the panel at most 2 s ago; the click is used up.
+            const decision = takeTrustedClick(trustedClickAt, Date.now());
+            trustedClickAt = decision.clickAt;
+            if (!decision.allowed) {
+                sendAlertToPage(ALERT_CODE.SIGNIN_FAILED);
+                return;
             }
-            answer.then(
-                function (response) {
-                    if (signIn && (!response || response.success === false))
-                        sendAlertToPage(ALERT_CODE.SIGNIN_FAILED);
-                },
-                function (err: { message?: unknown } | null | undefined) {
-                    if (signIn)
-                        sendAlertToPage(
-                            /context invalidated/i.test(
-                                String(err && err.message),
-                            )
-                                ? ALERT_CODE.SIGNIN_RELOAD
-                                : ALERT_CODE.SIGNIN_FAILED,
-                        );
-                },
+        }
+        let answer: Promise<WorkerResponse | undefined>;
+        try {
+            answer = Promise.resolve(
+                sendToBackground({ action: action, data: action }),
             );
-        },
-    );
-
-    onPageEvent<DebugSetDetail>(PAGE_EVENT.DEBUG_SET, function (data) {
-        sendToBackground({
-            // Cast: the page chooses this action. The forwarding is to be removed.
-            action: data.detail.data.action as WorkerAction,
-            data: data.detail.data.value,
-        });
+        } catch (err) {
+            answer = Promise.reject(err);
+        }
+        answer.then(
+            function (response) {
+                if (signIn && (!response || response.success === false))
+                    sendAlertToPage(ALERT_CODE.SIGNIN_FAILED);
+            },
+            function (err: { message?: unknown } | null | undefined) {
+                if (signIn)
+                    sendAlertToPage(
+                        /context invalidated/i.test(String(err && err.message))
+                            ? ALERT_CODE.SIGNIN_RELOAD
+                            : ALERT_CODE.SIGNIN_FAILED,
+                    );
+            },
+        );
     });
 
-    onPageEvent<GetNewTokenDetail>(PAGE_EVENT.GET_NEW_TOKEN, function (data) {
-        sendToBackground({ action: data.detail.data, data: data.detail.data });
+    // `UDADebugSetEvent` has no listener: nothing sends it and the worker has no action for it.
+
+    // The action is fixed: whatever the page sends in `detail`, the worker gets `UDAGetNewToken`.
+    onPageEvent(PAGE_EVENT.GET_NEW_TOKEN, function () {
+        sendToBackground({
+            action: WORKER_ACTION.GET_NEW_TOKEN,
+            data: WORKER_ACTION.GET_NEW_TOKEN,
+        });
     });
 
     /**
      * environment (TEST or PROD): the page asks, the background answers with
      * {environment, source}; the page is told again when the options override changes.
      */
-    onPageEvent<undefined>(PAGE_EVENT.GET_ENVIRONMENT, function () {
+    onPageEvent(PAGE_EVENT.GET_ENVIRONMENT, function () {
         Promise.resolve(
             browserVar.runtime.sendMessage<
                 WorkerRequest,
@@ -167,7 +186,7 @@ if (enableUDAPlugin === false) {
      * Keycloak sign-in: the panel asks for a fresh access token before its own expires. The worker
      * answers with {token, expiresAt} or null; the refresh token never leaves the worker.
      */
-    onPageEvent<undefined>(PAGE_EVENT.REQUEST_ACCESS_TOKEN, function () {
+    onPageEvent(PAGE_EVENT.REQUEST_ACCESS_TOKEN, function () {
         Promise.resolve(
             sendToBackground({ action: WORKER_ACTION.RENEW_ACCESS_TOKEN }),
         )
@@ -183,26 +202,24 @@ if (enableUDAPlugin === false) {
             });
     });
 
-    onPageEvent<PageEnvironmentDetail | undefined>(
-        PAGE_EVENT.PAGE_ENVIRONMENT,
-        function (data) {
-            pageEnvironment =
-                data.detail && data.detail.data ? data.detail.data : undefined;
-        },
-    );
+    // TEST, PROD or an empty value (clears it); any other value or shape is dropped.
+    onPageEvent(PAGE_EVENT.PAGE_ENVIRONMENT, function (event) {
+        const checked = checkPageEnvironment(event);
+        if (checked) pageEnvironment = checked.value;
+    });
 
     /**
-     * create keycloak storage to browserVar
+     * create keycloak storage to browserVar. The action is always `createSession`; the page
+     * chooses only the session, and a session of a wrong shape is dropped.
      */
-    onPageEvent<CreateSessionDetail>(
-        PAGE_EVENT.CREATE_SESSION_DATA,
-        function (data) {
-            sendToBackground({
-                action: data.detail.action,
-                data: data.detail.data,
-            });
-        },
-    );
+    onPageEvent(PAGE_EVENT.CREATE_SESSION_DATA, function (event) {
+        const session = checkCreateSession(event);
+        if (session === undefined) return;
+        sendToBackground({
+            action: WORKER_ACTION.CREATE_SESSION,
+            data: session,
+        });
+    });
 
     browserVar.runtime.onMessage.addListener(function (request: TabMessage) {
         if (request.action === TAB_ACTION.USER_SESSION_DATA) {

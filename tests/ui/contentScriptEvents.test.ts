@@ -20,6 +20,12 @@ const { impl } = boundary;
 
 type Message = Record<string, any>;
 
+/** What the click listener of the content script reads from a click. */
+interface PlainClick {
+    isTrusted: boolean;
+    composedPath: () => unknown[];
+}
+
 const sent: Message[] = [];
 let answer: (message: Message) => any = () => ({ success: true });
 const workerListeners: Array<(request: Message) => void> = [];
@@ -43,7 +49,32 @@ impl.checkBrowser = () => ({
 });
 impl.checkScreenSize = () => ({ enablePluginForScreen: true });
 
-await import('../../src/ExtensionSDK.ts');
+// The click listener that the content script puts on `window`. A sign-in needs a trusted click on
+// the panel, and jsdom cannot make a trusted event, so the tests give the listener a plain object.
+const clickListeners: Array<(click: PlainClick) => void> = [];
+const realWindowAdd = window.addEventListener.bind(window);
+window.addEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    opts?: boolean | AddEventListenerOptions,
+) => {
+    if (type === 'click' && typeof listener === 'function')
+        clickListeners.push(listener as unknown as (c: PlainClick) => void);
+    return realWindowAdd(type, listener, opts);
+}) as typeof window.addEventListener;
+try {
+    await import('../../src/ExtensionSDK.ts');
+} finally {
+    window.addEventListener = realWindowAdd as typeof window.addEventListener;
+}
+/** A trusted click on the panel: `#udan-react-root` is on its path. */
+const panelClick = () =>
+    clickListeners.forEach((listener) =>
+        listener({
+            isTrusted: true,
+            composedPath: () => [{ id: 'udan-react-root' }],
+        }),
+    );
 
 const pageEvents = captureDocumentEvents([
     'UDAEnvironmentData',
@@ -79,13 +110,15 @@ test('the environment of the page is sent with each later message', async () => 
     sent.length = 0;
     answer = () => ({ success: true });
     pageSends('UDAPageEnvironment', { data: 'TEST' });
+    panelClick();
     pageSends('RequestUDASessionData', { data: 'UDASignIn' });
     await settle();
     assert.equal(sent.length, 1);
     assert.equal(sent[0].pageEnvironment, 'TEST');
 
-    pageSends('UDAPageEnvironment', undefined);
+    pageSends('UDAPageEnvironment', { data: '' });
     sent.length = 0;
+    panelClick();
     pageSends('RequestUDASessionData', { data: 'UDASignIn' });
     await settle();
     assert.equal('pageEnvironment' in sent[0], false);
@@ -99,14 +132,17 @@ test('a sign-in that the worker refuses, or cannot answer, alerts the page', asy
     const before = alerts().length;
 
     answer = () => ({ success: false });
+    panelClick();
     pageSends('RequestUDASessionData', { data: 'UDASignIn' });
     await settle();
     answer = () => {
         throw new Error('Extension context invalidated.');
     };
+    panelClick();
     pageSends('RequestUDASessionData', { data: 'UDASignInKeycloak' });
     await settle();
     answer = () => Promise.reject(new Error('worker down'));
+    panelClick();
     pageSends('RequestUDASessionData', { data: 'UDASignInKeycloak' });
     await settle();
 
@@ -154,13 +190,19 @@ test('the access token request gives the token, or null', async () => {
     answer = () => ({ success: true });
 });
 
-test('the other page events are forwarded to the worker', async () => {
+test('the other page events are forwarded to the worker with a fixed action; the debug event is not', async () => {
     sent.length = 0;
     pageSends('UDADebugSetEvent', { data: { action: 'x', value: 1 } });
     pageSends('UDAGetNewToken', { data: 'UDAGetNewToken' });
-    pageSends('CreateUDASessionData', { action: 'a', data: 'd' });
+    pageSends('CreateUDASessionData', {
+        action: 'a',
+        data: { sessionKey: 'SK' },
+    });
     await settle();
-    assert.equal(sent.length, 3);
+    assert.deepEqual(
+        sent.map((message) => message.action),
+        ['UDAGetNewToken', 'createSession'],
+    );
 });
 
 test('messages from the worker reach the page as events', () => {
