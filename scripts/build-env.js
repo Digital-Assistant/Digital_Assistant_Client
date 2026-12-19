@@ -14,26 +14,32 @@
  *   node scripts/build-env.js <build> --hash        prints the config hash (8 hex, see configHash)
  * It never prints values.
  */
-"use strict";
+'use strict';
 
-const crypto = require("crypto");
-const fs = require("fs");
-const path = require("path");
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 
-const ROOT = path.resolve(__dirname, "..");
-const SCHEMA_FILE = path.join(ROOT, "environments", "env.example");
+const ROOT = path.resolve(__dirname, '..');
+const SCHEMA_FILE = path.join(ROOT, 'environments', 'env.example');
 
 function parseEnv(text) {
     const out = {};
     for (const raw of text.split(/\r?\n/)) {
         const line = raw.trim();
-        if (!line || line.startsWith("#")) continue;
-        const m = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(line);
+        if (!line || line.startsWith('#')) continue;
+        const m = /^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/.exec(
+            line,
+        );
         if (!m) continue;
         let value = m[2];
         if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-            value = value.slice(1, -1).replace(/\\(["\\])/g, "$1");
-        } else if (value.length >= 2 && value.startsWith("'") && value.endsWith("'")) {
+            value = value.slice(1, -1).replace(/\\(["\\])/g, '$1');
+        } else if (
+            value.length >= 2 &&
+            value.startsWith("'") &&
+            value.endsWith("'")
+        ) {
             value = value.slice(1, -1);
         }
         out[m[1]] = value;
@@ -42,27 +48,30 @@ function parseEnv(text) {
 }
 
 function schemaKeys() {
-    return Object.keys(parseEnv(fs.readFileSync(SCHEMA_FILE, "utf8")));
+    return Object.keys(parseEnv(fs.readFileSync(SCHEMA_FILE, 'utf8')));
 }
 
 function envFilePath(build) {
-    if (process.env.UDAN_ENV_FILE) return path.resolve(process.env.UDAN_ENV_FILE);
-    const name = build || "local";
-    if (!/^[A-Za-z0-9_-]+$/.test(name)) throw new Error(`invalid build name: ${name}`);
-    return path.join(ROOT, "environments", `${name}.env`);
+    if (process.env.UDAN_ENV_FILE)
+        return path.resolve(process.env.UDAN_ENV_FILE);
+    const name = build || 'local';
+    if (!/^[A-Za-z0-9_-]+$/.test(name))
+        throw new Error(`invalid build name: ${name}`);
+    return path.join(ROOT, 'environments', `${name}.env`);
 }
 
 function loadBuildEnv(build) {
     const keys = schemaKeys();
     const file = envFilePath(build);
     const exists = fs.existsSync(file);
-    const fromFile = exists ? parseEnv(fs.readFileSync(file, "utf8")) : {};
+    const fromFile = exists ? parseEnv(fs.readFileSync(file, 'utf8')) : {};
     const values = {};
     for (const key of keys) {
         const fromProcess = process.env[key];
-        values[key] = fromProcess !== undefined ? fromProcess : (fromFile[key] ?? "");
+        values[key] =
+            fromProcess !== undefined ? fromProcess : (fromFile[key] ?? '');
     }
-    const nonEmpty = keys.filter((k) => values[k] !== "");
+    const nonEmpty = keys.filter((k) => values[k] !== '');
     return { file, exists, keys, values, nonEmpty };
 }
 
@@ -70,7 +79,8 @@ function loadBuildEnv(build) {
 function defineEntries(build) {
     const env = loadBuildEnv(build);
     const defs = {};
-    for (const key of env.keys) defs[`process.env.${key}`] = JSON.stringify(env.values[key]);
+    for (const key of env.keys)
+        defs[`process.env.${key}`] = JSON.stringify(env.values[key]);
     return { env, defs };
 }
 
@@ -81,22 +91,35 @@ function defineEntries(build) {
  */
 function configHash(build) {
     const { keys, values } = loadBuildEnv(build);
-    const text = [...keys].sort().map((k) => `${k}=${JSON.stringify(values[k])}\n`).join("");
-    return crypto.createHash("sha256").update(text).digest("hex").slice(0, 8);
+    const text = [...keys]
+        .sort()
+        .map((k) => `${k}=${JSON.stringify(values[k])}\n`)
+        .join('');
+    return crypto.createHash('sha256').update(text).digest('hex').slice(0, 8);
 }
 
-module.exports = { parseEnv, schemaKeys, envFilePath, loadBuildEnv, defineEntries, configHash };
+module.exports = {
+    parseEnv,
+    schemaKeys,
+    envFilePath,
+    loadBuildEnv,
+    defineEntries,
+    configHash,
+};
 
 if (require.main === module) {
     const [build, flag] = process.argv.slice(2);
     if (!build || !flag) {
-        console.error("usage: node scripts/build-env.js <build> --file|--schema|--non-empty|--hash");
+        console.error(
+            'usage: node scripts/build-env.js <build> --file|--schema|--non-empty|--hash',
+        );
         process.exit(2);
     }
-    if (flag === "--file") console.log(envFilePath(build));
-    else if (flag === "--schema") console.log(schemaKeys().join("\n"));
-    else if (flag === "--non-empty") console.log(JSON.stringify(loadBuildEnv(build).nonEmpty));
-    else if (flag === "--hash") console.log(configHash(build));
+    if (flag === '--file') console.log(envFilePath(build));
+    else if (flag === '--schema') console.log(schemaKeys().join('\n'));
+    else if (flag === '--non-empty')
+        console.log(JSON.stringify(loadBuildEnv(build).nonEmpty));
+    else if (flag === '--hash') console.log(configHash(build));
     else {
         console.error(`unknown flag: ${flag}`);
         process.exit(2);

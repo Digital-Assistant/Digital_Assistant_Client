@@ -13,29 +13,39 @@ export interface MockChromeState {
     manifestVersion: string;
     tabs: Array<{ id: number; active?: boolean; url?: string }>;
     sentTabMessages: Array<{ tabId: number; message: unknown }>;
-    messageListeners: Array<(req: any, sender: any, sendResponse: (res: any) => void) => unknown>;
-    storageListeners: Array<(changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void>;
+    messageListeners: Array<
+        (req: any, sender: any, sendResponse: (res: any) => void) => unknown
+    >;
+    storageListeners: Array<
+        (
+            changes: Record<string, { oldValue?: unknown; newValue?: unknown }>,
+            area: string,
+        ) => void
+    >;
     tabActivatedListeners: Array<(activeInfo: { tabId: number }) => void>;
-    launchWebAuthFlowHandler: (details: { url: string; interactive: boolean }) => Promise<string | undefined>;
+    launchWebAuthFlowHandler: (details: {
+        url: string;
+        interactive: boolean;
+    }) => Promise<string | undefined>;
     getSelfShouldThrow: boolean;
     storageGetShouldThrow: boolean;
 }
 
 const state: MockChromeState = {
     storage: new Map<string, unknown>(),
-    installType: "development",
-    badgeText: "",
-    badgeColor: "",
-    redirectUrl: "https://lcnkfnijlogkgifbfhkcnmndhabnloco.chromiumapp.org/",
-    profileUserInfo: { id: "", email: "" },
-    manifestVersion: "1.1.0",
-    tabs: [{ id: 1, active: true, url: "https://example.test/" }],
+    installType: 'development',
+    badgeText: '',
+    badgeColor: '',
+    redirectUrl: 'https://lcnkfnijlogkgifbfhkcnmndhabnloco.chromiumapp.org/',
+    profileUserInfo: { id: '', email: '' },
+    manifestVersion: '1.1.0',
+    tabs: [{ id: 1, active: true, url: 'https://example.test/' }],
     sentTabMessages: [],
     messageListeners: [],
     storageListeners: [],
     tabActivatedListeners: [],
     launchWebAuthFlowHandler: async () => {
-        throw new Error("User interaction required.");
+        throw new Error('User interaction required.');
     },
     getSelfShouldThrow: false,
     storageGetShouldThrow: false,
@@ -47,18 +57,21 @@ export function getMockChromeState(): MockChromeState {
     return state;
 }
 
-export function resetMockChrome(overrides: Partial<MockChromeState> = {}): MockChromeState {
+export function resetMockChrome(
+    overrides: Partial<MockChromeState> = {},
+): MockChromeState {
     state.storage.clear();
-    state.installType = "development";
-    state.badgeText = "";
-    state.badgeColor = "";
-    state.redirectUrl = "https://lcnkfnijlogkgifbfhkcnmndhabnloco.chromiumapp.org/";
-    state.profileUserInfo = { id: "", email: "" };
-    state.manifestVersion = "1.1.0";
-    state.tabs = [{ id: 1, active: true, url: "https://example.test/" }];
+    state.installType = 'development';
+    state.badgeText = '';
+    state.badgeColor = '';
+    state.redirectUrl =
+        'https://lcnkfnijlogkgifbfhkcnmndhabnloco.chromiumapp.org/';
+    state.profileUserInfo = { id: '', email: '' };
+    state.manifestVersion = '1.1.0';
+    state.tabs = [{ id: 1, active: true, url: 'https://example.test/' }];
     state.sentTabMessages.length = 0;
     state.launchWebAuthFlowHandler = async () => {
-        throw new Error("User interaction required.");
+        throw new Error('User interaction required.');
     };
     state.getSelfShouldThrow = false;
     state.storageGetShouldThrow = false;
@@ -73,51 +86,70 @@ export function installMockBrowser(): any {
     const chromeMock = {
         storage: {
             local: {
-                async get(keys?: string | string[] | Record<string, unknown> | null) {
+                async get(
+                    keys?: string | string[] | Record<string, unknown> | null,
+                ) {
                     if (state.storageGetShouldThrow) {
-                        throw new Error("storage.local.get failed");
+                        throw new Error('storage.local.get failed');
                     }
                     const out: Record<string, unknown> = {};
                     if (keys === null || keys === undefined) {
-                        for (const [k, v] of state.storage.entries()) out[k] = v;
+                        for (const [k, v] of state.storage.entries())
+                            out[k] = v;
                         return out;
                     }
                     const list = Array.isArray(keys)
                         ? keys
-                        : typeof keys === "string"
-                            ? [keys]
-                            : Object.keys(keys);
+                        : typeof keys === 'string'
+                          ? [keys]
+                          : Object.keys(keys);
                     for (const k of list) {
                         if (state.storage.has(k)) {
                             out[k] = state.storage.get(k);
-                        } else if (typeof keys === "object" && !Array.isArray(keys) && k in keys) {
+                        } else if (
+                            typeof keys === 'object' &&
+                            !Array.isArray(keys) &&
+                            k in keys
+                        ) {
                             out[k] = (keys as Record<string, unknown>)[k];
                         }
                     }
                     return out;
                 },
                 async set(items: Record<string, unknown>) {
-                    const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {};
+                    const changes: Record<
+                        string,
+                        { oldValue?: unknown; newValue?: unknown }
+                    > = {};
                     for (const [k, v] of Object.entries(items)) {
-                        changes[k] = { oldValue: state.storage.get(k), newValue: v };
+                        changes[k] = {
+                            oldValue: state.storage.get(k),
+                            newValue: v,
+                        };
                         state.storage.set(k, v);
                     }
                     for (const fn of [...state.storageListeners]) {
-                        fn(changes, "local");
+                        fn(changes, 'local');
                     }
                 },
                 async remove(keys: string | string[]) {
                     const list = Array.isArray(keys) ? keys : [keys];
-                    const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {};
+                    const changes: Record<
+                        string,
+                        { oldValue?: unknown; newValue?: unknown }
+                    > = {};
                     for (const k of list) {
                         if (state.storage.has(k)) {
-                            changes[k] = { oldValue: state.storage.get(k), newValue: undefined };
+                            changes[k] = {
+                                oldValue: state.storage.get(k),
+                                newValue: undefined,
+                            };
                             state.storage.delete(k);
                         }
                     }
                     if (Object.keys(changes).length) {
                         for (const fn of [...state.storageListeners]) {
-                            fn(changes, "local");
+                            fn(changes, 'local');
                         }
                     }
                 },
@@ -126,10 +158,26 @@ export function installMockBrowser(): any {
                 },
             },
             onChanged: {
-                addListener(fn: (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void) {
+                addListener(
+                    fn: (
+                        changes: Record<
+                            string,
+                            { oldValue?: unknown; newValue?: unknown }
+                        >,
+                        area: string,
+                    ) => void,
+                ) {
                     state.storageListeners.push(fn);
                 },
-                removeListener(fn: (changes: Record<string, { oldValue?: unknown; newValue?: unknown }>, area: string) => void) {
+                removeListener(
+                    fn: (
+                        changes: Record<
+                            string,
+                            { oldValue?: unknown; newValue?: unknown }
+                        >,
+                        area: string,
+                    ) => void,
+                ) {
                     const idx = state.storageListeners.indexOf(fn);
                     if (idx >= 0) state.storageListeners.splice(idx, 1);
                 },
@@ -139,17 +187,26 @@ export function installMockBrowser(): any {
             getRedirectURL() {
                 return state.redirectUrl;
             },
-            launchWebAuthFlow(details: { url: string; interactive: boolean }, cb?: (url?: string) => void) {
+            launchWebAuthFlow(
+                details: { url: string; interactive: boolean },
+                cb?: (url?: string) => void,
+            ) {
                 const promise = state.launchWebAuthFlowHandler(details);
-                if (typeof cb === "function") {
-                    promise.then((res) => cb(res), () => cb(undefined));
+                if (typeof cb === 'function') {
+                    promise.then(
+                        (res) => cb(res),
+                        () => cb(undefined),
+                    );
                     return undefined;
                 }
                 return promise;
             },
-            getProfileUserInfo(_options: unknown, cb?: (info: { id: string; email: string }) => void) {
+            getProfileUserInfo(
+                _options: unknown,
+                cb?: (info: { id: string; email: string }) => void,
+            ) {
                 const val = { ...state.profileUserInfo };
-                if (typeof cb === "function") {
+                if (typeof cb === 'function') {
                     cb(val);
                     return undefined;
                 }
@@ -159,23 +216,35 @@ export function installMockBrowser(): any {
         management: {
             async getSelf() {
                 if (state.getSelfShouldThrow) {
-                    throw new Error("management.getSelf unavailable");
+                    throw new Error('management.getSelf unavailable');
                 }
                 return { installType: state.installType };
             },
         },
         runtime: {
             getURL(path: string) {
-                return `chrome-extension://lcnkfnijlogkgifbfhkcnmndhabnloco/${path.replace(/^\/+/, "")}`;
+                return `chrome-extension://lcnkfnijlogkgifbfhkcnmndhabnloco/${path.replace(/^\/+/, '')}`;
             },
             getManifest() {
                 return { version: state.manifestVersion };
             },
             onMessage: {
-                addListener(fn: (req: any, sender: any, sendResponse: (res: any) => void) => unknown) {
+                addListener(
+                    fn: (
+                        req: any,
+                        sender: any,
+                        sendResponse: (res: any) => void,
+                    ) => unknown,
+                ) {
                     state.messageListeners.push(fn);
                 },
-                removeListener(fn: (req: any, sender: any, sendResponse: (res: any) => void) => unknown) {
+                removeListener(
+                    fn: (
+                        req: any,
+                        sender: any,
+                        sendResponse: (res: any) => void,
+                    ) => unknown,
+                ) {
                     const idx = state.messageListeners.indexOf(fn);
                     if (idx >= 0) state.messageListeners.splice(idx, 1);
                 },
@@ -226,10 +295,13 @@ export async function dispatchRuntimeMessage(
     sender: any = { tab: { id: 1 } },
 ): Promise<any> {
     if (state.messageListeners.length === 0) {
-        throw new Error("No runtime.onMessage listener registered");
+        throw new Error('No runtime.onMessage listener registered');
     }
     return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("Timed out waiting for sendResponse")), 2000);
+        const timer = setTimeout(
+            () => reject(new Error('Timed out waiting for sendResponse')),
+            2000,
+        );
         let responded = false;
         const sendResponse = (res: any) => {
             if (responded) return;
@@ -255,8 +327,8 @@ export async function dispatchRuntimeMessage(
 
 export function makeJwt(payload: Record<string, unknown>): string {
     const encode = (obj: Record<string, unknown>) =>
-        Buffer.from(JSON.stringify(obj), "utf8").toString("base64url");
-    return `${encode({ alg: "RS256", typ: "JWT" })}.${encode(payload)}.sig`;
+        Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
+    return `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode(payload)}.sig`;
 }
 
 export function installDomMocks(): {
@@ -297,11 +369,11 @@ export function installDomMocks(): {
         querySelectorAll: () => [],
     });
 
-    const headEl = makeEl("head");
-    const bodyEl = makeEl("body");
-    const htmlEl = makeEl("html");
+    const headEl = makeEl('head');
+    const bodyEl = makeEl('body');
+    const htmlEl = makeEl('html');
 
-    if (typeof g.CustomEvent === "undefined") {
+    if (typeof g.CustomEvent === 'undefined') {
         g.CustomEvent = class CustomEvent<T = unknown> extends Event {
             detail: T;
             constructor(type: string, init?: CustomEventInit<T>) {
@@ -332,9 +404,9 @@ export function installDomMocks(): {
         createTextNode: (text: string) => ({ nodeType: 3, nodeValue: text }),
         getElementsByTagName: (tag: string) => {
             const t = tag.toLowerCase();
-            if (t === "head") return [headEl];
-            if (t === "body") return [bodyEl];
-            if (t === "html") return [htmlEl];
+            if (t === 'head') return [headEl];
+            if (t === 'body') return [bodyEl];
+            if (t === 'html') return [htmlEl];
             return [];
         },
         querySelector: () => null,
@@ -347,15 +419,15 @@ export function installDomMocks(): {
     const windowMock: any = {
         document: documentMock,
         location: {
-            hostname: "app.example.test",
-            host: "app.example.test",
-            href: "https://app.example.test/",
-            origin: "https://app.example.test",
-            search: "",
+            hostname: 'app.example.test',
+            host: 'app.example.test',
+            href: 'https://app.example.test/',
+            origin: 'https://app.example.test',
+            search: '',
         },
         localStorage: storageMock,
         navigator: {
-            userAgent: "Mozilla/5.0 Chrome/130.0.0.0",
+            userAgent: 'Mozilla/5.0 Chrome/130.0.0.0',
             clipboard: { writeText: async () => {} },
         },
         addEventListener: eventTarget.addEventListener.bind(eventTarget),
@@ -368,10 +440,10 @@ export function installDomMocks(): {
     g.document = documentMock;
     g.window = windowMock;
     g.localStorage = storageMock;
-    if (typeof g.navigator === "undefined") {
+    if (typeof g.navigator === 'undefined') {
         g.navigator = windowMock.navigator;
     }
-    if (typeof g.IntersectionObserver === "undefined") {
+    if (typeof g.IntersectionObserver === 'undefined') {
         g.IntersectionObserver = class IntersectionObserver {
             observe() {}
             unobserve() {}

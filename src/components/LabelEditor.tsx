@@ -1,9 +1,9 @@
 /** @future labelEditor - dormant: not rendered by any screen; kept in the tree, do not delete */
-import { useState, useEffect } from "react";
+import { useState, useEffect } from 'react';
 // import { Button } from "@/components/ui/button"; // Assuming we have a button component, or use standard HTML/Tailwind
 // import { Input } from "@/components/ui/input"; // Assuming Input
-import { Delete, PhoneMissed, Plus, Save, X } from "lucide-react"; // Icons
-import { translate } from "../util/translation";
+import { Delete, PhoneMissed, Plus, Save, X } from 'lucide-react'; // Icons
+import { translate } from '../util/translation';
 
 interface LabelEditorProps {
     initialLabels: Array<{ label: string; profanity: boolean }>;
@@ -11,7 +11,11 @@ interface LabelEditorProps {
     onCancel: () => void;
 }
 
-export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProps) {
+export function LabelEditor({
+    initialLabels,
+    onSave,
+    onCancel,
+}: LabelEditorProps) {
     const [labels, setLabels] = useState(initialLabels);
     const [errors, setErrors] = useState<{ [key: string]: boolean }>({});
 
@@ -27,7 +31,7 @@ export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProp
     };
 
     const addLabel = () => {
-        setLabels([...labels, { label: "", profanity: false }]);
+        setLabels([...labels, { label: '', profanity: false }]);
     };
 
     const removeLabel = (index: number) => {
@@ -49,14 +53,20 @@ export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProp
                         <div className="flex items-center gap-2">
                             <input
                                 type="text"
-                                className={`flex-1 p-2 border rounded text-sm ${item.profanity ? "border-red-500 bg-red-50" : "border-gray-300"
-                                    }`}
+                                className={`flex-1 p-2 border rounded text-sm ${
+                                    item.profanity
+                                        ? 'border-red-500 bg-red-50'
+                                        : 'border-gray-300'
+                                }`}
                                 placeholder="Enter Label"
                                 value={item.label}
-                                onChange={(e) => handleLabelChange(index, e.target.value)}
+                                onChange={(e) =>
+                                    handleLabelChange(index, e.target.value)
+                                }
                             />
                             {index > 0 && (
-                                <button type="button"
+                                <button
+                                    type="button"
                                     onClick={() => removeLabel(index)}
                                     className="p-1 text-gray-500 hover:text-red-500"
                                 >
@@ -66,12 +76,12 @@ export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProp
                         </div>
                         {item.profanity && (
                             <span className="text-xs text-red-500 mt-1">
-                                {translate("profanityDetected")}
+                                {translate('profanityDetected')}
                             </span>
                         )}
                         {errors[`label${index}`] && (
                             <span className="text-xs text-red-500 mt-1">
-                                {translate("inputError")}
+                                {translate('inputError')}
                             </span>
                         )}
                     </div>
@@ -79,22 +89,25 @@ export function LabelEditor({ initialLabels, onSave, onCancel }: LabelEditorProp
             </div>
 
             <div className="flex gap-2 mt-2">
-                <button type="button"
+                <button
+                    type="button"
                     onClick={addLabel}
                     className="flex items-center gap-1 text-xs text-primary text-blue-600 hover:text-blue-800"
                 >
-                    <Plus size={14} /> {translate("addLabel")}
+                    <Plus size={14} /> {translate('addLabel')}
                 </button>
             </div>
 
             <div className="flex justify-end gap-2 mt-2">
-                <button type="button"
+                <button
+                    type="button"
                     onClick={handleSave}
                     className="px-3 py-1 bg-blue-600 text-white rounded text-sm flex items-center gap-1 hover:bg-blue-700"
                 >
                     <Save size={14} /> Save
                 </button>
-                <button type="button"
+                <button
+                    type="button"
                     onClick={onCancel}
                     className="px-3 py-1 bg-gray-200 text-gray-700 rounded text-sm flex items-center gap-1 hover:bg-gray-300"
                 >

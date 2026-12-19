@@ -1,22 +1,29 @@
 // UI behaviour tests of the recording detail: open, play, pause, replay, completed, vote, delete,
 // share and back. Real components; jsdom + user-event; the SDK mocked at its boundary
 // (tests/helpers/sdkBoundary.ts, tests/helpers/coreSdkMock.ts).
-import { registerUiLoaders, installJsdomEnv, captureDocumentEvents, silenceConsoleLog } from "../helpers/jsdomEnv.ts";
+import {
+    registerUiLoaders,
+    installJsdomEnv,
+    captureDocumentEvents,
+    silenceConsoleLog,
+} from '../helpers/jsdomEnv.ts';
 registerUiLoaders();
 const env = installJsdomEnv();
 silenceConsoleLog();
 
-import { test, after, afterEach, beforeEach, mock } from "node:test";
-import assert from "node:assert/strict";
-import React from "react";
-import { makeRecording, makeConfig } from "../helpers/uiFixtures.ts";
+import { test, after, afterEach, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import React from 'react';
+import { makeRecording, makeConfig } from '../helpers/uiFixtures.ts';
 
-const { render, cleanup, screen, act, fireEvent } = await import("@testing-library/react");
-const userEvent = (await import("@testing-library/user-event")).default;
-const sdk = await import("@udan/digital-assistant-sdk");
-const boundary = await import("../helpers/sdkBoundary.ts");
-const core = await import("../helpers/coreSdkMock.ts");
-const { RecordingDetail } = await import("../../src/components/RecordingDetail.tsx");
+const { render, cleanup, screen, act, fireEvent } =
+    await import('@testing-library/react');
+const userEvent = (await import('@testing-library/user-event')).default;
+const sdk = await import('@udan/digital-assistant-sdk');
+const boundary = await import('../helpers/sdkBoundary.ts');
+const core = await import('../helpers/coreSdkMock.ts');
+const { RecordingDetail } =
+    await import('../../src/components/RecordingDetail.tsx');
 
 const { CONFIG, StorageUtil } = sdk;
 const { calls, impl } = boundary;
@@ -33,7 +40,16 @@ function renderDetail(props: Props = {}) {
         playHandler: undefined as any,
     };
     const data = props.data ?? makeRecording();
-    const view = render(h(RecordingDetail, { data, title: "Fallback title", config: makeConfig(), ...handlers, ...props, data }));
+    const view = render(
+        h(RecordingDetail, {
+            data,
+            title: 'Fallback title',
+            config: makeConfig(),
+            ...handlers,
+            ...props,
+            data,
+        }),
+    );
     return { ...view, ...handlers, data };
 }
 
@@ -42,7 +58,12 @@ beforeEach(() => {
     window.localStorage.clear();
     boundary.resetBoundary();
     core.resetCoreSdk();
-    panel = captureDocumentEvents(["closePanel", "openPanel", "ContinuePlay", "PausePlay"]);
+    panel = captureDocumentEvents([
+        'closePanel',
+        'openPanel',
+        'ContinuePlay',
+        'PausePlay',
+    ]);
 });
 afterEach(() => {
     panel.stop();
@@ -50,465 +71,596 @@ afterEach(() => {
     mock.timers.reset();
 });
 after(() => {
-    assert.deepEqual(env.blockedRequests, [], "no fetch or XMLHttpRequest may leave the process");
-    assert.deepEqual(boundary.strayRequests, [], "no SDK request may leave the process");
+    assert.deepEqual(
+        env.blockedRequests,
+        [],
+        'no fetch or XMLHttpRequest may leave the process',
+    );
+    assert.deepEqual(
+        boundary.strayRequests,
+        [],
+        'no SDK request may leave the process',
+    );
     env.teardown();
 });
 
-const storedPlayFlag = () => StorageUtil.getFromStore(CONFIG.RECORDING_IS_PLAYING, true);
-const storedRecording = () => StorageUtil.getFromStore(CONFIG.SELECTED_RECORDING, false);
-const ownerReady = () => screen.findByRole("button", { name: "Delete" });
+const storedPlayFlag = () =>
+    StorageUtil.getFromStore(CONFIG.RECORDING_IS_PLAYING, true);
+const storedRecording = () =>
+    StorageUtil.getFromStore(CONFIG.SELECTED_RECORDING, false);
+const ownerReady = () => screen.findByRole('button', { name: 'Delete' });
 
-test("open: shows the name, the steps and the player; the owner sees edit and delete", async () => {
+test('open: shows the name, the steps and the player; the owner sees edit and delete', async () => {
     renderDetail();
     await ownerReady();
 
-    assert.ok(screen.getByRole("heading", { name: "Checkout flow" }));
-    assert.ok(screen.getByRole("heading", { name: "Steps" }));
-    for (const title of ["Open the cart", "Enter the address", "Pay"]) {
+    assert.ok(screen.getByRole('heading', { name: 'Checkout flow' }));
+    assert.ok(screen.getByRole('heading', { name: 'Steps' }));
+    for (const title of ['Open the cart', 'Enter the address', 'Pay']) {
         assert.ok(screen.getByText(title), `step ${title}`);
     }
-    assert.ok(screen.getByRole("button", { name: "Play" }));
-    assert.ok(screen.getByRole("button", { name: "Edit recording" }));
-    assert.ok(screen.getByRole("button", { name: "Share" }));
+    assert.ok(screen.getByRole('button', { name: 'Play' }));
+    assert.ok(screen.getByRole('button', { name: 'Edit recording' }));
+    assert.ok(screen.getByRole('button', { name: 'Share' }));
     // The user and the vote of the user are read from the SDK on open.
     assert.deepEqual(calls.getVoteRecord?.[0], [{ id: 42 }]);
 });
 
 test("open: someone else's recording has no edit and no delete", async () => {
-    renderDetail({ data: makeRecording({ owner: "someone-else" }) });
-    await screen.findByRole("button", { name: "Share" });
+    renderDetail({ data: makeRecording({ owner: 'someone-else' }) });
+    await screen.findByRole('button', { name: 'Share' });
     await act(async () => {});
 
-    assert.equal(screen.queryByRole("button", { name: "Delete" }), null);
-    assert.equal(screen.queryByRole("button", { name: "Edit recording" }), null);
+    assert.equal(screen.queryByRole('button', { name: 'Delete' }), null);
+    assert.equal(
+        screen.queryByRole('button', { name: 'Edit recording' }),
+        null,
+    );
 });
 
-test("open: the name falls back to the title prop when the stored name is not JSON", async () => {
-    const data = { ...makeRecording(), name: "not json" };
+test('open: the name falls back to the title prop when the stored name is not JSON', async () => {
+    const data = { ...makeRecording(), name: 'not json' };
     renderDetail({ data });
-    assert.ok(await screen.findByRole("heading", { name: "Fallback title" }));
+    assert.ok(await screen.findByRole('heading', { name: 'Fallback title' }));
 });
 
-test("play: Play closes the panel, marks the recording as playing and the button becomes Pause", async () => {
+test('play: Play closes the panel, marks the recording as playing and the button becomes Pause', async () => {
     const user = setup();
     renderDetail();
     await ownerReady();
 
-    await user.click(screen.getByRole("button", { name: "Play" }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
 
-    assert.deepEqual(panel.types(), ["closePanel", "ContinuePlay"]);
-    assert.equal(storedPlayFlag(), "on");
-    assert.ok(screen.getByRole("button", { name: "Pause" }));
+    assert.deepEqual(panel.types(), ['closePanel', 'ContinuePlay']);
+    assert.equal(storedPlayFlag(), 'on');
+    assert.ok(screen.getByRole('button', { name: 'Pause' }));
 });
 
-test("play: a playHandler prop receives the status instead of the storage", async () => {
+test('play: a playHandler prop receives the status instead of the storage', async () => {
     const user = setup();
     const playHandler = mock.fn();
     renderDetail({ playHandler });
     await ownerReady();
 
-    await user.click(screen.getByRole("button", { name: "Play" }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
 
-    assert.deepEqual(playHandler.mock.calls.map((c) => c.arguments), [["on"]]);
-    assert.notEqual(storedPlayFlag(), "on");
+    assert.deepEqual(
+        playHandler.mock.calls.map((c) => c.arguments),
+        [['on']],
+    );
+    assert.notEqual(storedPlayFlag(), 'on');
 });
 
-test("pause: Pause turns the playing flag off, tells the SDK and the button goes back to Play", async () => {
+test('pause: Pause turns the playing flag off, tells the SDK and the button goes back to Play', async () => {
     const user = setup();
     renderDetail();
     await ownerReady();
-    await user.click(screen.getByRole("button", { name: "Play" }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
 
-    await user.click(screen.getByRole("button", { name: "Pause" }));
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
 
-    assert.equal(storedPlayFlag(), "off");
-    const pause = panel.seen.find((e) => e.type === "PausePlay");
-    assert.ok(pause, "PausePlay was triggered");
-    assert.ok(screen.getByRole("button", { name: "Play" }));
+    assert.equal(storedPlayFlag(), 'off');
+    const pause = panel.seen.find((e) => e.type === 'PausePlay');
+    assert.ok(pause, 'PausePlay was triggered');
+    assert.ok(screen.getByRole('button', { name: 'Play' }));
 });
 
-test("play state follows the SDK events: PausePlay pauses, ContinuePlay plays", async () => {
+test('play state follows the SDK events: PausePlay pauses, ContinuePlay plays', async () => {
     renderDetail();
     await ownerReady();
 
     await act(async () => {
-        document.dispatchEvent(new CustomEvent("ContinuePlay"));
+        document.dispatchEvent(new CustomEvent('ContinuePlay'));
     });
-    assert.ok(screen.getByRole("button", { name: "Pause" }));
+    assert.ok(screen.getByRole('button', { name: 'Pause' }));
 
     await act(async () => {
-        document.dispatchEvent(new CustomEvent("PausePlay"));
+        document.dispatchEvent(new CustomEvent('PausePlay'));
     });
-    assert.ok(screen.getByRole("button", { name: "Play" }));
+    assert.ok(screen.getByRole('button', { name: 'Play' }));
 });
 
-test("open while the recording is already playing shows Pause", async () => {
+test('open while the recording is already playing shows Pause', async () => {
     const data = makeRecording();
-    StorageUtil.setToStore("on", CONFIG.RECORDING_IS_PLAYING, true);
+    StorageUtil.setToStore('on', CONFIG.RECORDING_IS_PLAYING, true);
     StorageUtil.setToStore(data, CONFIG.SELECTED_RECORDING, false);
     renderDetail({ data });
-    assert.ok(await screen.findByRole("button", { name: "Pause" }));
+    assert.ok(await screen.findByRole('button', { name: 'Pause' }));
 });
 
-test("completed: UDAPlaybackCompleted shows Restart and opens the panel again", async () => {
+test('completed: UDAPlaybackCompleted shows Restart and opens the panel again', async () => {
     renderDetail();
     await ownerReady();
 
     await act(async () => {
-        document.dispatchEvent(new CustomEvent("UDAPlaybackCompleted"));
+        document.dispatchEvent(new CustomEvent('UDAPlaybackCompleted'));
     });
 
-    assert.ok(screen.getByRole("button", { name: "Restart" }));
-    assert.deepEqual(panel.types(), ["openPanel"]);
+    assert.ok(screen.getByRole('button', { name: 'Restart' }));
+    assert.deepEqual(panel.types(), ['openPanel']);
 });
 
-test("completed: with enableHidePanelAfterCompletion the detail goes back without opening the panel", async () => {
-    const { onBack, cancelHandler } = renderDetail({ config: makeConfig({ enableHidePanelAfterCompletion: true }) });
+test('completed: with enableHidePanelAfterCompletion the detail goes back without opening the panel', async () => {
+    const { onBack, cancelHandler } = renderDetail({
+        config: makeConfig({ enableHidePanelAfterCompletion: true }),
+    });
     await ownerReady();
 
     await act(async () => {
-        document.dispatchEvent(new CustomEvent("UDAPlaybackCompleted"));
+        document.dispatchEvent(new CustomEvent('UDAPlaybackCompleted'));
     });
 
     assert.equal(onBack.mock.callCount(), 1);
-    assert.deepEqual(cancelHandler.mock.calls.map((c) => c.arguments), [[false]]);
-    assert.equal(panel.types().includes("openPanel"), false);
-    assert.equal(storedPlayFlag(), "off");
+    assert.deepEqual(
+        cancelHandler.mock.calls.map((c) => c.arguments),
+        [[false]],
+    );
+    assert.equal(panel.types().includes('openPanel'), false);
+    assert.equal(storedPlayFlag(), 'off');
 });
 
-test("completed: a recording whose steps are all completed opens as completed", async () => {
+test('completed: a recording whose steps are all completed opens as completed', async () => {
     const data = makeRecording({
         steps: [
-            { id: 1, label: "One", status: "completed" },
-            { id: 2, label: "Two", status: "completed" },
+            { id: 1, label: 'One', status: 'completed' },
+            { id: 2, label: 'Two', status: 'completed' },
         ],
     });
     renderDetail({ data });
-    assert.ok(await screen.findByRole("button", { name: "Restart" }));
+    assert.ok(await screen.findByRole('button', { name: 'Restart' }));
 });
 
-test("replay: Restart clears the step statuses, closes the panel and plays again", async () => {
+test('replay: Restart clears the step statuses, closes the panel and plays again', async () => {
     const user = setup();
     const data = makeRecording({
         steps: [
-            { id: 1, label: "One", status: "completed" },
-            { id: 2, label: "Two", status: "completed" },
+            { id: 1, label: 'One', status: 'completed' },
+            { id: 2, label: 'Two', status: 'completed' },
         ],
     });
     renderDetail({ data });
 
-    await user.click(await screen.findByRole("button", { name: "Restart" }));
+    await user.click(await screen.findByRole('button', { name: 'Restart' }));
 
-    assert.deepEqual(calls.recordUserClickData.at(-1), ["replay", "", 42]);
-    assert.deepEqual(panel.types(), ["closePanel", "ContinuePlay"]);
-    assert.equal(storedPlayFlag(), "on");
-    assert.ok(screen.getByRole("button", { name: "Pause" }));
+    assert.deepEqual(calls.recordUserClickData.at(-1), ['replay', '', 42]);
+    assert.deepEqual(panel.types(), ['closePanel', 'ContinuePlay']);
+    assert.equal(storedPlayFlag(), 'on');
+    assert.ok(screen.getByRole('button', { name: 'Pause' }));
     const stored = storedRecording();
     assert.deepEqual(
         stored.userclicknodesSet.map((n: any) => n.status),
         [undefined, undefined],
-        "no step keeps its completed status",
+        'no step keeps its completed status',
     );
 });
 
-test("play one step: a matched step is marked completed in the stored recording", async () => {
+test('play one step: a matched step is marked completed in the stored recording', async () => {
     const user = setup();
     renderDetail();
     await ownerReady();
 
-    await user.click(screen.getByText("Enter the address"));
+    await user.click(screen.getByText('Enter the address'));
 
-    assert.deepEqual(panel.types(), ["closePanel"]);
+    assert.deepEqual(panel.types(), ['closePanel']);
     const [playItem] = calls.matchNode[0];
     assert.equal(playItem.index, 1);
     assert.equal(playItem.node.id, 2);
     await act(async () => {});
     assert.deepEqual(
         storedRecording().userclicknodesSet.map((n: any) => n.status),
-        [undefined, "completed", undefined],
+        [undefined, 'completed', undefined],
     );
 });
 
-test("play one step: a step that is not found is logged and the panel opens again", async () => {
+test('play one step: a step that is not found is logged and the panel opens again', async () => {
     const user = setup();
     impl.matchNode = async () => false;
     renderDetail();
     await ownerReady();
 
-    await user.click(screen.getByText("Pay"));
+    await user.click(screen.getByText('Pay'));
     await act(async () => {});
 
-    assert.deepEqual(panel.types(), ["closePanel", "openPanel"]);
-    assert.deepEqual(calls.recordUserClickData.at(-1), ["playBackError", "", 42]);
+    assert.deepEqual(panel.types(), ['closePanel', 'openPanel']);
+    assert.deepEqual(calls.recordUserClickData.at(-1), [
+        'playBackError',
+        '',
+        42,
+    ]);
 });
 
-test("vote: Like and Dislike go to the SDK with the recording id", async () => {
+test('vote: Like and Dislike go to the SDK with the recording id', async () => {
     const user = setup();
     impl.vote = async (_record: any, type: string) =>
-        type === "up" ? { upVoteCount: 5, downVoteCount: 1 } : { upVoteCount: 4, downVoteCount: 2 };
+        type === 'up'
+            ? { upVoteCount: 5, downVoteCount: 1 }
+            : { upVoteCount: 4, downVoteCount: 2 };
     renderDetail();
     await ownerReady();
 
-    await user.click(screen.getByRole("button", { name: "Like" }));
-    assert.deepEqual(calls.vote.at(-1), [{ id: 42 }, "up"]);
-    assert.deepEqual(calls.recordUserClickData.at(-1), ["upVote", "", 42]);
+    await user.click(screen.getByRole('button', { name: 'Like' }));
+    assert.deepEqual(calls.vote.at(-1), [{ id: 42 }, 'up']);
+    assert.deepEqual(calls.recordUserClickData.at(-1), ['upVote', '', 42]);
 
-    await user.click(screen.getByRole("button", { name: "Dislike" }));
-    assert.deepEqual(calls.vote.at(-1), [{ id: 42 }, "down"]);
-    assert.deepEqual(calls.recordUserClickData.at(-1), ["downVote", "", 42]);
+    await user.click(screen.getByRole('button', { name: 'Dislike' }));
+    assert.deepEqual(calls.vote.at(-1), [{ id: 42 }, 'down']);
+    assert.deepEqual(calls.recordUserClickData.at(-1), ['downVote', '', 42]);
 });
 
-test("vote: a failed vote is caught, nothing changes in the UI and the user is told", async () => {
+test('vote: a failed vote is caught, nothing changes in the UI and the user is told', async () => {
     const user = setup();
     impl.vote = async () => {
-        throw new Error("vote failed");
+        throw new Error('vote failed');
     };
-    const { Toaster } = await import("sonner");
+    const { Toaster } = await import('sonner');
     const data = makeRecording();
     render(
         h(
             React.Fragment,
             null,
             h(Toaster),
-            h(RecordingDetail, { data, title: "Fallback title", config: makeConfig(), onBack: mock.fn() }),
+            h(RecordingDetail, {
+                data,
+                title: 'Fallback title',
+                config: makeConfig(),
+                onBack: mock.fn(),
+            }),
         ),
     );
     await ownerReady();
     await act(async () => {});
     const fillOf = (name: string) =>
-        screen.getByRole("button", { name }).querySelector("path")?.getAttribute("fill");
+        screen
+            .getByRole('button', { name })
+            .querySelector('path')
+            ?.getAttribute('fill');
 
-    await user.click(screen.getByRole("button", { name: "Like" }));
+    await user.click(screen.getByRole('button', { name: 'Like' }));
     await act(async () => {});
 
     assert.equal(calls.vote.length, 1);
-    assert.equal(fillOf("Like"), "none", "the vote is not shown as given");
-    assert.equal(fillOf("Dislike"), "none");
+    assert.equal(fillOf('Like'), 'none', 'the vote is not shown as given');
+    assert.equal(fillOf('Dislike'), 'none');
     assert.equal(
-        (calls.recordUserClickData ?? []).some((c: any[]) => c[0] === "upVote"),
+        (calls.recordUserClickData ?? []).some((c: any[]) => c[0] === 'upVote'),
         false,
-        "no vote is recorded for analytics",
+        'no vote is recorded for analytics',
     );
-    assert.ok(await screen.findByText("Failed to record your vote. Please try again."));
+    assert.ok(
+        await screen.findByText(
+            'Failed to record your vote. Please try again.',
+        ),
+    );
 });
 
-test("hidden: hiding the detail on the same instance removes its listeners and shows it fresh again", async () => {
+test('hidden: hiding the detail on the same instance removes its listeners and shows it fresh again', async () => {
     // The early returns sit above the hooks of the body. With them in the same component, a hide
     // renders no hooks at all: React does not warn, but it drops the effects without running their
     // cleanups, so the old listeners stay on `document` and a completed playback still reacts.
     const errors: string[] = [];
     const originalError = console.error;
     console.error = (...args: any[]) => {
-        errors.push(args.map(String).join(" "));
+        errors.push(args.map(String).join(' '));
     };
     try {
         const data = makeRecording();
-        const props = { title: "Fallback title", config: makeConfig(), onBack: mock.fn() };
+        const props = {
+            title: 'Fallback title',
+            config: makeConfig(),
+            onBack: mock.fn(),
+        };
         const view = render(h(RecordingDetail, { ...props, data }));
         await ownerReady();
 
         view.rerender(h(RecordingDetail, { ...props, data, visible: false }));
-        assert.equal(view.container.innerHTML, "");
+        assert.equal(view.container.innerHTML, '');
         await act(async () => {
-            document.dispatchEvent(new CustomEvent("UDAPlaybackCompleted"));
+            document.dispatchEvent(new CustomEvent('UDAPlaybackCompleted'));
         });
-        assert.deepEqual(panel.types(), [], "a hidden detail does not react to the SDK's events");
+        assert.deepEqual(
+            panel.types(),
+            [],
+            "a hidden detail does not react to the SDK's events",
+        );
 
         view.rerender(h(RecordingDetail, { ...props, data, visible: true }));
-        assert.ok(await screen.findByRole("heading", { name: "Checkout flow" }));
-        assert.ok(screen.getByRole("button", { name: "Play" }), "the shown detail starts fresh");
+        assert.ok(
+            await screen.findByRole('heading', { name: 'Checkout flow' }),
+        );
+        assert.ok(
+            screen.getByRole('button', { name: 'Play' }),
+            'the shown detail starts fresh',
+        );
     } finally {
         console.error = originalError;
     }
     assert.deepEqual(
         errors.filter((e) => /hook|Rendered (more|fewer)/i.test(e)),
         [],
-        "no hook-order error",
+        'no hook-order error',
     );
 });
 
-test("another recording in the same place starts fresh: no vote or other state of the previous one stays", async () => {
+test('another recording in the same place starts fresh: no vote or other state of the previous one stays', async () => {
     const user = setup();
     impl.vote = async () => ({ upVoteCount: 5, downVoteCount: 1 });
     const first = makeRecording();
-    const second = makeRecording({ id: 43, names: ["Other flow"] });
-    const props = { title: "Fallback title", config: makeConfig(), onBack: mock.fn() };
+    const second = makeRecording({ id: 43, names: ['Other flow'] });
+    const props = {
+        title: 'Fallback title',
+        config: makeConfig(),
+        onBack: mock.fn(),
+    };
     const view = render(h(RecordingDetail, { ...props, data: first }));
     await ownerReady();
     await act(async () => {});
     const fillOf = (name: string) =>
-        screen.getByRole("button", { name }).querySelector("path")?.getAttribute("fill");
-    await user.click(screen.getByRole("button", { name: "Like" }));
-    assert.equal(fillOf("Like"), "hsl(var(--widget-icon-active))", "the vote on the first recording is shown");
+        screen
+            .getByRole('button', { name })
+            .querySelector('path')
+            ?.getAttribute('fill');
+    await user.click(screen.getByRole('button', { name: 'Like' }));
+    assert.equal(
+        fillOf('Like'),
+        'hsl(var(--widget-icon-active))',
+        'the vote on the first recording is shown',
+    );
 
     view.rerender(h(RecordingDetail, { ...props, data: second }));
     await act(async () => {});
 
-    assert.ok(screen.getByRole("heading", { name: "Other flow" }), "the second recording is shown");
-    assert.equal(fillOf("Like"), "none", "the vote of the first recording does not carry over");
-    assert.deepEqual(calls.getVoteRecord.at(-1), [{ id: 43 }], "the vote of the second recording is read");
+    assert.ok(
+        screen.getByRole('heading', { name: 'Other flow' }),
+        'the second recording is shown',
+    );
+    assert.equal(
+        fillOf('Like'),
+        'none',
+        'the vote of the first recording does not carry over',
+    );
+    assert.deepEqual(
+        calls.getVoteRecord.at(-1),
+        [{ id: 43 }],
+        'the vote of the second recording is read',
+    );
 });
 
-test("playback listeners read the latest config: a config change after the first render is used", async () => {
+test('playback listeners read the latest config: a config change after the first render is used', async () => {
     const data = makeRecording();
     const onBack = mock.fn();
     const cancelHandler = mock.fn();
-    const props = { title: "Fallback title", onBack, cancelHandler, data };
-    const view = render(h(RecordingDetail, { ...props, config: makeConfig({ enableHidePanelAfterCompletion: false }) }));
+    const props = { title: 'Fallback title', onBack, cancelHandler, data };
+    const view = render(
+        h(RecordingDetail, {
+            ...props,
+            config: makeConfig({ enableHidePanelAfterCompletion: false }),
+        }),
+    );
     await ownerReady();
 
-    view.rerender(h(RecordingDetail, { ...props, config: makeConfig({ enableHidePanelAfterCompletion: true }) }));
+    view.rerender(
+        h(RecordingDetail, {
+            ...props,
+            config: makeConfig({ enableHidePanelAfterCompletion: true }),
+        }),
+    );
     await act(async () => {
-        document.dispatchEvent(new CustomEvent("UDAPlaybackCompleted"));
+        document.dispatchEvent(new CustomEvent('UDAPlaybackCompleted'));
     });
 
-    assert.equal(onBack.mock.callCount(), 1, "the detail went back, as the new config says");
-    assert.equal(panel.types().includes("openPanel"), false, "the panel is not opened again");
+    assert.equal(
+        onBack.mock.callCount(),
+        1,
+        'the detail went back, as the new config says',
+    );
+    assert.equal(
+        panel.types().includes('openPanel'),
+        false,
+        'the panel is not opened again',
+    );
 });
 
-test("playback listeners call the latest backNav: the BackToSearchResults event reaches the new onBack, not the first", async () => {
+test('playback listeners call the latest backNav: the BackToSearchResults event reaches the new onBack, not the first', async () => {
     const data = makeRecording();
     const firstOnBack = mock.fn();
     const latestOnBack = mock.fn();
-    const props = { title: "Fallback title", config: makeConfig(), data };
+    const props = { title: 'Fallback title', config: makeConfig(), data };
     const view = render(h(RecordingDetail, { ...props, onBack: firstOnBack }));
     await ownerReady();
 
     view.rerender(h(RecordingDetail, { ...props, onBack: latestOnBack }));
     await act(async () => {
-        document.dispatchEvent(new CustomEvent("BackToSearchResults"));
+        document.dispatchEvent(new CustomEvent('BackToSearchResults'));
     });
 
-    assert.equal(latestOnBack.mock.callCount(), 1, "the new onBack is called");
-    assert.equal(firstOnBack.mock.callCount(), 0, "the first onBack, held by an old closure, is not called");
+    assert.equal(latestOnBack.mock.callCount(), 1, 'the new onBack is called');
+    assert.equal(
+        firstOnBack.mock.callCount(),
+        0,
+        'the first onBack, held by an old closure, is not called',
+    );
 });
 
-test("vote: the button of the stored vote is filled and a new vote moves the fill", async () => {
+test('vote: the button of the stored vote is filled and a new vote moves the fill', async () => {
     const user = setup();
     impl.getVoteRecord = async () => ({ upvote: 1, downvote: 0 });
     renderDetail();
     await ownerReady();
     const fillOf = (name: string) =>
-        screen.getByRole("button", { name }).querySelector("path")?.getAttribute("fill");
+        screen
+            .getByRole('button', { name })
+            .querySelector('path')
+            ?.getAttribute('fill');
 
     await act(async () => {});
-    assert.equal(fillOf("Like"), "hsl(var(--widget-icon-active))");
-    assert.equal(fillOf("Dislike"), "none");
+    assert.equal(fillOf('Like'), 'hsl(var(--widget-icon-active))');
+    assert.equal(fillOf('Dislike'), 'none');
 
-    await user.click(screen.getByRole("button", { name: "Dislike" }));
-    assert.equal(fillOf("Like"), "none");
-    assert.equal(fillOf("Dislike"), "hsl(var(--widget-icon-active))");
+    await user.click(screen.getByRole('button', { name: 'Dislike' }));
+    assert.equal(fillOf('Like'), 'none');
+    assert.equal(fillOf('Dislike'), 'hsl(var(--widget-icon-active))');
 
-    await user.click(screen.getByRole("button", { name: "Like" }));
-    assert.equal(fillOf("Like"), "hsl(var(--widget-icon-active))");
-    assert.equal(fillOf("Dislike"), "none");
+    await user.click(screen.getByRole('button', { name: 'Like' }));
+    assert.equal(fillOf('Like'), 'hsl(var(--widget-icon-active))');
+    assert.equal(fillOf('Dislike'), 'none');
 });
 
-test("delete: Delete asks first; No keeps the recording, Yes deletes it, refreshes the list and goes back", async () => {
+test('delete: Delete asks first; No keeps the recording, Yes deletes it, refreshes the list and goes back', async () => {
     const user = setup();
     const { onBack, cancelHandler, refetchSearch, showLoader } = renderDetail();
     await user.click(await ownerReady());
 
-    assert.ok(screen.getByText("Are you Sure You Want to Delete?"));
-    await user.click(screen.getByRole("button", { name: "No" }));
-    assert.equal(screen.queryByText("Are you Sure You Want to Delete?"), null);
-    assert.equal(calls.deleteRecording, undefined, "nothing was deleted");
+    assert.ok(screen.getByText('Are you Sure You Want to Delete?'));
+    await user.click(screen.getByRole('button', { name: 'No' }));
+    assert.equal(screen.queryByText('Are you Sure You Want to Delete?'), null);
+    assert.equal(calls.deleteRecording, undefined, 'nothing was deleted');
 
-    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
     // The wait for the search index is a timer: use the fake clock from here on, and fireEvent
     // (user-event waits on a real setTimeout after each action).
-    mock.timers.enable({ apis: ["setTimeout"] });
+    mock.timers.enable({ apis: ['setTimeout'] });
     await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Yes" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
     });
 
     assert.deepEqual(calls.deleteRecording, [[{ id: 42 }]]);
-    assert.deepEqual(calls.recordUserClickData.at(-1), ["delete", "", 42]);
-    assert.deepEqual(showLoader.mock.calls.map((c) => c.arguments), [[true]]);
-    assert.equal(onBack.mock.callCount(), 0, "the detail stays until the index interval has passed");
+    assert.deepEqual(calls.recordUserClickData.at(-1), ['delete', '', 42]);
+    assert.deepEqual(
+        showLoader.mock.calls.map((c) => c.arguments),
+        [[true]],
+    );
+    assert.equal(
+        onBack.mock.callCount(),
+        0,
+        'the detail stays until the index interval has passed',
+    );
 
     await act(async () => {
         mock.timers.tick(CONFIG.indexInterval);
     });
     assert.equal(onBack.mock.callCount(), 1);
-    assert.deepEqual(cancelHandler.mock.calls.map((c) => c.arguments), [[true]]);
-    assert.deepEqual(refetchSearch.mock.calls.map((c) => c.arguments), [["on"]]);
-    assert.deepEqual(showLoader.mock.calls.map((c) => c.arguments), [[true], [false]]);
+    assert.deepEqual(
+        cancelHandler.mock.calls.map((c) => c.arguments),
+        [[true]],
+    );
+    assert.deepEqual(
+        refetchSearch.mock.calls.map((c) => c.arguments),
+        [['on']],
+    );
+    assert.deepEqual(
+        showLoader.mock.calls.map((c) => c.arguments),
+        [[true], [false]],
+    );
 });
 
-test("share: Share opens the link dialog with the share URL of the recording and copies it", async () => {
+test('share: Share opens the link dialog with the share URL of the recording and copies it', async () => {
     // The clipboard write starts a two-second timer: it runs on the fake clock.
     const written: string[] = [];
     (navigator.clipboard as any).writeText = async (text: string) => {
         written.push(text);
     };
     // A string id: the share URL of a number id is empty today (see the next test).
-    renderDetail({ data: makeRecording({ id: "42" }) });
+    renderDetail({ data: makeRecording({ id: '42' }) });
     await ownerReady();
-    mock.timers.enable({ apis: ["setTimeout"] });
+    mock.timers.enable({ apis: ['setTimeout'] });
 
     await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Share" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     });
 
     const expected = new URL(window.location.href);
-    expected.searchParams.set(CONFIG.UDA_URL_Param, "42");
-    assert.ok(screen.getByText("Copy the link"));
+    expected.searchParams.set(CONFIG.UDA_URL_Param, '42');
+    assert.ok(screen.getByText('Copy the link'));
     assert.ok(screen.getByText(expected.toString()));
-    assert.deepEqual(calls.recordUserClickData.at(-1), ["shareLink", "", "42"]);
+    assert.deepEqual(calls.recordUserClickData.at(-1), ['shareLink', '', '42']);
 
     await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     });
     assert.deepEqual(written, [expected.toString()]);
 });
 
-test("share: a numeric recording id gives no share URL, so the dialog shows the page address", async () => {
+test('share: a numeric recording id gives no share URL, so the dialog shows the page address', async () => {
     // Characterises the code as it is: `buildShareUrl` only accepts a string id.
     renderDetail({ data: makeRecording({ id: 42 }) });
     await ownerReady();
-    mock.timers.enable({ apis: ["setTimeout"] });
+    mock.timers.enable({ apis: ['setTimeout'] });
 
     await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Share" }));
+        fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     });
 
     assert.ok(screen.getByText(window.location.href));
 });
 
-test("back: Go back leaves play mode, clears the SDK selection and calls onBack and cancelHandler", async () => {
+test('back: Go back leaves play mode, clears the SDK selection and calls onBack and cancelHandler', async () => {
     const user = setup();
     const { onBack, cancelHandler } = renderDetail();
     await ownerReady();
-    await user.click(screen.getByRole("button", { name: "Play" }));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
     panel.seen.length = 0;
 
-    await user.click(screen.getByRole("button", { name: "Go back" }));
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
 
-    assert.deepEqual(calls.recordUserClickData.at(-1), ["backToSearchResults", "", 42]);
-    assert.deepEqual(panel.types(), ["openPanel"]);
-    assert.equal(storedPlayFlag(), "off");
+    assert.deepEqual(calls.recordUserClickData.at(-1), [
+        'backToSearchResults',
+        '',
+        42,
+    ]);
+    assert.deepEqual(panel.types(), ['openPanel']);
+    assert.equal(storedPlayFlag(), 'off');
     assert.equal(onBack.mock.callCount(), 1);
-    assert.deepEqual(cancelHandler.mock.calls.map((c) => c.arguments), [[false]]);
+    assert.deepEqual(
+        cancelHandler.mock.calls.map((c) => c.arguments),
+        [[false]],
+    );
     const types = core.dispatchedTypes();
-    assert.ok(types.includes(sdk.setSelectedRecordingDetails(null).type), "the SDK selection is cleared");
-    assert.ok(types.includes(sdk.cancelStepEditing().type), "a step edit in progress is cancelled");
+    assert.ok(
+        types.includes(sdk.setSelectedRecordingDetails(null).type),
+        'the SDK selection is cleared',
+    );
+    assert.ok(
+        types.includes(sdk.cancelStepEditing().type),
+        'a step edit in progress is cancelled',
+    );
 });
 
 test("the SDK's selected recording replaces the shown one while it plays: all steps completed shows Restart", async () => {
     const data = makeRecording();
     renderDetail({ data });
     await ownerReady();
-    assert.ok(screen.getByRole("button", { name: "Play" }));
+    assert.ok(screen.getByRole('button', { name: 'Play' }));
 
     const played = {
         ...data,
-        userclicknodesSet: data.userclicknodesSet.map((n: any) => ({ ...n, status: "completed" })),
+        userclicknodesSet: data.userclicknodesSet.map((n: any) => ({
+            ...n,
+            status: 'completed',
+        })),
     };
     await act(async () => {
         core.setCoreState({ recording: { selectedRecordingDetails: played } });
     });
 
-    assert.ok(screen.getByRole("button", { name: "Restart" }));
+    assert.ok(screen.getByRole('button', { name: 'Restart' }));
 });

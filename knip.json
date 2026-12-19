@@ -7,12 +7,14 @@
     "tests/**/*.{test,spec}.ts",
     "tests/helpers/*-loader.mjs"
   ],
-  "project": ["src/**", "public/*.js", "scripts/**", "store/**/*.mjs", "tests/**", "*.js"],
-  "ignoreDependencies": [
-    "buffer",
-    "tailwindcss",
-    "prettier",
-    "html-validate"
+  "project": [
+    "src/**",
+    "public/*.js",
+    "scripts/**",
+    "store/**/*.mjs",
+    "tests/**",
+    "*.js"
   ],
+  "ignoreDependencies": ["buffer", "tailwindcss", "html-validate"],
   "rules": { "exports": "warn", "types": "warn", "duplicates": "warn" }
 }

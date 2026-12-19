@@ -1,0 +1,36 @@
+# Parked files stay as they are.
+parked
+
+# Build output.
+dist
+build
+out
+node_modules
+
+# Markdown.
+*.md
+
+# Files that npm, release tools and the build write.
+package*.json
+CHANGELOG.md
+.release-please-manifest.json
+package-lock.json
+*.lock
+pnpm-lock.yaml
+tests/screenshots/baseline/
+
+# Styles and generated imports.
+src/index.css
+src/imports/
+
+# Extension manifests (site.webmanifest comes from a favicon generator).
+public/manifest*.json
+public/site.webmanifest
+
+# Audit report written by a tool.
+docs/agentic-readiness-report/
+tsconfig*.json
+
+# Protected paths that phase 3.5 owns.
+.github/
+scripts/ci/

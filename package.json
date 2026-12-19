@@ -67,6 +67,8 @@
     "test:screenshots": "playwright test --config tests/screenshots/playwright.config.ts",
     "test:screenshots:update": "playwright test --config tests/screenshots/playwright.config.ts --update-snapshots=all",
     "lint": "eslint . --max-warnings 413",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "knip": "knip"
   },
   "overrides": {

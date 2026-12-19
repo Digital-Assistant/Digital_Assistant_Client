@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
 export async function resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith(".") && !/\.[cm]?[jt]sx?$/.test(specifier)) {
-        for (const ext of [".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+    if (specifier.startsWith('.') && !/\.[cm]?[jt]sx?$/.test(specifier)) {
+        for (const ext of ['.ts', '.tsx', '/index.ts', '/index.tsx']) {
             try {
                 return await nextResolve(`${specifier}${ext}`, context);
             } catch {
@@ -16,9 +16,13 @@ export async function resolve(specifier, context, nextResolve) {
 }
 
 export async function load(url, context, nextLoad) {
-    if (url.startsWith("file://") && !url.includes("/node_modules/") && (url.endsWith(".tsx") || url.includes("/src/") && url.endsWith(".ts"))) {
+    if (
+        url.startsWith('file://') &&
+        !url.includes('/node_modules/') &&
+        (url.endsWith('.tsx') || (url.includes('/src/') && url.endsWith('.ts')))
+    ) {
         const filePath = fileURLToPath(url);
-        const source = readFileSync(filePath, "utf8");
+        const source = readFileSync(filePath, 'utf8');
         const transpiled = ts.transpileModule(source, {
             fileName: filePath,
             compilerOptions: {
@@ -30,7 +34,7 @@ export async function load(url, context, nextLoad) {
             },
         });
         return {
-            format: "module",
+            format: 'module',
             source: transpiled.outputText,
             shortCircuit: true,
         };

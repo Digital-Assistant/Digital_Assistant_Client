@@ -1,4 +1,4 @@
-import { safeExecute } from "./safeExecute";
+import { safeExecute } from './safeExecute';
 
 export interface ScreenResolutionDetails {
     rawWidth: number | null;
@@ -17,25 +17,29 @@ export interface ScreenAlertResult {
     reason?: string;
 }
 
-export const SCREEN_ALERT_HOST_ID = "udan-screen-alert-root";
-export const SCREEN_ALERT_DISMISS_PREFIX = "udan:screen-alert-dismissed";
+export const SCREEN_ALERT_HOST_ID = 'udan-screen-alert-root';
+export const SCREEN_ALERT_DISMISS_PREFIX = 'udan:screen-alert-dismissed';
 
-type SessionStorageReader = Pick<Storage, "getItem">;
-type SessionStorageWriter = Pick<Storage, "setItem">;
+type SessionStorageReader = Pick<Storage, 'getItem'>;
+type SessionStorageWriter = Pick<Storage, 'setItem'>;
 
 const resolveOrigin = (origin?: string | null): string => {
-    if (typeof origin === "string" && origin.trim().length > 0) {
+    if (typeof origin === 'string' && origin.trim().length > 0) {
         return origin.trim();
     }
     return safeExecute(
         () => {
-            if (typeof window !== "undefined" && window.location && window.location.origin) {
+            if (
+                typeof window !== 'undefined' &&
+                window.location &&
+                window.location.origin
+            ) {
                 return window.location.origin;
             }
-            return "default";
+            return 'default';
         },
-        "default",
-        "screenAlert.resolveOrigin"
+        'default',
+        'screenAlert.resolveOrigin',
     );
 };
 
@@ -44,12 +48,12 @@ export const getScreenAlertDismissKey = (origin?: string | null): string => {
 };
 
 export const getScreenAlertMessage = (
-    screenResult: ScreenAlertResult | null | undefined
+    screenResult: ScreenAlertResult | null | undefined,
 ): string | null => {
     if (!screenResult || screenResult.enablePluginForScreen !== false) {
         return null;
     }
-    if (typeof screenResult.message !== "string") {
+    if (typeof screenResult.message !== 'string') {
         return null;
     }
     const trimmed = screenResult.message.trim();
@@ -58,53 +62,55 @@ export const getScreenAlertMessage = (
 
 export const isScreenAlertDismissed = (
     storage?: SessionStorageReader | null,
-    origin?: string | null
+    origin?: string | null,
 ): boolean => {
     return safeExecute(
         () => {
             const targetStorage =
                 storage !== undefined
                     ? storage
-                    : typeof sessionStorage !== "undefined"
+                    : typeof sessionStorage !== 'undefined'
                       ? sessionStorage
                       : null;
             if (!targetStorage) {
                 return false;
             }
-            return targetStorage.getItem(getScreenAlertDismissKey(origin)) === "1";
+            return (
+                targetStorage.getItem(getScreenAlertDismissKey(origin)) === '1'
+            );
         },
         false,
-        "screenAlert.isScreenAlertDismissed"
+        'screenAlert.isScreenAlertDismissed',
     );
 };
 
 export const dismissScreenAlert = (
     storage?: SessionStorageWriter | null,
-    origin?: string | null
+    origin?: string | null,
 ): boolean => {
     return safeExecute(
         () => {
             const targetStorage =
                 storage !== undefined
                     ? storage
-                    : typeof sessionStorage !== "undefined"
+                    : typeof sessionStorage !== 'undefined'
                       ? sessionStorage
                       : null;
             if (!targetStorage) {
                 return false;
             }
-            targetStorage.setItem(getScreenAlertDismissKey(origin), "1");
+            targetStorage.setItem(getScreenAlertDismissKey(origin), '1');
             return true;
         },
         false,
-        "screenAlert.dismissScreenAlert"
+        'screenAlert.dismissScreenAlert',
     );
 };
 
 export const shouldShowDisabledScreenAlert = (
     screenResult: ScreenAlertResult | null | undefined,
     storage?: SessionStorageReader | null,
-    origin?: string | null
+    origin?: string | null,
 ): boolean => {
     if (!getScreenAlertMessage(screenResult)) {
         return false;
@@ -188,7 +194,7 @@ export const buildDisabledScreenAlertStyles = (): string => `
  * React app is not mounted.
  */
 export const showDisabledScreenAlert = (
-    screenResult: ScreenAlertResult | null | undefined
+    screenResult: ScreenAlertResult | null | undefined,
 ): boolean => {
     return safeExecute(
         () => {
@@ -196,61 +202,66 @@ export const showDisabledScreenAlert = (
             if (!message || isScreenAlertDismissed()) {
                 return false;
             }
-            if (typeof document === "undefined") {
+            if (typeof document === 'undefined') {
                 return false;
             }
 
             const existing = document.getElementById(SCREEN_ALERT_HOST_ID);
             if (existing) {
-                const msgEl = existing.shadowRoot?.querySelector(".uda-screen-alert__message");
+                const msgEl = existing.shadowRoot?.querySelector(
+                    '.uda-screen-alert__message',
+                );
                 if (msgEl) {
                     msgEl.textContent = message;
                 }
                 return true;
             }
 
-            const host = document.createElement("div");
+            const host = document.createElement('div');
             host.id = SCREEN_ALERT_HOST_ID;
-            host.className = "uda_exclude";
+            host.className = 'uda_exclude';
 
-            const shadowRoot = host.attachShadow({ mode: "open" });
+            const shadowRoot = host.attachShadow({ mode: 'open' });
 
-            const style = document.createElement("style");
+            const style = document.createElement('style');
             style.textContent = buildDisabledScreenAlertStyles();
             shadowRoot.appendChild(style);
 
-            const banner = document.createElement("div");
-            banner.className = "uda-screen-alert";
-            banner.setAttribute("role", "alert");
-            banner.setAttribute("aria-live", "polite");
+            const banner = document.createElement('div');
+            banner.className = 'uda-screen-alert';
+            banner.setAttribute('role', 'alert');
+            banner.setAttribute('aria-live', 'polite');
 
-            const body = document.createElement("div");
-            body.className = "uda-screen-alert__body";
+            const body = document.createElement('div');
+            body.className = 'uda-screen-alert__body';
 
-            const title = document.createElement("p");
-            title.className = "uda-screen-alert__title";
-            title.textContent = "UDAN Assistant Disabled";
+            const title = document.createElement('p');
+            title.className = 'uda-screen-alert__title';
+            title.textContent = 'UDAN Assistant Disabled';
 
-            const messageEl = document.createElement("p");
-            messageEl.className = "uda-screen-alert__message";
+            const messageEl = document.createElement('p');
+            messageEl.className = 'uda-screen-alert__message';
             messageEl.textContent = message;
 
             body.appendChild(title);
             body.appendChild(messageEl);
 
-            const closeButton = document.createElement("button");
-            closeButton.type = "button";
-            closeButton.className = "uda-screen-alert__close";
-            closeButton.setAttribute("aria-label", "Dismiss screen resolution alert");
-            closeButton.textContent = "Dismiss";
-            closeButton.addEventListener("click", () => {
+            const closeButton = document.createElement('button');
+            closeButton.type = 'button';
+            closeButton.className = 'uda-screen-alert__close';
+            closeButton.setAttribute(
+                'aria-label',
+                'Dismiss screen resolution alert',
+            );
+            closeButton.textContent = 'Dismiss';
+            closeButton.addEventListener('click', () => {
                 dismissScreenAlert();
                 safeExecute(
                     () => {
                         host.remove();
                     },
                     undefined,
-                    "screenAlert.removeHost"
+                    'screenAlert.removeHost',
                 );
             });
 
@@ -266,6 +277,6 @@ export const showDisabledScreenAlert = (
             return true;
         },
         false,
-        "screenAlert.showDisabledScreenAlert"
+        'screenAlert.showDisabledScreenAlert',
     );
 };

@@ -2,22 +2,22 @@
 //   - Host fixture page (buttons, form, link, UDASdkReady config hook)
 //   - Mock OIDC / Keycloak discovery, /auth, /token (PKCE S256 + refresh), /logout
 //   - Mock UDAN Server REST API (/api/user/getsessionkey, checkauthid, checkusersession, users/me, search/all, clickevents)
-import { createHash, randomBytes } from "node:crypto";
-import { createServer } from "node:http";
+import { createHash, randomBytes } from 'node:crypto';
+import { createServer } from 'node:http';
 
 const MOCK_SEQUENCES = [
     {
-        id: "9101",
-        name: "E2E Checkout Flow",
-        status: "Active",
-        usersessionid: "9001",
+        id: '9101',
+        name: 'E2E Checkout Flow',
+        status: 'Active',
+        usersessionid: '9001',
         userclicknodesSet: [],
     },
     {
-        id: "9102",
-        name: "E2E Account Settings",
-        status: "Active",
-        usersessionid: "9001",
+        id: '9102',
+        name: 'E2E Account Settings',
+        status: 'Active',
+        usersessionid: '9001',
         userclicknodesSet: [],
     },
 ];
@@ -29,46 +29,54 @@ function mockStep(id, label) {
     return {
         id,
         clickednodename: label,
-        domain: "127.0.0.1",
-        urlpath: "/",
-        html5: "0",
-        clickedpath: "",
+        domain: '127.0.0.1',
+        urlpath: '/',
+        html5: '0',
+        clickedpath: '',
         objectdata: JSON.stringify({ meta: { displayText: label }, node: {} }),
     };
 }
 
 const MOCK_SEQUENCES_WITH_STEPS = [
     {
-        id: "9101",
-        name: "E2E Checkout Flow",
-        status: "Active",
-        usersessionid: "9001",
+        id: '9101',
+        name: 'E2E Checkout Flow',
+        status: 'Active',
+        usersessionid: '9001',
         upVoteCount: 0,
         downVoteCount: 0,
-        userclicknodesSet: [mockStep(9201, "Open the cart"), mockStep(9202, "Enter the address"), mockStep(9203, "Pay")],
+        userclicknodesSet: [
+            mockStep(9201, 'Open the cart'),
+            mockStep(9202, 'Enter the address'),
+            mockStep(9203, 'Pay'),
+        ],
     },
     {
-        id: "9102",
-        name: "E2E Account Settings",
-        status: "Active",
-        usersessionid: "9001",
+        id: '9102',
+        name: 'E2E Account Settings',
+        status: 'Active',
+        usersessionid: '9001',
         upVoteCount: 0,
         downVoteCount: 0,
-        userclicknodesSet: [mockStep(9211, "Open the profile"), mockStep(9212, "Change the language")],
+        userclicknodesSet: [
+            mockStep(9211, 'Open the profile'),
+            mockStep(9212, 'Change the language'),
+        ],
     },
 ];
 
 function makeJwt(payload) {
-    const encode = (obj) => Buffer.from(JSON.stringify(obj), "utf8").toString("base64url");
-    return `${encode({ alg: "RS256", typ: "JWT" })}.${encode(payload)}.e2e-sig`;
+    const encode = (obj) =>
+        Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
+    return `${encode({ alg: 'RS256', typ: 'JWT' })}.${encode(payload)}.e2e-sig`;
 }
 
 function readBody(req) {
     return new Promise((resolve, reject) => {
         const chunks = [];
-        req.on("data", (chunk) => chunks.push(chunk));
-        req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-        req.on("error", reject);
+        req.on('data', (chunk) => chunks.push(chunk));
+        req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+        req.on('error', reject);
     });
 }
 
@@ -128,10 +136,10 @@ export async function startMockServers() {
     // What the screenshot specs change per screen. The defaults are what the E2E check uses.
     //   search: "default" | "steps" (recordings with steps) | "empty" (no recordings) | "error" (HTTP 500)
     //   save:   "ok" | "fail" (HTTP 500 on the save calls) | "hold" (save calls wait for releaseSave())
-    const behaviour = { search: "default", save: "ok" };
+    const behaviour = { search: 'default', save: 'ok' };
     let saveGate = null;
     const holdSave = () => {
-        if (behaviour.save !== "hold") return Promise.resolve();
+        if (behaviour.save !== 'hold') return Promise.resolve();
         saveGate ??= new Promise((resolve) => {
             releaseSaveGate = resolve;
         });
@@ -140,45 +148,53 @@ export async function startMockServers() {
     let releaseSaveGate = () => {};
 
     const corsHeaders = {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "Authorization, UDAN-Realm, Content-Type, X-SDK-Client",
-        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers':
+            'Authorization, UDAN-Realm, Content-Type, X-SDK-Client',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
     };
 
     const json = (res, status, data) => {
-        res.writeHead(status, { "Content-Type": "application/json", ...corsHeaders });
+        res.writeHead(status, {
+            'Content-Type': 'application/json',
+            ...corsHeaders,
+        });
         res.end(JSON.stringify(data));
     };
 
     const server = createServer(async (req, res) => {
-        const url = new URL(req.url || "/", `http://${req.headers.host || "127.0.0.1"}`);
+        const url = new URL(
+            req.url || '/',
+            `http://${req.headers.host || '127.0.0.1'}`,
+        );
         const path = url.pathname;
-        const method = (req.method || "GET").toUpperCase();
-        const rawBody = method === "POST" || method === "PUT" ? await readBody(req) : "";
+        const method = (req.method || 'GET').toUpperCase();
+        const rawBody =
+            method === 'POST' || method === 'PUT' ? await readBody(req) : '';
 
         recordedRequests.push({
             method,
             path,
             query: url.search,
-            realm: req.headers["udan-realm"] || "",
-            authorization: req.headers.authorization || "",
-            contentType: req.headers["content-type"] || "",
+            realm: req.headers['udan-realm'] || '',
+            authorization: req.headers.authorization || '',
+            contentType: req.headers['content-type'] || '',
             body: rawBody,
         });
 
-        if (method === "OPTIONS") {
+        if (method === 'OPTIONS') {
             res.writeHead(204, corsHeaders);
             res.end();
             return;
         }
 
         // ---- Host HTML fixture ----
-        if (method === "GET" && (path === "/" || path === "/host.html")) {
-            res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        if (method === 'GET' && (path === '/' || path === '/host.html')) {
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
             res.end(hostPageHtml());
             return;
         }
-        if (method === "GET" && path === "/favicon.ico") {
+        if (method === 'GET' && path === '/favicon.ico') {
             res.writeHead(204);
             res.end();
             return;
@@ -191,7 +207,10 @@ export async function startMockServers() {
             const subPath = realmMatch[2];
             const issuer = `http://127.0.0.1:${server.address().port}/realms/${encodeURIComponent(realm)}`;
 
-            if (method === "GET" && subPath === ".well-known/openid-configuration") {
+            if (
+                method === 'GET' &&
+                subPath === '.well-known/openid-configuration'
+            ) {
                 return json(res, 200, {
                     issuer,
                     authorization_endpoint: `${issuer}/protocol/openid-connect/auth`,
@@ -200,64 +219,82 @@ export async function startMockServers() {
                 });
             }
 
-            if (method === "GET" && subPath === "protocol/openid-connect/auth") {
-                const redirectUri = url.searchParams.get("redirect_uri");
-                const state = url.searchParams.get("state") || "";
-                const nonce = url.searchParams.get("nonce") || "";
-                const clientId = url.searchParams.get("client_id") || "";
-                const codeChallenge = url.searchParams.get("code_challenge") || "";
-                const codeChallengeMethod = url.searchParams.get("code_challenge_method") || "";
-                const prompt = url.searchParams.get("prompt") || "";
+            if (
+                method === 'GET' &&
+                subPath === 'protocol/openid-connect/auth'
+            ) {
+                const redirectUri = url.searchParams.get('redirect_uri');
+                const state = url.searchParams.get('state') || '';
+                const nonce = url.searchParams.get('nonce') || '';
+                const clientId = url.searchParams.get('client_id') || '';
+                const codeChallenge =
+                    url.searchParams.get('code_challenge') || '';
+                const codeChallengeMethod =
+                    url.searchParams.get('code_challenge_method') || '';
+                const prompt = url.searchParams.get('prompt') || '';
 
-                if (!redirectUri) return json(res, 400, { error: "invalid_request" });
+                if (!redirectUri)
+                    return json(res, 400, { error: 'invalid_request' });
                 const target = new URL(redirectUri);
 
-                if (prompt === "none") {
-                    target.searchParams.set("error", "login_required");
-                    if (state) target.searchParams.set("state", state);
+                if (prompt === 'none') {
+                    target.searchParams.set('error', 'login_required');
+                    if (state) target.searchParams.set('state', state);
                     res.writeHead(302, { Location: target.toString() });
                     res.end();
                     return;
                 }
 
-                const code = `mock-code-${randomBytes(8).toString("hex")}`;
+                const code = `mock-code-${randomBytes(8).toString('hex')}`;
                 authCodes.set(code, {
                     clientId,
                     redirectUri,
                     nonce,
                     codeChallenge,
                     codeChallengeMethod,
-                    sub: "e2e-user-sub-1",
-                    email: "e2e-tester@example.test",
+                    sub: 'e2e-user-sub-1',
+                    email: 'e2e-tester@example.test',
                 });
-                target.searchParams.set("code", code);
-                if (state) target.searchParams.set("state", state);
+                target.searchParams.set('code', code);
+                if (state) target.searchParams.set('state', state);
                 res.writeHead(302, { Location: target.toString() });
                 res.end();
                 return;
             }
 
-            if (method === "POST" && subPath === "protocol/openid-connect/token") {
+            if (
+                method === 'POST' &&
+                subPath === 'protocol/openid-connect/token'
+            ) {
                 const form = new URLSearchParams(rawBody);
-                const grantType = form.get("grant_type");
-                const clientId = form.get("client_id") || "";
+                const grantType = form.get('grant_type');
+                const clientId = form.get('client_id') || '';
 
-                if (grantType === "authorization_code") {
-                    const code = form.get("code") || "";
-                    const verifier = form.get("code_verifier") || "";
+                if (grantType === 'authorization_code') {
+                    const code = form.get('code') || '';
+                    const verifier = form.get('code_verifier') || '';
                     const saved = authCodes.get(code);
                     authCodes.delete(code);
                     if (!saved || saved.clientId !== clientId) {
-                        return json(res, 400, { error: "invalid_grant" });
+                        return json(res, 400, { error: 'invalid_grant' });
                     }
-                    if (saved.codeChallengeMethod === "S256") {
-                        const computed = createHash("sha256").update(verifier).digest("base64url");
+                    if (saved.codeChallengeMethod === 'S256') {
+                        const computed = createHash('sha256')
+                            .update(verifier)
+                            .digest('base64url');
                         if (computed !== saved.codeChallenge) {
-                            return json(res, 400, { error: "invalid_grant", error_description: "PKCE mismatch" });
+                            return json(res, 400, {
+                                error: 'invalid_grant',
+                                error_description: 'PKCE mismatch',
+                            });
                         }
                     }
-                    const refreshToken = `mock-rt-${randomBytes(8).toString("hex")}`;
-                    activeRefreshTokens.set(refreshToken, { clientId, sub: saved.sub, email: saved.email });
+                    const refreshToken = `mock-rt-${randomBytes(8).toString('hex')}`;
+                    activeRefreshTokens.set(refreshToken, {
+                        clientId,
+                        sub: saved.sub,
+                        email: saved.email,
+                    });
                     const accessToken = makeJwt({
                         iss: issuer,
                         azp: clientId,
@@ -275,17 +312,21 @@ export async function startMockServers() {
                         access_token: accessToken,
                         refresh_token: refreshToken,
                         id_token: idToken,
-                        token_type: "Bearer",
+                        token_type: 'Bearer',
                         expires_in: 300,
                         refresh_expires_in: 86400,
                     });
                 }
 
-                if (grantType === "refresh_token") {
-                    const rt = form.get("refresh_token") || "";
+                if (grantType === 'refresh_token') {
+                    const rt = form.get('refresh_token') || '';
                     const info = activeRefreshTokens.get(rt);
-                    if (!info || revokedRefreshTokens.has(rt) || info.clientId !== clientId) {
-                        return json(res, 400, { error: "invalid_grant" });
+                    if (
+                        !info ||
+                        revokedRefreshTokens.has(rt) ||
+                        info.clientId !== clientId
+                    ) {
+                        return json(res, 400, { error: 'invalid_grant' });
                     }
                     const nextAccess = makeJwt({
                         iss: issuer,
@@ -296,17 +337,20 @@ export async function startMockServers() {
                     return json(res, 200, {
                         access_token: nextAccess,
                         refresh_token: rt,
-                        token_type: "Bearer",
+                        token_type: 'Bearer',
                         expires_in: 300,
                     });
                 }
 
-                return json(res, 400, { error: "unsupported_grant_type" });
+                return json(res, 400, { error: 'unsupported_grant_type' });
             }
 
-            if (method === "POST" && subPath === "protocol/openid-connect/logout") {
+            if (
+                method === 'POST' &&
+                subPath === 'protocol/openid-connect/logout'
+            ) {
                 const form = new URLSearchParams(rawBody);
-                const rt = form.get("refresh_token") || "";
+                const rt = form.get('refresh_token') || '';
                 if (rt) {
                     activeRefreshTokens.delete(rt);
                     revokedRefreshTokens.add(rt);
@@ -318,88 +362,106 @@ export async function startMockServers() {
         }
 
         // ---- Mock UDAN Server REST API (/api/*) ----
-        if (path.startsWith("/api/")) {
-            const realmHeader = req.headers["udan-realm"];
+        if (path.startsWith('/api/')) {
+            const realmHeader = req.headers['udan-realm'];
             if (!realmHeader || !String(realmHeader).trim()) {
-                return json(res, 400, { error: "UDAN-Realm header is required" });
+                return json(res, 400, {
+                    error: 'UDAN-Realm header is required',
+                });
             }
 
-            if (method === "GET" && path === "/api/user/getsessionkey") {
-                res.writeHead(200, { "Content-Type": "text/plain", ...corsHeaders });
-                res.end("E2ESESSIONKEY1234567");
+            if (method === 'GET' && path === '/api/user/getsessionkey') {
+                res.writeHead(200, {
+                    'Content-Type': 'text/plain',
+                    ...corsHeaders,
+                });
+                res.end('E2ESESSIONKEY1234567');
                 return;
             }
 
             // Authenticated endpoints require Bearer token
-            const authHeader = req.headers.authorization || "";
+            const authHeader = req.headers.authorization || '';
             if (!/^Bearer \S+/.test(authHeader)) {
-                return json(res, 401, { error: "Unauthorized" });
+                return json(res, 401, { error: 'Unauthorized' });
             }
 
-            if (method === "POST" && path === "/api/user/checkauthid") {
-                const body = JSON.parse(rawBody || "{}");
+            if (method === 'POST' && path === '/api/user/checkauthid') {
+                const body = JSON.parse(rawBody || '{}');
                 return json(res, 200, {
                     id: 9001,
-                    authid: body.authid || "e2e-user-sub-1",
-                    authsource: body.authsource || "keycloak",
+                    authid: body.authid || 'e2e-user-sub-1',
+                    authsource: body.authsource || 'keycloak',
                     emailid: body.emailid || null,
                 });
             }
 
-            if (method === "POST" && path === "/api/user/checkusersession") {
-                const body = JSON.parse(rawBody || "{}");
+            if (method === 'POST' && path === '/api/user/checkusersession') {
+                const body = JSON.parse(rawBody || '{}');
                 return json(res, 200, {
-                    usersessionid: body.usersessionid || "E2ESESSIONKEY1234567",
+                    usersessionid: body.usersessionid || 'E2ESESSIONKEY1234567',
                     userauthid: body.userauthid || 9001,
                 });
             }
 
-            if (method === "GET" && path === "/api/users/me") {
-                return json(res, 200, { userName: "e2e-tester@example.test" });
+            if (method === 'GET' && path === '/api/users/me') {
+                return json(res, 200, { userName: 'e2e-tester@example.test' });
             }
 
-            if (method === "GET" && path === "/api/search/all") {
-                const domain = url.searchParams.get("domain");
-                const userSessionId = url.searchParams.get("userSessionId");
+            if (method === 'GET' && path === '/api/search/all') {
+                const domain = url.searchParams.get('domain');
+                const userSessionId = url.searchParams.get('userSessionId');
                 if (!domain || !userSessionId) {
-                    return json(res, 400, { error: "domain and userSessionId are required" });
+                    return json(res, 400, {
+                        error: 'domain and userSessionId are required',
+                    });
                 }
-                if (behaviour.search === "error") {
-                    return json(res, 500, { error: "Search is not available" });
+                if (behaviour.search === 'error') {
+                    return json(res, 500, { error: 'Search is not available' });
                 }
-                if (behaviour.search === "empty") {
+                if (behaviour.search === 'empty') {
                     return json(res, 200, []);
                 }
-                const source = behaviour.search === "steps" ? MOCK_SEQUENCES_WITH_STEPS : MOCK_SEQUENCES;
-                const query = (url.searchParams.get("query") || "").trim().toLowerCase();
+                const source =
+                    behaviour.search === 'steps'
+                        ? MOCK_SEQUENCES_WITH_STEPS
+                        : MOCK_SEQUENCES;
+                const query = (url.searchParams.get('query') || '')
+                    .trim()
+                    .toLowerCase();
                 const filtered = query
                     ? source.filter((s) => s.name.toLowerCase().includes(query))
                     : source;
                 return json(res, 200, filtered);
             }
 
-            if (method === "PUT" && path === "/api/clickevents/userclick") {
+            if (method === 'PUT' && path === '/api/clickevents/userclick') {
                 res.writeHead(204, corsHeaders);
                 res.end();
                 return;
             }
 
-            if (method === "POST" && (path === "/api/clickevents/clickednode" || path === "/api/clickevents/recordsequencedata")) {
+            if (
+                method === 'POST' &&
+                (path === '/api/clickevents/clickednode' ||
+                    path === '/api/clickevents/recordsequencedata')
+            ) {
                 await holdSave();
-                if (behaviour.save === "fail") {
-                    return json(res, 500, { error: "The recording could not be saved" });
+                if (behaviour.save === 'fail') {
+                    return json(res, 500, {
+                        error: 'The recording could not be saved',
+                    });
                 }
-                return json(res, 200, JSON.parse(rawBody || "{}"));
+                return json(res, 200, JSON.parse(rawBody || '{}'));
             }
 
-            return json(res, 404, { error: "Not found" });
+            return json(res, 404, { error: 'Not found' });
         }
 
-        res.writeHead(404, { "Content-Type": "text/plain" });
-        res.end("Not found");
+        res.writeHead(404, { 'Content-Type': 'text/plain' });
+        res.end('Not found');
     });
 
-    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     const port = server.address().port;
     const baseUrl = `http://127.0.0.1:${port}`;
 

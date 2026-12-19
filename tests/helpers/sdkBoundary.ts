@@ -10,8 +10,8 @@
 //
 // The SDK's axios instance gets an adapter that rejects, so a request that the doubles miss fails
 // the test instead of leaving the process.
-import * as real from "@udan/digital-assistant-sdk";
-export * from "@udan/digital-assistant-sdk";
+import * as real from '@udan/digital-assistant-sdk';
+export * from '@udan/digital-assistant-sdk';
 
 type AnyFn = (...args: any[]) => any;
 
@@ -22,7 +22,7 @@ export const calls: Record<string, any[][]> = {};
 export const strayRequests: string[] = [];
 
 export const defaults: Record<string, AnyFn> = {
-    getUserId: async () => "user-1",
+    getUserId: async () => 'user-1',
     getVoteRecord: async () => null,
     vote: async () => ({ upVoteCount: 1, downVoteCount: 0 }),
     deleteRecording: async () => ({}),
@@ -32,8 +32,8 @@ export const defaults: Record<string, AnyFn> = {
     updateRecordClicks: async (click: any) => click,
     updateSequnceIndex: async () => ({}),
     fetchStatuses: async () => [
-        { id: 1, name: "Draft" },
-        { id: 2, name: "Published" },
+        { id: 1, name: 'Draft' },
+        { id: 2, name: 'Published' },
     ],
     saveStepChanges: async ({ recordData, index, stepEditValue }: any) => {
         const data = recordData.map((node: any, i: number) =>
@@ -42,12 +42,19 @@ export const defaults: Record<string, AnyFn> = {
         return { success: true, data };
     },
     validateStepNameWithProfanity: async (name: string) => {
-        if (!String(name ?? "").trim()) {
-            return { success: false, error: "Step name is required" };
+        if (!String(name ?? '').trim()) {
+            return { success: false, error: 'Step name is required' };
         }
-        return { success: true, data: { hasProfanity: false, cleanedValue: name } };
+        return {
+            success: true,
+            data: { hasProfanity: false, cleanedValue: name },
+        };
     },
-    finalSaveSequence: async (_payload: any, _recordData: any[], onProgress?: (percent: number) => void) => {
+    finalSaveSequence: async (
+        _payload: any,
+        _recordData: any[],
+        onProgress?: (percent: number) => void,
+    ) => {
         onProgress?.(50);
         return { response: { id: 4242 } };
     },
@@ -60,7 +67,7 @@ export const defaults: Record<string, AnyFn> = {
     checkBrowser: () => ({
         enableUDAPlugin: true,
         udaBrowserVar: (globalThis as any).chrome,
-        udaIdentifiedBrowser: { name: "Chrome" },
+        udaIdentifiedBrowser: { name: 'Chrome' },
     }),
     checkScreenSize: () => ({ enablePluginForScreen: true }),
 };
@@ -74,40 +81,46 @@ export function resetBoundary(): void {
     Object.assign(impl, defaults);
 }
 
-const double = (name: string): AnyFn => (...args: any[]) => {
-    (calls[name] ??= []).push(args);
-    return impl[name](...args);
-};
+const double =
+    (name: string): AnyFn =>
+    (...args: any[]) => {
+        (calls[name] ??= []).push(args);
+        return impl[name](...args);
+    };
 
-export const getUserId = double("getUserId");
-export const getVoteRecord = double("getVoteRecord");
-export const vote = double("vote");
-export const deleteRecording = double("deleteRecording");
-export const recordUserClickData = double("recordUserClickData");
-export const matchNode = double("matchNode");
-export const updateRecording = double("updateRecording");
-export const updateRecordClicks = double("updateRecordClicks");
-export const updateSequnceIndex = double("updateSequnceIndex");
-export const fetchStatuses = double("fetchStatuses");
-export const saveStepChanges = double("saveStepChanges");
-export const validateStepNameWithProfanity = double("validateStepNameWithProfanity");
-export const finalSaveSequence = double("finalSaveSequence");
-export const fetchSearchResults = double("fetchSearchResults");
-export const fetchRecord = double("fetchRecord");
-export const startRecording = double("startRecording");
-export const cancelRecording = double("cancelRecording");
-export const checkBrowser = double("checkBrowser");
-export const checkScreenSize = double("checkScreenSize");
+export const getUserId = double('getUserId');
+export const getVoteRecord = double('getVoteRecord');
+export const vote = double('vote');
+export const deleteRecording = double('deleteRecording');
+export const recordUserClickData = double('recordUserClickData');
+export const matchNode = double('matchNode');
+export const updateRecording = double('updateRecording');
+export const updateRecordClicks = double('updateRecordClicks');
+export const updateSequnceIndex = double('updateSequnceIndex');
+export const fetchStatuses = double('fetchStatuses');
+export const saveStepChanges = double('saveStepChanges');
+export const validateStepNameWithProfanity = double(
+    'validateStepNameWithProfanity',
+);
+export const finalSaveSequence = double('finalSaveSequence');
+export const fetchSearchResults = double('fetchSearchResults');
+export const fetchRecord = double('fetchRecord');
+export const startRecording = double('startRecording');
+export const cancelRecording = double('cancelRecording');
+export const checkBrowser = double('checkBrowser');
+export const checkScreenSize = double('checkScreenSize');
 
 // The error logger posts to the backend; here it only records.
 export const UDAErrorLogger = {
-    error: double("errorLog"),
-    info: double("errorLog"),
-    warn: double("errorLog"),
-    debug: double("errorLog"),
+    error: double('errorLog'),
+    info: double('errorLog'),
+    warn: double('errorLog'),
+    debug: double('errorLog'),
 };
 
 real.apiClient.getAxiosInstance().defaults.adapter = async (config: any) => {
-    strayRequests.push(`${config.method ?? "get"} ${config.baseURL ?? ""}${config.url ?? ""}`);
-    throw new Error("Network is disabled in the UI tests (axios)");
+    strayRequests.push(
+        `${config.method ?? 'get'} ${config.baseURL ?? ''}${config.url ?? ''}`,
+    );
+    throw new Error('Network is disabled in the UI tests (axios)');
 };

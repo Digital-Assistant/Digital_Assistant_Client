@@ -9,9 +9,9 @@
  * "no stamp" (install type, then PROD). The result is cached: the stamp cannot change while the
  * extension runs.
  */
-import { parseTierStamp, type Environment } from "./runtimeEnvironment";
+import { parseTierStamp, type Environment } from './runtimeEnvironment';
 
-export const TIER_STAMP_FILE = "tier.json";
+export const TIER_STAMP_FILE = 'tier.json';
 
 export interface TierStampDeps {
     /** `chrome.runtime.getURL` */
@@ -19,9 +19,13 @@ export interface TierStampDeps {
     fetchText: (url: string) => Promise<string>;
 }
 
-export async function readTierStamp(deps: TierStampDeps): Promise<Environment | undefined> {
+export async function readTierStamp(
+    deps: TierStampDeps,
+): Promise<Environment | undefined> {
     try {
-        return parseTierStamp(await deps.fetchText(deps.getURL(TIER_STAMP_FILE)));
+        return parseTierStamp(
+            await deps.fetchText(deps.getURL(TIER_STAMP_FILE)),
+        );
     } catch {
         return undefined;
     }
@@ -30,11 +34,13 @@ export async function readTierStamp(deps: TierStampDeps): Promise<Environment | 
 let cached: Promise<Environment | undefined> | undefined;
 
 /** The stamp of this installed extension (read once per worker start). */
-export function getTierStamp(getURL: TierStampDeps["getURL"]): Promise<Environment | undefined> {
+export function getTierStamp(
+    getURL: TierStampDeps['getURL'],
+): Promise<Environment | undefined> {
     return (cached ??= readTierStamp({
         getURL,
         fetchText: async (url) => {
-            const response = await fetch(url, { cache: "no-store" });
+            const response = await fetch(url, { cache: 'no-store' });
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             return response.text();
         },

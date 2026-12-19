@@ -12,11 +12,14 @@ export function makeNode({ id, label, status, meta = {} }: NodeOptions): any {
     return {
         id,
         clickednodename: label,
-        domain: "app.example.test",
-        urlpath: "/",
-        html5: "0",
-        clickedpath: "",
-        objectdata: JSON.stringify({ meta: { displayText: label, ...meta }, node: {} }),
+        domain: 'app.example.test',
+        urlpath: '/',
+        html5: '0',
+        clickedpath: '',
+        objectdata: JSON.stringify({
+            meta: { displayText: label, ...meta },
+            node: {},
+        }),
         ...(status ? { status } : {}),
     };
 }
@@ -32,12 +35,12 @@ export interface RecordingOptions {
 /** A recording as `fetchSearchResults` / `fetchRecord` return it. */
 export function makeRecording({
     id = 42,
-    names = ["Checkout flow"],
-    owner = "user-1",
+    names = ['Checkout flow'],
+    owner = 'user-1',
     steps = [
-        { id: 1, label: "Open the cart" },
-        { id: 2, label: "Enter the address" },
-        { id: 3, label: "Pay" },
+        { id: 1, label: 'Open the cart' },
+        { id: 2, label: 'Enter the address' },
+        { id: 3, label: 'Pay' },
     ],
     additionalParams,
 }: RecordingOptions = {}): any {
@@ -55,10 +58,10 @@ export function makeRecording({
 /** The panel config (`window.UDAGlobalConfig`) with the editing, permission and slow-replay features on. */
 export function makeConfig(overrides: Record<string, unknown> = {}): any {
     return {
-        environment: "TEST",
-        apiBaseUrl: "https://test.example.invalid/api",
-        realm: "UDAN",
-        clientId: "uda-client",
+        environment: 'TEST',
+        apiBaseUrl: 'https://test.example.invalid/api',
+        realm: 'UDAN',
+        clientId: 'uda-client',
         enableEditingOfRecordings: true,
         enablePermissions: true,
         permissions: { enableForAllDomains: true, hidden: true },
