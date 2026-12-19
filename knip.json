@@ -15,6 +15,13 @@
     "tests/**",
     "*.js"
   ],
-  "ignoreDependencies": ["buffer", "tailwindcss", "@types/chrome"],
+  "ignoreDependencies": [
+    "buffer",
+    "tailwindcss",
+    "@types/chrome",
+    "@tailwindcss/postcss",
+    "postcss-loader",
+    "@axe-core/playwright"
+  ],
   "rules": { "exports": "warn", "types": "warn", "duplicates": "warn" }
 }
