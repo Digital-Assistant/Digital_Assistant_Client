@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 
 const currentEnvironment = (): string =>
-    String(
-        (window as any).UDAGlobalConfig?.environment ?? 'PROD',
-    ).toUpperCase();
+    String(window.UDAGlobalConfig?.environment ?? 'PROD').toUpperCase();
 
 /** "TEST" tag next to the "Beta" tag. Renders nothing for PROD. Follows UDAConfigUpdated. */
 export function EnvironmentBadge({ className = '' }: { className?: string }) {

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "module": "esnext",
+    "target": "es2022",
+    "allowImportingTsExtensions": true
+  },
+  "include": [
+    "tests/**/*",
+    "src/types/globals.d.ts"
+  ]
+}

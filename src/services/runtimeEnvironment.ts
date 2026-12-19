@@ -24,8 +24,6 @@ import {
     type EnvironmentSource,
 } from '../config/runtimeEnvironment';
 
-const g = globalThis as any;
-
 const pageSetKeys = new Set<string>();
 const appliedKeys = new Set<string>();
 let backendChoice: EnvironmentChoice | undefined;
@@ -36,7 +34,9 @@ let ready: Promise<void> | undefined;
 
 /** Environment the SDK uses right now (the SDK reads UDAGlobalConfig per request). */
 export function getEffectiveEnvironment(): Environment {
-    return normalizeEnvironment(g.UDAGlobalConfig?.environment) ?? 'PROD';
+    return (
+        normalizeEnvironment(globalThis.UDAGlobalConfig?.environment) ?? 'PROD'
+    );
 }
 
 export function getEnvironmentSource(): EnvironmentSource {
@@ -57,7 +57,7 @@ function sync() {
 function installPageWrapper() {
     if (installed) return;
     installed = true;
-    g.UDAPluginSDK = (config: Record<string, unknown>) => {
+    globalThis.UDAPluginSDK = (config: Record<string, unknown>) => {
         if (config && typeof config === 'object') {
             for (const [key, value] of Object.entries(config)) {
                 if (typeof value !== 'string') continue; // AppConfig rejects other types
@@ -94,7 +94,7 @@ function installPageWrapper() {
 }
 
 function fireReady() {
-    g.UDASdkIsReady = true;
+    globalThis.UDASdkIsReady = true;
     window.dispatchEvent(
         new CustomEvent('UDASdkReady', {
             detail: {

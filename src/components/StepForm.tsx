@@ -242,14 +242,15 @@ export function StepForm({
             const currentObjData = getObjData(currentStep.objectdata);
             const currentMeta = currentObjData?.meta || {};
 
-            let selectedElement = currentMeta.selectedElement
-                ? { ...currentMeta.selectedElement }
-                : {
-                      inputElement: '',
-                      inputType: '',
-                      displayName: 'Please Select',
-                      systemTag: '',
-                  };
+            let selectedElement: typeof currentMeta.selectedElement =
+                currentMeta.selectedElement
+                    ? { ...currentMeta.selectedElement }
+                    : {
+                          inputElement: '',
+                          inputType: '',
+                          displayName: 'Please Select',
+                          systemTag: '',
+                      };
 
             if (selectedType === 'Highlight') {
                 selectedElement.systemTag = 'highlight';

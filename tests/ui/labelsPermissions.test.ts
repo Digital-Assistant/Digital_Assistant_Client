@@ -78,7 +78,6 @@ function renderDetail(props: Record<string, any> = {}) {
             null,
             h(Toaster),
             h(RecordingDetail, {
-                data,
                 title: 'Fallback title',
                 config: makeConfig(),
                 ...handlers,

@@ -16,7 +16,7 @@ interface HeaderProps {
     config?: any;
 }
 
-const speech = (window as any).webkitSpeechRecognition;
+const speech = window.webkitSpeechRecognition;
 let UDAVoiceRecognition: any;
 if (speech) {
     UDAVoiceRecognition = speech;

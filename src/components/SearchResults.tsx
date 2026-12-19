@@ -109,7 +109,7 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                 const response = await fetchSearchResults({
                     keyword: debouncedKeyword,
                     page: _page,
-                    domain: encodeURI(domain),
+                    domain: encodeURI(String(domain)),
                 });
 
                 const newRecordings = response || [];
@@ -164,7 +164,7 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                     const domain = fetchDomain();
                     const record = await fetchRecord({
                         id: sequenceId,
-                        domain: encodeURI(domain),
+                        domain: encodeURI(String(domain)),
                     });
 
                     if (record) {
@@ -223,7 +223,7 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                 title={getRowObject(selectedRecording).sequenceName}
                 config={
                     typeof window !== 'undefined'
-                        ? (window as any).UDAGlobalConfig
+                        ? window.UDAGlobalConfig
                         : undefined
                 }
                 onBack={() => {

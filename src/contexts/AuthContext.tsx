@@ -17,6 +17,7 @@ import {
     setAuthToken,
     clearAuthToken,
     setAuthTokenRenewer,
+    type CustomConfig,
     type HostAuthToken,
 } from '@udan/digital-assistant-sdk';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
@@ -36,7 +37,7 @@ interface AuthContextType {
 }
 
 /** The SDK settings that decide which backend and realm a session belongs to. */
-const SESSION_CONFIG_KEYS = [
+const SESSION_CONFIG_KEYS: (keyof typeof CustomConfig)[] = [
     'environment',
     'apiBaseUrl',
     'tokenUrl',
@@ -47,10 +48,9 @@ const SESSION_CONFIG_KEYS = [
 ];
 
 function sessionConfigSignature(): string {
-    const config =
-        (typeof window !== 'undefined'
-            ? (window as any).UDAGlobalConfig
-            : undefined) || {};
+    const config: Partial<typeof CustomConfig> =
+        (typeof window !== 'undefined' ? window.UDAGlobalConfig : undefined) ||
+        {};
     return JSON.stringify(SESSION_CONFIG_KEYS.map((key) => config[key] ?? ''));
 }
 

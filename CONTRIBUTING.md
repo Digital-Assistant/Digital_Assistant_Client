@@ -19,7 +19,7 @@ The repo has no commit hooks. The checks below run in CI, so run them yourself b
 3. Run the checks:
    - `npm run lint` (ESLint: no error, and no more warnings than the limit in the `lint` script; a button needs a `type`; lower the limit when you fix warnings, never raise it; see [ADR 0005](docs/adr/0005-lint-format-and-type-rules.md))
    - `npm run format:check` (Prettier; `npm run format` rewrites the files, and the paths in `.prettierignore` stay as they are)
-   - `npx tsc --noEmit` (type check)
+   - `npm run typecheck` (`strict` type check of `src` and of `tests`; no new `any`, no `!` non-null assertion, no `@ts-ignore` or `@ts-expect-error`: give the value a real type; the `UDA*` globals are typed in `src/types/globals.d.ts`)
    - `npm test` (unit tests in `tests/`)
    - `npm run knip` (no unused files or packages)
    - `npm run build:prod` (build)

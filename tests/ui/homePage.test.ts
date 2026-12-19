@@ -63,7 +63,7 @@ function configure(overrides: Record<string, unknown> = {}) {
         realm: config.realm,
         clientId: config.clientId,
     });
-    (window as any).UDAGlobalConfig = config;
+    window.UDAGlobalConfig = config;
     return config;
 }
 
@@ -116,7 +116,9 @@ async function openPanel() {
 
 function renderLayout(props: Record<string, any> = {}) {
     return render(
-        providers(h(Layout, { ...props }, h('p', null, 'panel content'))),
+        providers(
+            h(Layout, { ...props, children: h('p', null, 'panel content') }),
+        ),
     );
 }
 
@@ -211,7 +213,9 @@ test('Layout: the Record button shows only when a handler is given', async () =>
     assertAbsent(screen.queryByRole('button', { name: 'Record' }));
 
     rerender(
-        providers(h(Layout, { onRecClick }, h('p', null, 'panel content'))),
+        providers(
+            h(Layout, { onRecClick, children: h('p', null, 'panel content') }),
+        ),
     );
     await user.click(screen.getByRole('button', { name: 'Record' }));
     assert.equal(onRecClick.mock.callCount(), 1);
@@ -378,7 +382,7 @@ test('HomePageUser: Record, Start and the countdown start the SDK recording and 
     });
     assert.ok(screen.getByText('1'));
     assert.equal(
-        calls.startRecording,
+        calls.startRecording?.length,
         undefined,
         'the SDK starts on the last tick',
     );

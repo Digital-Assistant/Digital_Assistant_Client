@@ -43,7 +43,6 @@ function renderDetail(props: Props = {}) {
     const data = props.data ?? makeRecording();
     const view = render(
         h(RecordingDetail, {
-            data,
             title: 'Fallback title',
             config: makeConfig(),
             ...handlers,
