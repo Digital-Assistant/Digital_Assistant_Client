@@ -281,13 +281,18 @@ const authDrivers = {
       const text = ((await message.isVisible()) ? await message.innerText() : "").trim();
       const again = await button.isEnabled().catch(() => false);
       const tokens = await worker.evaluate(async () => Boolean((await chrome.storage.local.get("udanKeycloakTokens")).udanKeycloakTokens));
-      // worker error: the worker's next storage read fails, so the sign-in throws before any window
+      // worker error: the worker's next sign-in window answers on an address that is not the extension's
+      // redirect, so the worker throws ("redirect", not a cancel) and the panel must show a message.
+      // (A failing chrome.storage read cannot do this: the SDK's UDAStorageService.get catches it and
+      // returns null, so the sign-in goes on to open a window.)
       await worker.evaluate(() => {
-        const area = chrome.storage.local;
-        globalThis.__udaE2EStorageGet = area.get;
-        area.get = function () {
-          area.get = globalThis.__udaE2EStorageGet;
-          return Promise.reject(new Error("storage refused by the behaviour check"));
+        const flow = chrome.identity.launchWebAuthFlow;
+        globalThis.__udaE2EFlowStub = flow;
+        chrome.identity.launchWebAuthFlow = (details, callback) => {
+          chrome.identity.launchWebAuthFlow = flow;
+          const answer = Promise.resolve("https://sign-in.invalid/answer");
+          if (typeof callback === "function") { answer.then(callback); return undefined; }
+          return answer;
         };
       });
       await button.click();
@@ -296,7 +301,7 @@ const authDrivers = {
         return /cancel/i.test(shown) ? "" : shown;
       }, "a message after the worker error", 10_000).catch(() => "");
       const enabledAfterError = await button.isEnabled().catch(() => false);
-      await worker.evaluate(() => { chrome.storage.local.get = globalThis.__udaE2EStorageGet; delete globalThis.__udaE2EStorageGet; });
+      await worker.evaluate(() => { chrome.identity.launchWebAuthFlow = globalThis.__udaE2EFlowStub; delete globalThis.__udaE2EFlowStub; });
       this.flows = [];
       return [
         { name: "No identity: the Sign-in button is shown (not signed in)", status: noIdentity ? "PASS" : "FAIL", evidence: `"Sign in with Google" ${noIdentity ? "visible" : "not visible"} before the press` },
