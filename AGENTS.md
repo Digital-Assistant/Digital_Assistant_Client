@@ -22,6 +22,7 @@ Browser extension UI (Chrome, Manifest V3) for the Universal Digital Assistant N
 
 ## Unfinished features
 - Never delete a `@future <id>` item (a control, a hidden part, a dormant component, compat code). The registry is `src/features/futureFeatures.ts`; `tests/futureFeatures.test.ts` fails when a tag and the registry differ. A visible control of an unfinished feature uses `FutureControl` ("Coming soon"). See [ADR 0004](docs/adr/0004-preserve-and-mark-unfinished-features.md).
+- `parked/` holds unused files that are kept on purpose ([parked/README.md](parked/README.md)). Nothing builds, type-checks or tests them. Do not import from it and do not delete from it.
 
 ## Environment settings
 - Schema = `environments/env.example` (14 public keys, each URL as a `Prod`/`Test` pair). Add a new key to `env.example` only (`scripts/build-env.js` and `generate-env.sh` read the schema; the UPPER_SNAKE Actions variable must also exist) and say so in the PR. Values come from `environments/<build>.env`, or an environment variable with the key's own name.

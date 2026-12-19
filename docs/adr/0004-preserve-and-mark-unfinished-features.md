@@ -24,9 +24,8 @@ Deleting a part would remove that decision from the owner.
    `aria-disabled="true"`, the hint "Coming soon" shows on hover and focus, and a click calls no handler. A part of a
    `planned` feature that is hidden stays hidden through a registry check.
 5. **Nothing tagged is deleted.** A `@future` item is not removed to tidy the tree. A file that has to leave the live
-   tree will move to a `parked/` folder, which does not exist yet (a later phase of the refactor adds it), and keeps
-   its tag; until then such a file stays where it is. The owner decides when a feature is built or removed; removing it also
-   removes its registry entry and its tags in the same pull request.
+   tree moves to [`parked/`](../../parked/README.md). The owner decides when a feature is built or removed; removing
+   it also removes its registry entry and its tags in the same pull request.
 6. **A built feature leaves the registry.** When a feature is built, its control becomes a normal control, and its tags
    and registry entry are removed in the same pull request.
 
