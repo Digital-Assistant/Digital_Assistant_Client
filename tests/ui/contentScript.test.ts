@@ -14,6 +14,7 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent } from '../helpers/domAssert.ts';
 
 const boundary = await import('../helpers/sdkBoundary.ts');
 const { impl } = boundary;
@@ -148,7 +149,7 @@ test('start-up: a browser that is not supported gets nothing: no marker, no scri
         document.documentElement.hasAttribute('data-udan-extension'),
         false,
     );
-    assert.equal(document.body.querySelector('script'), null);
+    assertAbsent(document.body.querySelector('script'));
     pageSends('RequestUDASessionData', { data: 'UDASignIn' });
     await settle();
     assert.deepEqual(script.sent, []);
@@ -172,7 +173,7 @@ test('start-up: a screen that is too small shows the disabled banner and starts 
         document.documentElement.hasAttribute('data-udan-extension'),
         false,
     );
-    assert.equal(document.body.querySelector('script'), null);
+    assertAbsent(document.body.querySelector('script'));
     pageSends('UDAGetEnvironment');
     await settle();
     assert.deepEqual(script.sent, []);

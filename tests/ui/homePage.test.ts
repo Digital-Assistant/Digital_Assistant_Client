@@ -14,6 +14,7 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent } from '../helpers/domAssert.ts';
 import React from 'react';
 import { makeRecording, makeConfig } from '../helpers/uiFixtures.ts';
 import { makeJwt } from '../helpers/mockBrowser.ts';
@@ -124,19 +125,16 @@ test('Layout: starts as the floating button, opens the panel on click and closes
     renderLayout();
 
     assert.ok(await openPanelButton());
-    assert.equal(screen.queryByText('panel content'), null);
+    assertAbsent(screen.queryByText('panel content'));
 
     await user.click(screen.getByRole('button', { name: 'Open UDAN panel' }));
     assert.ok(screen.getByText('panel content'));
     assert.ok(screen.getByRole('heading', { name: 'UDAN' }), 'the header');
     assert.ok(screen.getByText(/Copyrights Reserved/), 'the footer');
-    assert.equal(
-        screen.queryByRole('button', { name: 'Open UDAN panel' }),
-        null,
-    );
+    assertAbsent(screen.queryByRole('button', { name: 'Open UDAN panel' }));
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
-    assert.equal(screen.queryByText('panel content'), null);
+    assertAbsent(screen.queryByText('panel content'));
     assert.ok(screen.getByRole('button', { name: 'Open UDAN panel' }));
     assert.deepEqual(calls.recordUserClickData.at(-1), ['UDAPanelClosed']);
 });
@@ -153,7 +151,7 @@ test("Layout: the SDK's openPanel and closePanel events show and hide the panel"
     await act(async () => {
         document.dispatchEvent(new CustomEvent('closePanel'));
     });
-    assert.equal(screen.queryByText('panel content'), null);
+    assertAbsent(screen.queryByText('panel content'));
 });
 
 test('Layout: with enableUdaIcon off there is no floating button and the page element opens the panel', async () => {
@@ -168,10 +166,7 @@ test('Layout: with enableUdaIcon off there is no floating button and the page el
     });
     await act(async () => {});
 
-    assert.equal(
-        screen.queryByRole('button', { name: 'Open UDAN panel' }),
-        null,
-    );
+    assertAbsent(screen.queryByRole('button', { name: 'Open UDAN panel' }));
     assert.ok(
         trigger.classList.contains('uda_exclude'),
         'the page element is excluded from recording',
@@ -203,7 +198,7 @@ test('Layout: minimised for recording shows only the floating button, which asks
     const onFloatingButtonClick = mock.fn();
     renderLayout({ minimizeForRecording: true, onFloatingButtonClick });
 
-    assert.equal(screen.queryByText('panel content'), null);
+    assertAbsent(screen.queryByText('panel content'));
     await user.click(await openPanelButton());
     assert.equal(onFloatingButtonClick.mock.callCount(), 1);
 });
@@ -213,7 +208,7 @@ test('Layout: the Record button shows only when a handler is given', async () =>
     const onRecClick = mock.fn();
     const { rerender } = renderLayout();
     await openPanel();
-    assert.equal(screen.queryByRole('button', { name: 'Record' }), null);
+    assertAbsent(screen.queryByRole('button', { name: 'Record' }));
 
     rerender(
         providers(h(Layout, { onRecClick }, h('p', null, 'panel content'))),
@@ -236,8 +231,8 @@ test('HomePageUser: signed out shows the sign-in screen without search or Record
     const button = await screen.findByRole('button', {
         name: 'Sign in with Google',
     });
-    assert.equal(screen.queryByRole('button', { name: 'Record' }), null);
-    assert.equal(screen.queryByPlaceholderText('Search'), null);
+    assertAbsent(screen.queryByRole('button', { name: 'Record' }));
+    assertAbsent(screen.queryByPlaceholderText('Search'));
 
     await user.click(button);
     const requests = panel.seen
@@ -327,7 +322,7 @@ test('HomePageUser: opening a recording shows its detail and Go back returns to 
     assert.ok(
         await screen.findByRole('button', { name: 'View Checkout flow' }),
     );
-    assert.equal(screen.queryByRole('heading', { name: 'Steps' }), null);
+    assertAbsent(screen.queryByRole('heading', { name: 'Steps' }));
 });
 
 test('HomePageUser: Play on a card hides the panel and opens the recording in play mode', async () => {
@@ -353,7 +348,7 @@ test('HomePageUser: Play on a card hides the panel and opens the recording in pl
         'on',
     );
     // The panel is hidden while the page is played; the floating button brings it back on the detail.
-    assert.equal(screen.queryByRole('heading', { name: 'Steps' }), null);
+    assertAbsent(screen.queryByRole('heading', { name: 'Steps' }));
     await user.click(await openPanelButton());
     assert.ok(await screen.findByRole('heading', { name: 'Steps' }));
 });
@@ -393,9 +388,8 @@ test('HomePageUser: Record, Start and the countdown start the SDK recording and 
 
     assert.equal(calls.startRecording.length, 1);
     assert.ok(screen.getByText('Recording Sequence'));
-    assert.equal(
+    assertAbsent(
         screen.queryByRole('button', { name: 'Record' }),
-        null,
         'no second recording while one runs',
     );
 });
@@ -433,7 +427,7 @@ test('HomePageUser: with enableUDAIconDuringRecording the panel hides while reco
 
     // minimised: only the floating button, no panel
     const icon = await openPanelButton();
-    assert.equal(screen.queryByText('Recording Sequence'), null);
+    assertAbsent(screen.queryByText('Recording Sequence'));
 
     await user.click(icon);
     assert.ok(await screen.findByText('Recording Sequence'));

@@ -12,6 +12,7 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent, assertSameElement } from '../helpers/domAssert.ts';
 import React from 'react';
 import { makeRecording, makeConfig } from '../helpers/uiFixtures.ts';
 
@@ -84,8 +85,8 @@ test('recording detail: skip previous, skip next and report are visible, aria-di
 
     for (const control of controls) await user.click(control);
     // Nothing opens: no report dialog, no form.
-    assert.equal(screen.queryByText('Report Recording Issue'), null);
-    assert.equal(screen.queryByPlaceholderText('Description'), null);
+    assertAbsent(screen.queryByText('Report Recording Issue'));
+    assertAbsent(screen.queryByPlaceholderText('Description'));
     // Play still works next to the disabled skip buttons.
     assert.equal(
         screen
@@ -124,7 +125,7 @@ test('FutureControl: keeps the icon, is aria-disabled, shows Coming soon and nev
         0,
         'a click does not reach the element behind the control',
     );
-    assert.equal(
+    assertSameElement(
         document.activeElement,
         control,
         'the control stays focusable, so the hint is reachable',

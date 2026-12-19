@@ -13,10 +13,11 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent } from '../helpers/domAssert.ts';
 import React from 'react';
 import { makeRecording, makeConfig } from '../helpers/uiFixtures.ts';
 
-const { render, cleanup, screen, act, fireEvent } =
+const { render, cleanup, screen, act, fireEvent, waitFor } =
     await import('@testing-library/react');
 const userEvent = (await import('@testing-library/user-event')).default;
 const sdk = await import('@udan/digital-assistant-sdk');
@@ -111,11 +112,8 @@ test("open: someone else's recording has no edit and no delete", async () => {
     await screen.findByRole('button', { name: 'Share' });
     await act(async () => {});
 
-    assert.equal(screen.queryByRole('button', { name: 'Delete' }), null);
-    assert.equal(
-        screen.queryByRole('button', { name: 'Edit recording' }),
-        null,
-    );
+    assertAbsent(screen.queryByRole('button', { name: 'Delete' }));
+    assertAbsent(screen.queryByRole('button', { name: 'Edit recording' }));
 });
 
 test('open: the name falls back to the title prop when the stored name is not JSON', async () => {
@@ -511,18 +509,22 @@ test('vote: the button of the stored vote is filled and a new vote moves the fil
             .getByRole('button', { name })
             .querySelector('path')
             ?.getAttribute('fill');
+    const FILLED = 'hsl(var(--widget-icon-active))';
+    // The vote is set after the user and the stored vote are read from the SDK, and after each click
+    // after the vote call: React renders that outside the click, so wait for the fill.
+    const expectFill = (like: string, dislike: string) =>
+        waitFor(() => {
+            assert.equal(fillOf('Like'), like, 'fill of Like');
+            assert.equal(fillOf('Dislike'), dislike, 'fill of Dislike');
+        });
 
-    await act(async () => {});
-    assert.equal(fillOf('Like'), 'hsl(var(--widget-icon-active))');
-    assert.equal(fillOf('Dislike'), 'none');
+    await expectFill(FILLED, 'none');
 
     await user.click(screen.getByRole('button', { name: 'Dislike' }));
-    assert.equal(fillOf('Like'), 'none');
-    assert.equal(fillOf('Dislike'), 'hsl(var(--widget-icon-active))');
+    await expectFill('none', FILLED);
 
     await user.click(screen.getByRole('button', { name: 'Like' }));
-    assert.equal(fillOf('Like'), 'hsl(var(--widget-icon-active))');
-    assert.equal(fillOf('Dislike'), 'none');
+    await expectFill(FILLED, 'none');
 });
 
 test('delete: Delete asks first; No keeps the recording, Yes deletes it, refreshes the list and goes back', async () => {
@@ -532,7 +534,7 @@ test('delete: Delete asks first; No keeps the recording, Yes deletes it, refresh
 
     assert.ok(screen.getByText('Are you Sure You Want to Delete?'));
     await user.click(screen.getByRole('button', { name: 'No' }));
-    assert.equal(screen.queryByText('Are you Sure You Want to Delete?'), null);
+    assertAbsent(screen.queryByText('Are you Sure You Want to Delete?'));
     assert.equal(calls.deleteRecording, undefined, 'nothing was deleted');
 
     await user.click(screen.getByRole('button', { name: 'Delete' }));

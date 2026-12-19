@@ -13,6 +13,7 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent } from '../helpers/domAssert.ts';
 import React from 'react';
 import { makeRecording, makeConfig } from '../helpers/uiFixtures.ts';
 
@@ -157,11 +158,7 @@ test('labels: add an alias, remove an alias and save sends the name list and the
         await screen.findByText(translate('labelsUpdated')),
         'the success message is shown',
     );
-    assert.equal(
-        screen.queryByText('Save Recording'),
-        null,
-        'the editor closes',
-    );
+    assertAbsent(screen.queryByText('Save Recording'), 'the editor closes');
     assert.ok(screen.getByRole('heading', { name: 'Checkout flow' }));
     assert.deepEqual(
         refetchSearch.mock.calls.map((c) => c.arguments),
@@ -201,7 +198,7 @@ test('labels: an empty main label shows the input error', async () => {
     const user = setup();
     renderDetail();
     await openLabelEditor(user);
-    assert.equal(screen.queryByText(translate('inputError')), null);
+    assertAbsent(screen.queryByText(translate('inputError')));
 
     await user.clear(labelInputs()[0]);
 
@@ -216,7 +213,7 @@ test('labels: Cancel leaves the editor and sends nothing', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    assert.equal(screen.queryByText('Save Recording'), null);
+    assertAbsent(screen.queryByText('Save Recording'));
     assert.equal(calls.updateRecording, undefined);
 });
 
@@ -253,7 +250,7 @@ test('labels: a failed save shows the error, keeps the editor open and a retry c
     impl.updateRecording = async (recording: any) => recording;
     await user.click(screen.getByRole('button', { name: 'save' }));
     assert.ok(await screen.findByText(translate('labelsUpdated')));
-    assert.equal(screen.queryByText('Save Recording'), null);
+    assertAbsent(screen.queryByText('Save Recording'));
 });
 
 // ── permissions ────────────────────────────────────────────────────────────
@@ -332,7 +329,7 @@ test('permissions: the section can be hidden and shown; it is absent when permis
     assert.ok(screen.getByRole('checkbox', { name: 'hidden' }));
 
     await user.click(screen.getByRole('button', { name: 'Hide Permissions' }));
-    assert.equal(screen.queryByRole('checkbox', { name: 'hidden' }), null);
+    assertAbsent(screen.queryByRole('checkbox', { name: 'hidden' }));
     await user.click(screen.getByRole('button', { name: 'Show Permissions' }));
     assert.ok(screen.getByRole('checkbox', { name: 'hidden' }));
 });
@@ -342,8 +339,8 @@ test('permissions: no permission section when enablePermissions is off', async (
     renderDetail({ config: makeConfig({ enablePermissions: false }) });
     await openLabelEditor(user);
 
-    assert.equal(screen.queryByRole('button', { name: /Permissions$/ }), null);
-    assert.equal(screen.queryByRole('checkbox', { name: 'hidden' }), null);
+    assertAbsent(screen.queryByRole('button', { name: /Permissions$/ }));
+    assertAbsent(screen.queryByRole('checkbox', { name: 'hidden' }));
 });
 
 test('slow replay: the switch and the delay are saved as slowPlaybackTime', async () => {
@@ -435,9 +432,8 @@ test('LabelEditor: add, edit and remove labels, then Save passes the label texts
     await user.type(inputs()[1], 'Changed');
 
     // The first label has no remove button; the others do.
-    assert.equal(
+    assertAbsent(
         within(inputs()[0].parentElement as HTMLElement).queryByRole('button'),
-        null,
     );
     await user.click(
         within(inputs()[1].parentElement as HTMLElement).getByRole('button'),
@@ -503,9 +499,8 @@ test('PermissionsPanel: toggle, tick a permission and set the slow playback time
         h(PermissionsPanel, { ...props, isOpen: false }),
     );
 
-    assert.equal(
+    assertAbsent(
         screen.queryByRole('checkbox'),
-        null,
         'closed: no permissions shown',
     );
     await user.click(screen.getByRole('button', { name: 'Edit Permissions' }));

@@ -7,6 +7,7 @@ const env = installJsdomEnv();
 
 import { test, after, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent } from '../helpers/domAssert.ts';
 import React from 'react';
 
 const { render, cleanup, screen, act, fireEvent } =
@@ -66,7 +67,7 @@ test('SavingProgress: the percentage follows the steps and Done appears when the
     render(h(SavingProgress, { totalSteps: 4, onComplete: () => completed++ }));
 
     assert.ok(screen.getByText('0%'));
-    assert.equal(screen.queryByRole('button', { name: 'Done' }), null);
+    assertAbsent(screen.queryByRole('button', { name: 'Done' }));
 
     await act(async () => {
         mock.timers.tick(1000);
@@ -77,7 +78,7 @@ test('SavingProgress: the percentage follows the steps and Done appears when the
         mock.timers.tick(2000);
     });
     assert.ok(screen.getByText('75%'));
-    assert.equal(screen.queryByText('Saved Successfully'), null);
+    assertAbsent(screen.queryByText('Saved Successfully'));
 
     await act(async () => {
         mock.timers.tick(1000);
@@ -103,14 +104,14 @@ test('PlayerControls: the main button plays when idle or paused, pauses when pla
     await user.click(screen.getByRole('button', { name: 'Play' }));
 
     rerender(h(PlayerControls, { status: 'playing', ...handlers }));
-    assert.equal(screen.queryByRole('button', { name: 'Play' }), null);
+    assertAbsent(screen.queryByRole('button', { name: 'Play' }));
     await user.click(screen.getByRole('button', { name: 'Pause' }));
 
     rerender(h(PlayerControls, { status: 'paused', ...handlers }));
     await user.click(screen.getByRole('button', { name: 'Play' }));
 
     rerender(h(PlayerControls, { status: 'completed', ...handlers }));
-    assert.equal(screen.queryByRole('button', { name: 'Play' }), null);
+    assertAbsent(screen.queryByRole('button', { name: 'Play' }));
     await user.click(screen.getByRole('button', { name: 'Restart' }));
 
     assert.deepEqual(calls, ['play', 'pause', 'play', 'replay']);
@@ -148,8 +149,8 @@ test('Step: shows title, delay and the failed hint; play on the row, edit only w
 
     assert.ok(screen.getByText('Open the menu'));
     assert.ok(screen.getByText('3 seconds delay'));
-    assert.equal(screen.queryByRole('button', { name: /^Edit / }), null);
-    assert.equal(screen.queryByText(/Unable to find/), null);
+    assertAbsent(screen.queryByRole('button', { name: /^Edit / }));
+    assertAbsent(screen.queryByText(/Unable to find/));
 
     await user.click(screen.getByText('Open the menu'));
     assert.deepEqual(calls, ['play']);
@@ -216,12 +217,11 @@ test('FeedbackButtons: report is Coming soon, opens no dialog and reports nothin
     );
 
     await user.click(screen.getByRole('button', { name: 'Report' }));
-    assert.equal(
+    assertAbsent(
         screen.queryByText('Report Recording Issue'),
-        null,
         'no dialog opens',
     );
-    assert.equal(screen.queryByPlaceholderText('Description'), null);
+    assertAbsent(screen.queryByPlaceholderText('Description'));
     assert.deepEqual(reports, []);
 });
 

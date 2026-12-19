@@ -13,10 +13,12 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { assertAbsent } from '../helpers/domAssert.ts';
 import React from 'react';
 import { makeRecording, makeConfig, makeNode } from '../helpers/uiFixtures.ts';
 
-const { render, cleanup, screen, act } = await import('@testing-library/react');
+const { render, cleanup, screen, act, waitFor } =
+    await import('@testing-library/react');
 const userEvent = (await import('@testing-library/user-event')).default;
 const { Toaster } = await import('sonner');
 const sdk = await import('@udan/digital-assistant-sdk');
@@ -131,9 +133,8 @@ test('edit step: Edit shows the edit icons and the icon of a step starts the ste
     const { data } = renderDetail();
 
     await screen.findByRole('button', { name: 'Edit recording' });
-    assert.equal(
+    assertAbsent(
         screen.queryByRole('button', { name: /^Edit Open/ }),
-        null,
         'no edit icons before Edit',
     );
     await user.click(screen.getByRole('button', { name: 'Edit recording' }));
@@ -225,12 +226,13 @@ test('edit step: rename, validate by playing the recording, then save writes the
         'Open the basket',
         false,
     ]);
+    // The name field closes after the validation of the name (a promise): wait for the new name.
+    assert.ok(await screen.findByText('Open the basket'));
     assert.equal(storedStepName(), 'Open the basket');
     assert.ok(
         dispatchedTypes().includes(typeOf(sdk.startValidation())),
         'the SDK is asked to validate the change',
     );
-    assert.ok(screen.getByText('Open the basket'));
 
     // The SDK wants the change validated: Validate plays the recording with the panel closed.
     await act(async () => {
@@ -259,7 +261,11 @@ test('edit step: rename, validate by playing the recording, then save writes the
     });
     await user.click(screen.getByRole('button', { name: 'Save step' }));
 
-    const [saveArgs] = calls.saveStepChanges.at(-1);
+    // The step is saved through a chain of promises and the form closes at its end: wait for that.
+    await waitFor(() => assertAbsent(screen.queryByText('Step 1')));
+    const lastSave = calls.saveStepChanges.at(-1);
+    assert.ok(lastSave, 'the step save reached the SDK');
+    const [saveArgs] = lastSave;
     assert.equal(saveArgs.index, 0);
     assert.equal(saveArgs.stepEditValue, 'Open the basket');
     assert.equal(saveArgs.isUpdateMode, true);
@@ -288,7 +294,7 @@ test('edit step: rename, validate by playing the recording, then save writes the
         dispatchedTypes().includes(typeOf(sdk.cancelStepEditing())),
         'the edit ends in the SDK',
     );
-    assert.equal(screen.queryByText('Step 1'), null, 'the form closes');
+    assertAbsent(screen.queryByText('Step 1'), 'the form closes');
     assert.equal(
         screen.getAllByRole('button', { name: /^Edit (Open|Enter|Pay)/ })
             .length,
@@ -316,6 +322,8 @@ test('edit step: a failed save shows an error, writes nothing to the backend and
     await user.click(screen.getByRole('button', { name: 'Save step' }));
 
     assert.ok(await screen.findByText('Failed to save step changes.'));
+    // The form closes after the loader is switched off: wait for it before the rest.
+    await waitFor(() => assertAbsent(screen.queryByText('Step 1')));
     assert.equal(calls.updateRecordClicks, undefined);
     assert.equal(calls.updateRecording, undefined);
     assert.equal(refetchSearch.mock.callCount(), 0);
@@ -323,7 +331,6 @@ test('edit step: a failed save shows an error, writes nothing to the backend and
         showLoader.mock.calls.map((c) => c.arguments),
         [[true], [false]],
     );
-    assert.equal(screen.queryByText('Step 1'), null);
 });
 
 test('edit step: Cancel closes the form, restores the original step and ends the edit in the SDK', async () => {
@@ -344,7 +351,7 @@ test('edit step: Cancel closes the form, restores the original step and ends the
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    assert.equal(screen.queryByText('Step 1'), null, 'the form closes');
+    assertAbsent(screen.queryByText('Step 1'), 'the form closes');
     assert.equal(
         storedStepName(),
         'Open the cart',
@@ -361,7 +368,7 @@ test('edit step: the close button of the form cancels like Cancel', async () => 
 
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
-    assert.equal(screen.queryByText('Step 1'), null);
+    assertAbsent(screen.queryByText('Step 1'));
     assert.ok(dispatchedTypes().includes(typeOf(sdk.cancelStepEditing())));
 });
 
@@ -372,8 +379,8 @@ test('edit step: Done leaves the edit mode and cancels a step edit in progress',
 
     await user.click(screen.getByRole('button', { name: 'Finish editing' }));
 
-    assert.equal(screen.queryByText('Step 1'), null);
-    assert.equal(screen.queryByRole('button', { name: /^Edit Open/ }), null);
+    assertAbsent(screen.queryByText('Step 1'));
+    assertAbsent(screen.queryByRole('button', { name: /^Edit Open/ }));
     assert.ok(screen.getByRole('button', { name: 'Edit recording' }));
     assert.ok(dispatchedTypes().includes(typeOf(sdk.cancelStepEditing())));
 });
@@ -670,7 +677,7 @@ test('StepForm (recording): the edit pencil is there only with enableEditClicked
         onValidate: undefined,
         config: makeConfig({ enableEditClickedName: false }),
     });
-    assert.equal(screen.queryByRole('button', { name: 'Edit' }), null);
+    assertAbsent(screen.queryByRole('button', { name: 'Edit' }));
     cleanup();
     renderForm({
         mode: 'recording',
