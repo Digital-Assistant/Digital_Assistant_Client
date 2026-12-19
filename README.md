@@ -78,7 +78,7 @@ cp environments/env.example environments/production.env   # fill in public value
 npm run build:prod                                        # -> dist/
 ```
 
-Then load `dist/` unpacked as above, or run `scripts/ci/package-extension.sh` to get the same zip CI makes. A plain `npm run build` writes to `build/` and `npm start` rebuilds on change; reload the extension on `chrome://extensions` after each rebuild. `npm test` runs a small unit suite for the runtime-environment rules and the tier stamp (`tests/`); the old Jest tests tested code that now lives in the SDK, which has its own. The other checks are the CI build, the type check and the sanity check below. `build:prod` and `build:qa` drop `console.*` calls (terser `drop_console`); `build` and `build:dev` keep them.
+Then load `dist/` unpacked as above, or run `scripts/ci/package-extension.sh` to get the same zip CI makes. A plain `npm run build` writes to `build/` and `npm start` rebuilds on change; reload the extension on `chrome://extensions` after each rebuild. `npm test` runs the unit suite in `tests/` (`node --test`): the runtime-environment rules and the tier stamp, the SDK pin guard and the SDK alias, the sign-in lifecycle, the background worker's messaging and storage, and the panel components against a mocked browser. `npm run test:coverage` runs the same suite with a line-coverage threshold on `src/`, and `npm run test:e2e` runs the Playwright extension check against a built zip. The old Jest tests tested code that now lives in the SDK, which has its own. The other checks are the CI build, the type check and the sanity check below. `build:prod` and `build:qa` drop `console.*` calls (terser `drop_console`); `build` and `build:dev` keep them.
 
 
 ## Sign-in and where the config lives
@@ -195,7 +195,7 @@ Branch from `dev` and open a PR into `dev`; the PR title must be a [Conventional
 
 ```mermaid
 flowchart LR
-    PR["PR into dev<br/>Conventional Commit title"] --> CI{"CI Gate<br/>build and pack, typecheck, gitleaks,<br/>workflow lint, npm audit report-only"}
+    PR["PR into dev<br/>Conventional Commit title"] --> CI{"CI Gate<br/>build and pack, typecheck, gitleaks,<br/>workflow lint, npm audit enforced<br/>(scripts/ci/audit-baseline.json)"}
     CI -- no --> PR
     CI -- "yes: squash merge" --> DEV["dev"]
     CI -. "PR runs: artifact client-zip, kept 14 days" .-> PZIP[("client-zip (PR)")]
