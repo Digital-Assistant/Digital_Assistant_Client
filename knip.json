@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "public/*.js",
+    "scripts/**/*.mjs",
+    "store/listing/*.mjs",
+    "tests/**/*.{test,spec}.ts",
+    "tests/helpers/*-loader.mjs"
+  ],
+  "project": ["src/**", "public/*.js", "scripts/**", "store/**/*.mjs", "tests/**", "*.js"],
+  "ignoreDependencies": ["buffer", "tailwindcss"],
+  "rules": { "exports": "warn", "types": "warn", "duplicates": "warn" }
+}
