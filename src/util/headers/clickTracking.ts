@@ -4,6 +4,14 @@
 // Same behavior as initializeClickTracking in the SDK (src/util/headers); same Symbol.for keys, so
 // the SDK skips prototypes already wrapped here.
 
+/** A prototype whose `addEventListener` is wrapped; the two flags are keyed by `Symbol.for`. */
+interface Wrappable {
+    addEventListener?: unknown;
+    [key: symbol]: unknown;
+}
+
+type AddEventListener = EventTarget['addEventListener'];
+
 const ignoreTags = [
     'body',
     'document',
@@ -36,11 +44,15 @@ try {
     // Ignore restricted window environments
 }
 
-function addToClickObjects(node) {
+function addToClickObjects(node: Element): void {
     try {
         if (typeof window === 'undefined') return;
         if (!Array.isArray(window.UDAClickObjects)) window.UDAClickObjects = [];
-        if (node === window || typeof node?.tagName === 'undefined') return;
+        if (
+            (node as unknown) === window ||
+            typeof node?.tagName === 'undefined'
+        )
+            return;
         const tag = String(node.tagName || '').toLowerCase();
         if (tag && ignoreTags.indexOf(tag) !== -1) return;
         if (node.classList && node.classList.contains('uda_exclude')) return;
@@ -71,11 +83,12 @@ function addToClickObjects(node) {
     }
 }
 
-function wrapPrototype(proto) {
+function wrapPrototype(proto: Wrappable | false | undefined): void {
     try {
         if (!proto || Object.prototype.hasOwnProperty.call(proto, WRAPPED_FLAG))
             return;
-        const original = proto.addEventListener;
+        // Cast: the field is `unknown` here; when it is a function, it is the DOM's `addEventListener`.
+        const original = proto.addEventListener as AddEventListener | undefined;
         if (typeof original !== 'function') return;
         try {
             Object.defineProperty(proto, ORIGINAL_KEY, {
@@ -94,35 +107,43 @@ function wrapPrototype(proto) {
             proto[ORIGINAL_KEY] = original;
             proto[WRAPPED_FLAG] = true;
         }
-        proto.addEventListener = function (type, listener, options) {
+        proto.addEventListener = function (
+            this: EventTarget,
+            type: string,
+            listener: EventListenerOrEventListenerObject | null,
+            options?: boolean | AddEventListenerOptions,
+        ) {
             if (type === 'click') {
                 try {
-                    addToClickObjects(this);
+                    // Cast: `this` is an element when a click listener is added to one;
+                    // `addToClickObjects` skips a window, a document and anything else.
+                    addToClickObjects(this as Element);
                 } catch (_) {
                     // Never block the host page's addEventListener call
                 }
             }
-            return (proto[ORIGINAL_KEY] || original).call(
-                this,
-                type,
-                listener,
-                options,
-            );
+            // Cast: the value under the flag is the original function that this file stored.
+            return (
+                (proto[ORIGINAL_KEY] as AddEventListener | undefined) ||
+                original
+            ).call(this, type, listener, options);
         };
     } catch (_) {
         // Ignore frozen or non-writable prototypes
     }
 }
 
-export function initClickTracking() {
+export function initClickTracking(): void {
     try {
+        // Cast: a prototype is an `EventTarget` to the compiler; `wrapPrototype` also reads and sets
+        // keys that the DOM types do not list (the two `Symbol.for` flags).
         const protos = [
             typeof EventTarget !== 'undefined' && EventTarget.prototype,
             typeof Node !== 'undefined' && Node.prototype,
             typeof Element !== 'undefined' && Element.prototype,
             typeof Document !== 'undefined' && Document.prototype,
             typeof Window !== 'undefined' && Window.prototype,
-        ];
+        ] as Array<Wrappable | false>;
         for (let i = 0; i < protos.length; i++) {
             try {
                 wrapPrototype(protos[i]);

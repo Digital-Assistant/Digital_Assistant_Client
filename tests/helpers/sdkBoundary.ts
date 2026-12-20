@@ -63,7 +63,7 @@ export const defaults: Record<string, AnyFn> = {
     startRecording: async () => undefined,
     cancelRecording: () => undefined,
     errorLog: () => undefined,
-    // The content script (src/ExtensionSDK.js) asks the SDK which browser and screen it runs on.
+    // The content script (src/ExtensionSDK.ts) asks the SDK which browser and screen it runs on.
     checkBrowser: () => ({
         enableUDAPlugin: true,
         udaBrowserVar: (globalThis as any).chrome,

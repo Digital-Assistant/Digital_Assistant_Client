@@ -13,7 +13,7 @@ import {
 } from '../src/util/store.ts';
 import { buildShareUrl } from '../src/util/shareUrl.ts';
 import { removeToolTip } from '../src/util/addToolTip.ts';
-import { initClickTracking } from '../src/util/headers/clickTracking.js';
+import { initClickTracking } from '../src/util/headers/clickTracking.ts';
 import {
     SCREEN_ALERT_DISMISS_PREFIX,
     SCREEN_ALERT_HOST_ID,
@@ -366,7 +366,7 @@ test('removeToolTip: removes tooltip when present and catches removeChild errors
 });
 
 // ---------------------------------------------------------------------------
-// clickTracking.js
+// clickTracking.ts
 // ---------------------------------------------------------------------------
 
 test('clickTracking: original addEventListener still executes even if tracking fails', () => {

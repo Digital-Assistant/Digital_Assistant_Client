@@ -12,13 +12,13 @@ map. [`README.md`](../../README.md) and [`AGENTS.md`](../../AGENTS.md) hold the 
 
 | Bundle | Source | Role |
 | --- | --- | --- |
-| `UDAInjectHeaders` | `src/InjectHeaders.js` | Content script at `document_start`. Adds a script tag for `UDAHeaders.js` to the page |
-| `UDAHeaders` | `src/Headers.js` | Runs in the page. Starts click tracking early, through `src/util/headers/clickTracking.js` |
-| `UDAPluginSDK` | `src/ExtensionSDK.js` | Content script at `document_end`. Checks browser and screen size, adds a script tag for `UDASdk.js`, and passes messages between the page and the background worker |
+| `UDAInjectHeaders` | `src/InjectHeaders.ts` | Content script at `document_start`. Adds a script tag for `UDAHeaders.js` to the page |
+| `UDAHeaders` | `src/Headers.ts` | Runs in the page. Starts click tracking early, through `src/util/headers/clickTracking.ts`. It imports no SDK code and not the message contract, so the bundle stays small |
+| `UDAPluginSDK` | `src/ExtensionSDK.ts` | Content script at `document_end`. Checks browser and screen size, adds a script tag for `UDASdk.js`, and passes messages between the page and the background worker. It uses the names and types of [`src/messaging/contract.ts`](../../src/messaging/contract.ts) |
 | `UDASdk` | `src/main.tsx` | Runs in the page. Mounts the React panel (`src/App.tsx`) once the TEST or PROD choice is known (or after a short timeout). The mount is a `<udan-root>` element, a child of `<html>`, that holds `#udan-react-root` with an open shadow root; the panel renders into the `#udan-react-app-root` div inside that shadow root |
 | `UDABackground` | `src/Background.ts` | Service worker. Sign-in, session, and the environment choice |
 | `UDAOptions` | `src/Options.ts` | Script of the options page `public/options.html` |
-| `UDALoad` | `src/InjectSDK.js` | Not in the manifest. Entry point for host pages loading the built Client by `<script>`; loads `src/AuthService.ts` and `src/main.tsx` directly |
+| `UDALoad` | `src/InjectSDK.ts` | Not in the manifest. Entry point for host pages loading the built Client by `<script>`. When the browser and screen checks pass, it loads `src/AuthService.ts` and then `src/main.tsx` (`import()` in `eager` mode: the modules stay in the one `UDALoad.js` file, with no extra chunk) |
 
 The content scripts, the background worker and the options page are declared in
 [`public/manifest.json`](../../public/manifest.json). Changes to it need the owner's approval
