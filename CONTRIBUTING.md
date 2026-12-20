@@ -21,7 +21,7 @@ The repo has no commit hooks. The checks below run in CI, so run them yourself b
    - `npm run format:check` (Prettier; `npm run format` rewrites the files, and the paths in `.prettierignore` stay as they are)
    - `npm run typecheck` (`strict` type check of `src` and of `tests`; no new `any`, no `!` non-null assertion, no `@ts-ignore` or `@ts-expect-error`: give the value a real type; the `UDA*` globals are typed in `src/types/globals.d.ts`)
    - `npm test` (unit tests in `tests/`)
-   - `npm run test:coverage` (the same suite with a line-coverage limit of 52% on every file of `src/`, see below)
+   - `npm run test:coverage` (the same suite with a line-coverage limit on every file of `src/`, see below)
    - `npm run knip` (no unused files or packages)
    - `npm run html:check` (`html-validate` over `public/options.html`)
    - `npm run build:prod` (build)

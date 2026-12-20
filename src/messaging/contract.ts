@@ -8,7 +8,8 @@
  * (`UDAHeaders`, `UDAInjectHeaders`) stay small. Use `import type` only, and prefer plain types.
  *
  * Page events are untrusted: any script on a host page can dispatch them. The content script
- * checks them; the payload types below describe the shapes it accepts.
+ * checks them (`pageEventChecks.ts`, `trustedClick.ts`); the payload types below describe the
+ * shapes it accepts.
  *
  * Path of a message:
  *   page --(DOM event on `document`)--> content script --(runtime message)--> worker
@@ -32,8 +33,9 @@ export const PAGE_EVENT = {
     REQUEST_SESSION_DATA: 'RequestUDASessionData',
     /**
      * Sent by nothing in the Client or the SDK, and the worker has no action for it. The old
-     * content script forwards `detail.data.action` to the worker; that forwarding is to be removed.
-     * The name stays here so that the removal is documented.
+     * content script forwarded `detail.data.action` to the worker; that forwarding is removed and
+     * the content script has no listener for this event. The name stays here so that the removal
+     * is documented.
      */
     DEBUG_SET: 'UDADebugSetEvent',
     /** Sent by the SDK (the panel listens to it too and clears its session). */
@@ -133,8 +135,8 @@ export const WORKER_ACTION = {
 export type WorkerAction = (typeof WORKER_ACTION)[keyof typeof WORKER_ACTION];
 
 /**
- * The actions that a page may ask for through `RequestUDASessionData` (and `UDAGetNewToken`).
- * These are the actions that this event may carry.
+ * The actions that a page may ask for through `RequestUDASessionData`. The content script
+ * forwards no other action for this event.
  */
 export type PageSessionAction =
     | typeof WORKER_ACTION.GET_USER_SESSION_DATA
@@ -205,16 +207,17 @@ export interface DataDetail<T> {
 
 /** The session that the worker or the SDK holds. The panel and the SDK may add more keys. */
 export interface SessionPayload {
-    sessionKey?: string;
+    sessionKey?: string | null;
     authenticated?: boolean;
-    authenticationSource?: string;
+    authenticationSource?: string | null;
     authData?: {
-        id?: string;
+        id?: string | null;
         email?: string | null;
-        /** Absent for a session of the Chrome identity flow before the token service answers. */
-        token?: string;
-        expiresAt?: number;
+        /** Absent or null for a session of the Chrome identity flow before the token service answers. */
+        token?: string | null;
+        expiresAt?: number | null;
     };
+    csp?: Record<string, unknown> | null;
     [key: string]: unknown;
 }
 
@@ -235,9 +238,6 @@ export interface EnvironmentInfo {
 
 /** `RequestUDASessionData`: `detail.data` is the action. */
 export type RequestSessionDataDetail = DataDetail<PageSessionAction>;
-
-/** `UDADebugSetEvent` (to be removed): the forwarding sends `action` and `value` to the worker. */
-export type DebugSetDetail = DataDetail<{ action: string; value?: unknown }>;
 
 /** `UDAGetNewToken`: `detail.data` is the action. */
 export type GetNewTokenDetail = DataDetail<typeof WORKER_ACTION.GET_NEW_TOKEN>;
