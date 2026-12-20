@@ -45,6 +45,19 @@ Public build-time keys come from `environments/<build>.env`. The key list is `en
 `src/config/buildConfig.ts` exposes them to the code. Secret keys stay empty:
 `scripts/ci/check-env-keys.sh` (run by `scripts/ci/package-extension.sh` in CI) fails the build otherwise.
 
+## Styling build
+
+The panel CSS is built, not pasted. `src/App.tsx` imports `src/styles/globals.css` as the only style source. In the
+build, the `.css` rule of `webpack.config.js` runs `postcss-loader` (`postcss.config.js`) with `@tailwindcss/postcss`,
+then `css-loader`, then `customStyleLoader`, which puts the style into the shadow root `#udan-react-root`.
+`globals.css` starts with `@import 'tailwindcss' source(none);` and names the folders that hold JSX with `@source`
+(`src/components`, `src/features`, `src/contexts`, `src/App.tsx`, `src/main.tsx`; never `parked/`), so a new class in a
+live component gets a rule. Hand-written rules sit in `src/styles/*.css` (`future-control.css`), imported at the end of
+`globals.css` and outside any `@layer`. A browser ignores `@property` in a shadow root, so a small PostCSS plugin
+(`scripts/css/postcss-host-defaults.cjs`) copies the default of each `@property --tw-*` to a `:host` rule. The CSS is text
+inside `UDASdk.js` and `UDALoad.js`, so `css-minimizer-webpack-plugin` does not shrink it. `rem` follows the root font
+size of the host page. The decision is in [ADR 0007](../adr/0007-build-tailwind-for-shadow-dom.md).
+
 ## Distribution channels
 
 The built Client reaches users in two ways (cross-repository decision: [workspace ADR 0003][workspace-adr-0003]):

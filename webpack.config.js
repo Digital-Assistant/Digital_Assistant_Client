@@ -84,7 +84,8 @@ module.exports = (env, argv) => {
                 {
                     test: /\.css$/,
                     exclude: /node_modules/,
-                    use: [customStyleLoader, 'css-loader'],
+                    // postcss-loader runs Tailwind and the `:host` defaults step (postcss.config.js).
+                    use: [customStyleLoader, 'css-loader', 'postcss-loader'],
                 },
                 {
                     test: /\.(png|jpe?g|gif|eot|ttf|woff|woff2)$/i,

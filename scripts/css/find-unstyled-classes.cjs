@@ -2,24 +2,31 @@
 //
 //   node scripts/css/find-unstyled-classes.cjs [file.css ...]
 //
-// Without arguments it reads the style sheets of `src/`. It reads the string parts of each
+// Without arguments it builds the panel style sheet (`src/styles/globals.css` through PostCSS and
+// Tailwind, see `build-panel-css.cjs`) and reads that output. With arguments it reads those files, for
+// example a build that was saved with `node scripts/css/build-panel-css.cjs out/panel.css`.
+// It reads the string parts of each
 // `className` attribute and each `cn(...)` call in `src/**/*.tsx`. A class that is put together
 // from a variable (`text-${color}`) cannot be found this way and is listed apart.
 const fs = require('node:fs');
 const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const ts = require('typescript');
 
 const root = path.resolve(__dirname, '..', '..');
-const sheets =
+const texts =
     process.argv.length > 2
-        ? process.argv.slice(2)
-        : ['src/index.css', 'src/styles/globals.css']
-              .map((file) => path.join(root, file))
-              .filter((file) => fs.existsSync(file));
+        ? process.argv.slice(2).map((file) => fs.readFileSync(file, 'utf8'))
+        : [
+              execFileSync(
+                  process.execPath,
+                  [path.join(__dirname, 'build-panel-css.cjs')],
+                  { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+              ),
+          ];
 
 const styled = new Set();
-for (const sheet of sheets) {
-    const css = fs.readFileSync(sheet, 'utf8');
+for (const css of texts) {
     for (const [, name] of css.matchAll(/\.((?:\\.|[\w-])+)/g)) {
         styled.add(name.replace(/\\(.)/g, '$1'));
     }
