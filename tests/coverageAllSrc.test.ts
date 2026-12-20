@@ -54,7 +54,7 @@ test('the test finds the entry points and the panel files in src/', () => {
     for (const expected of [
         'Background.ts',
         'Options.ts',
-        'InjectSDK.js',
+        'InjectSDK.ts',
         'main.tsx',
     ]) {
         assert.ok(names.includes(expected), `${expected} is in the list`);

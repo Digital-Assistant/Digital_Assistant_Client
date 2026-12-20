@@ -21,8 +21,17 @@ declare global {
     /** `true` once the SDK is configured (the `UDASdkReady` event fires with it). */
     var UDASdkIsReady: boolean | undefined;
 
+    /**
+     * `true` in the hosted `<script>` bundle (`InjectSDK.ts` sets it before its checks run);
+     * the SDK reads it to tell that load from the extension's.
+     */
+    var isUDASdk: boolean | undefined;
+
     interface Window {
         /** Chrome's speech recognition constructor; absent in other browsers. */
         webkitSpeechRecognition?: unknown;
+        /** Elements with a click listener: `util/headers/clickTracking.ts` fills it, the SDK reads it. */
+        UDAClickObjects?: Array<{ element?: Element | null; id: number }>;
+        UDARemovedClickObjects?: unknown[];
     }
 }

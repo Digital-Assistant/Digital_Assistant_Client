@@ -121,7 +121,7 @@
       "name": "UDAInjectHeaders.js",
       "path": "dist/assets/UDAInjectHeaders.js",
       "brotli": false,
-      "limit": "222 B"
+      "limit": "237 B"
     }
   ],
   "overrides": {

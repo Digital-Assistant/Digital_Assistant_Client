@@ -20,18 +20,6 @@ import {
 
 const srcDir = fileURLToPath(new URL('../src/', import.meta.url));
 
-/**
- * The content-script files that PR 4.3 converts to TypeScript. They keep plain strings until then;
- * 4.3 removes this list. Matched by path (without extension) below `src/`.
- */
-const EXEMPT_UNTIL_4_3 = new Set([
-    'ExtensionSDK',
-    'InjectSDK',
-    'Headers',
-    'InjectHeaders',
-    'util/headers/clickTracking',
-]);
-
 const CONTRACT_FILE = 'messaging/contract';
 
 const contractValues = new Set<string>(
@@ -93,7 +81,7 @@ test('src: no message name is a plain string outside the contract', () => {
             .split(sep)
             .join('/')
             .replace(/\.tsx?$/, '');
-        if (name === CONTRACT_FILE || EXEMPT_UNTIL_4_3.has(name)) continue;
+        if (name === CONTRACT_FILE) continue;
         for (const found of messageLiterals(file))
             problems.push(`${name}: ${found}`);
     }

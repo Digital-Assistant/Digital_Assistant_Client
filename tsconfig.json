@@ -5,8 +5,8 @@
     "outDir": "./dist/",
     "noImplicitAny": true,
     "strict": true,
-    "module": "es6",
-    "target": "es6",
+    "module": "es2020",
+    "target": "es2020",
     "lib": [
       "dom",
       "dom.iterable",

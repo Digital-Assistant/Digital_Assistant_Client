@@ -1,4 +1,4 @@
-// Behaviour tests of the content script `src/ExtensionSDK.js`, loaded unchanged in the jsdom window.
+// Behaviour tests of the content script `src/ExtensionSDK.ts`, loaded unchanged in the jsdom window.
 // The SDK's `checkBrowser` / `checkScreenSize` are stubbed at the SDK boundary and
 // `chrome.runtime.sendMessage` is a recording double. Each test dispatches the page events the file
 // listens for and asserts the message the worker receives and the event that goes back to the page.
@@ -34,7 +34,7 @@ interface Loaded {
 let runs = 0;
 const disposers: Array<() => void> = [];
 
-/** Loads src/ExtensionSDK.js once, with a fake chrome.runtime, and returns handles to drive it. */
+/** Loads src/ExtensionSDK.ts once, with a fake chrome.runtime, and returns handles to drive it. */
 async function loadContentScript(
     options: { enableUDAPlugin?: boolean; screen?: any } = {},
 ): Promise<Loaded> {
@@ -71,7 +71,7 @@ async function loadContentScript(
         return realAdd(type, listener, opts);
     }) as typeof document.addEventListener;
     try {
-        await import(`../../src/ExtensionSDK.js?run=${++runs}`);
+        await import(`../../src/ExtensionSDK.ts?run=${++runs}`);
     } finally {
         document.addEventListener = realAdd as typeof document.addEventListener;
     }

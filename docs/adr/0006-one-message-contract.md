@@ -2,7 +2,7 @@
 
 ## Context
 
-Three parts of the extension talk by messages: the page (the panel, the SDK and the host page), the content script and the background worker. The page and the content script use DOM events on `document`; the content script and the worker use `runtime` and `tabs` messages. The names of these events and actions were plain strings in many files (`src/ExtensionSDK.js`, `src/Background.ts`, `src/AuthService.ts`, `src/contexts/AuthContext.tsx`, `src/services/runtimeEnvironment.ts`, `src/Options.ts`, `src/browser-auth/LoginWithBrowser.ts`), so a typo or a rename could break a message without a check. Host pages and the SDK use some of the names, and old and new versions of the extension run side by side. Any script on a host page can dispatch a DOM event on `document`.
+Three parts of the extension talk by messages: the page (the panel, the SDK and the host page), the content script and the background worker. The page and the content script use DOM events on `document`; the content script and the worker use `runtime` and `tabs` messages. The names of these events and actions were plain strings in many files (`src/ExtensionSDK.ts`, `src/Background.ts`, `src/AuthService.ts`, `src/contexts/AuthContext.tsx`, `src/services/runtimeEnvironment.ts`, `src/Options.ts`, `src/browser-auth/LoginWithBrowser.ts`), so a typo or a rename could break a message without a check. Host pages and the SDK use some of the names, and old and new versions of the extension run side by side. Any script on a host page can dispatch a DOM event on `document`.
 
 ## Decision
 

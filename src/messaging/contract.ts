@@ -285,8 +285,18 @@ export interface WorkerResponse {
     accessToken?: AccessTokenPayload | null;
 }
 
-/** A message from the worker to a tab. */
-export interface TabMessage {
-    action: TabAction;
-    data: unknown;
-}
+/** A message from the worker to a tab; the `data` of each action has its own type. */
+export type TabMessage =
+    | {
+          action: typeof TAB_ACTION.USER_SESSION_DATA;
+          data: SessionPayload | string;
+      }
+    | {
+          action: typeof TAB_ACTION.AUTHENTICATED_USER_SESSION_DATA;
+          data: SessionPayload | string;
+      }
+    | {
+          action: typeof TAB_ACTION.ENVIRONMENT_CHANGED;
+          data: EnvironmentInfo | null;
+      }
+    | { action: typeof TAB_ACTION.ALERT_MESSAGE_DATA; data: AlertCode };
