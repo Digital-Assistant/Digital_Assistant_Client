@@ -22,6 +22,13 @@ import {
 } from '@udan/digital-assistant-sdk';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
 import { describeError } from '../util/describeError';
+import {
+    ALERT_CODE,
+    CONTENT_EVENT,
+    PAGE_EVENT,
+    PANEL_EVENT,
+    WORKER_ACTION,
+} from '../messaging/contract';
 
 interface AuthContextType {
     isAuthenticated: boolean;
@@ -60,15 +67,17 @@ function sessionConfigSignature(): string {
  * content script (ExtensionSDK.js, when the worker cannot answer). "login" only means "not signed in".
  */
 const AUTH_MESSAGES: Record<string, string> = {
-    'signin-no-identity':
+    [ALERT_CODE.SIGNIN_NO_IDENTITY]:
         'No Chrome profile is signed in, so there is nothing to sign in with. Sign in to Chrome with your Google account, then press Sign in again.',
-    'signin-cancelled': 'Sign-in was cancelled. Press Sign in to try again.',
-    'signin-failed': 'Sign-in did not work. Please try again.',
-    'signin-network':
+    [ALERT_CODE.SIGNIN_CANCELLED]:
+        'Sign-in was cancelled. Press Sign in to try again.',
+    [ALERT_CODE.SIGNIN_FAILED]: 'Sign-in did not work. Please try again.',
+    [ALERT_CODE.SIGNIN_NETWORK]:
         'Could not reach the sign-in service. Check your connection and try again.',
-    'signin-reload':
+    [ALERT_CODE.SIGNIN_RELOAD]:
         'The extension was updated or reloaded. Reload this page, then press Sign in again.',
-    'session-expired': 'Your session has expired. Please sign in again.',
+    [ALERT_CODE.SESSION_EXPIRED]:
+        'Your session has expired. Please sign in again.',
 };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -80,7 +89,10 @@ function requestAccessToken(): Promise<HostAuthToken | null> {
     return new Promise((resolve) => {
         const done = (value: HostAuthToken | null) => {
             clearTimeout(timer);
-            document.removeEventListener('UDAAccessTokenData', onAnswer);
+            document.removeEventListener(
+                CONTENT_EVENT.ACCESS_TOKEN_DATA,
+                onAnswer,
+            );
             resolve(value);
         };
         const onAnswer = (event: Event) => {
@@ -96,8 +108,8 @@ function requestAccessToken(): Promise<HostAuthToken | null> {
             );
         };
         const timer = setTimeout(() => done(null), ACCESS_TOKEN_WAIT_MS);
-        document.addEventListener('UDAAccessTokenData', onAnswer);
-        trigger('UDARequestAccessToken', {
+        document.addEventListener(CONTENT_EVENT.ACCESS_TOKEN_DATA, onAnswer);
+        trigger(PAGE_EVENT.REQUEST_ACCESS_TOKEN, {
             detail: {},
             bubbles: false,
             cancelable: false,
@@ -178,14 +190,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // in the extension the worker answers a Sign-in press; the page's own "login" (AuthService, sent
         // at once for every press) is not that answer and must not end "Signing in…"
         if (
-            code === 'login' &&
+            code === ALERT_CODE.LOGIN &&
             document.documentElement.hasAttribute('data-udan-extension')
         )
             return;
         setSigningIn(false);
         const text = typeof code === 'string' ? AUTH_MESSAGES[code] : undefined;
         if (!text) return;
-        if (code === 'session-expired') clearSession();
+        if (code === ALERT_CODE.SESSION_EXPIRED) clearSession();
         setAuthMessage(text);
     }, []);
 
@@ -200,9 +212,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     if (sessionData && !isAuthenticated) {
                         setIsAuthenticated(true);
                         setUser(sessionData);
-                        trigger('CreateUDASessionData', {
+                        trigger(PAGE_EVENT.CREATE_SESSION_DATA, {
                             detail: {
-                                action: 'createSession',
+                                action: WORKER_ACTION.CREATE_SESSION,
                                 data: sessionData,
                             },
                             bubbles: false,
@@ -224,8 +236,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                     );
                 } else {
                     // Request session data if not found
-                    trigger('RequestUDASessionData', {
-                        detail: { data: 'getusersessiondata' },
+                    trigger(PAGE_EVENT.REQUEST_SESSION_DATA, {
+                        detail: { data: WORKER_ACTION.GET_USER_SESSION_DATA },
                         bubbles: false,
                         cancelable: false,
                     });
@@ -243,11 +255,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         checkAuth();
 
         // Event Listeners
-        on('UDAUserSessionData', createSession);
-        on('UDAAuthenticatedUserSessionData', createSession);
-        on('UDAClearSessionData', clearSession);
-        on('UDAGetNewToken', clearSession);
-        on('UDAAlertMessageData', onAlert);
+        on(CONTENT_EVENT.USER_SESSION_DATA, createSession);
+        on(CONTENT_EVENT.AUTHENTICATED_USER_SESSION_DATA, createSession);
+        on(PANEL_EVENT.CLEAR_SESSION_DATA, clearSession);
+        on(PAGE_EVENT.GET_NEW_TOKEN, clearSession);
+        on(CONTENT_EVENT.ALERT_MESSAGE_DATA, onAlert);
 
         // Subscribe to SDK state changes
         const unsubscribe = DigitalAssistantCoreSDK.subscribe(async (state) => {
@@ -257,8 +269,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 if (sessionData) {
                     setIsAuthenticated(true);
                     setUser(sessionData);
-                    trigger('CreateUDASessionData', {
-                        detail: { action: 'createSession', data: sessionData },
+                    trigger(PAGE_EVENT.CREATE_SESSION_DATA, {
+                        detail: {
+                            action: WORKER_ACTION.CREATE_SESSION,
+                            data: sessionData,
+                        },
                         bubbles: false,
                         cancelable: false,
                     });
@@ -267,11 +282,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
 
         return () => {
-            off('UDAUserSessionData', createSession);
-            off('UDAAuthenticatedUserSessionData', createSession);
-            off('UDAClearSessionData', clearSession);
-            off('UDAGetNewToken', clearSession);
-            off('UDAAlertMessageData', onAlert);
+            off(CONTENT_EVENT.USER_SESSION_DATA, createSession);
+            off(CONTENT_EVENT.AUTHENTICATED_USER_SESSION_DATA, createSession);
+            off(PANEL_EVENT.CLEAR_SESSION_DATA, clearSession);
+            off(PAGE_EVENT.GET_NEW_TOKEN, clearSession);
+            off(CONTENT_EVENT.ALERT_MESSAGE_DATA, onAlert);
             unsubscribe();
         };
     }, []); // run once on mount only — isAuthenticated changes must not re-register listeners
@@ -293,15 +308,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setIsAuthenticated(false);
             setUser(null);
             setConfigVersion((version) => version + 1);
-            trigger('RequestUDASessionData', {
-                detail: { data: 'getusersessiondata' },
+            trigger(PAGE_EVENT.REQUEST_SESSION_DATA, {
+                detail: { data: WORKER_ACTION.GET_USER_SESSION_DATA },
                 bubbles: false,
                 cancelable: false,
             });
         };
-        window.addEventListener('UDAConfigUpdated', onConfigUpdated);
+        window.addEventListener(PANEL_EVENT.CONFIG_UPDATED, onConfigUpdated);
         return () =>
-            window.removeEventListener('UDAConfigUpdated', onConfigUpdated);
+            window.removeEventListener(
+                PANEL_EVENT.CONFIG_UPDATED,
+                onConfigUpdated,
+            );
     }, []);
 
     // Sign-in asks the worker to sign in: Chrome identity if the browser has one (LoginWithBrowser), else the
@@ -309,8 +327,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const login = () => {
         setAuthMessage(null);
         setSigningIn(true);
-        trigger('RequestUDASessionData', {
-            detail: { data: 'UDASignIn' },
+        trigger(PAGE_EVENT.REQUEST_SESSION_DATA, {
+            detail: { data: WORKER_ACTION.SIGN_IN },
             bubbles: false,
             cancelable: false,
         });
@@ -320,8 +338,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const logout = () => {
         setAuthMessage(null);
         clearSession();
-        trigger('RequestUDASessionData', {
-            detail: { data: 'UDASignOut' },
+        trigger(PAGE_EVENT.REQUEST_SESSION_DATA, {
+            detail: { data: WORKER_ACTION.SIGN_OUT },
             bubbles: false,
             cancelable: false,
         });

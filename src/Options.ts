@@ -8,6 +8,7 @@ import {
     ENVIRONMENT_STORAGE_KEY,
     normalizeEnvironment,
 } from './config/runtimeEnvironment';
+import { WORKER_ACTION } from './messaging/contract';
 
 declare const chrome: any;
 
@@ -28,7 +29,7 @@ function lockToTest() {
 async function showEffective() {
     try {
         const info = await chrome.runtime.sendMessage({
-            action: 'UDAGetEnvironment',
+            action: WORKER_ACTION.GET_ENVIRONMENT,
         });
         const stamp = normalizeEnvironment(info.tierStamp);
         if (stamp === 'TEST') lockToTest();

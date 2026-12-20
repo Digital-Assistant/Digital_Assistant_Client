@@ -379,6 +379,250 @@ test('Background UDARenewAccessToken & UDASignIn errors: sends session-expired, 
     assert.equal(unknownRes.success, true);
 });
 
+// One test for each worker action (the handler map in Background.ts).
+interface SentTabMessage {
+    action?: string;
+    data?: string;
+}
+const tabMessage = (m: { message: unknown }) => m.message as SentTabMessage;
+
+/** The SDK's HTTP client answers 200 with `answer(url)` and counts its calls. */
+function answerApi(answer: (url: string) => unknown = () => ({})) {
+    const counter = { calls: 0 };
+    axiosInstance.defaults.adapter = async (config) => {
+        counter.calls++;
+        return {
+            data: answer(String(config.url)),
+            status: 200,
+            statusText: 'OK',
+            headers: {},
+            config,
+        };
+    };
+    return counter;
+}
+
+async function storeKeycloakSession(sessionKey: string, token: string) {
+    const owner = 'https://kc-test.example.invalid/realms/UDAN udan-public';
+    chromeState.storage.set('udanKeycloakTokens', {
+        accessToken: token,
+        expiresAt: Date.now() + 600_000,
+        refreshToken: 'rt-live',
+        refreshExpiresAt: 0,
+        sub: 'sub-1',
+        owner,
+    });
+    chromeState.storage.set(
+        sdk.getUDASessionName(),
+        JSON.stringify({
+            sessionKey,
+            authenticated: true,
+            authenticationSource: 'keycloak',
+            authData: { id: '1', token },
+        }),
+    );
+}
+
+test('Background getusersessiondata and UDAGetNewToken: a stored Keycloak session goes to the tab', async () => {
+    const refreshedJwt = makeJwt({ sub: 'sub-1', azp: 'udan-public' });
+    let refreshCalls = 0;
+    globalThis.fetch = (async () => {
+        refreshCalls++;
+        return new Response(
+            JSON.stringify({
+                access_token: refreshedJwt,
+                refresh_token: 'rt-next',
+                expires_in: 300,
+            }),
+            { status: 200 },
+        );
+    }) as typeof fetch;
+    // getusersessiondata keeps a valid token; UDAGetNewToken forces a refresh at Keycloak
+    for (const [action, expectedToken, expectedRefreshes] of [
+        ['getusersessiondata', 'valid-jwt', 0],
+        ['UDAGetNewToken', refreshedJwt, 1],
+    ] as const) {
+        chromeState.sentTabMessages.length = 0;
+        refreshCalls = 0;
+        await storeKeycloakSession('SK-20', 'valid-jwt');
+        const res = await dispatchRuntimeMessage(
+            { action },
+            { tab: { id: 20 } },
+        );
+        assert.equal(res.success, true, action);
+        assert.equal(refreshCalls, expectedRefreshes, action);
+        const sent = chromeState.sentTabMessages.find(
+            (m) =>
+                m.tabId === 20 &&
+                tabMessage(m).action === 'UDAAuthenticatedUserSessionData',
+        );
+        assert.ok(sent, `${action} sends the session to the tab`);
+        assert.equal(
+            JSON.parse(tabMessage(sent).data ?? '').authData.token,
+            expectedToken,
+            action,
+        );
+    }
+});
+
+test('Background UDAGetNewToken: signed out answers the login alert like getusersessiondata', async () => {
+    answerApi((url) => (url.includes('getsessionkey') ? 'SK-21' : {}));
+    const res = await dispatchRuntimeMessage(
+        { action: 'UDAGetNewToken' },
+        { tab: { id: 21 } },
+    );
+    assert.equal(res.success, true);
+    assert.ok(
+        chromeState.sentTabMessages.some(
+            (m) =>
+                m.tabId === 21 &&
+                tabMessage(m).action === 'UDAAlertMessageData' &&
+                tabMessage(m).data === 'login',
+        ),
+    );
+    // the worker keeps the session key it fetched: sign out so that the next test starts empty
+    globalThis.fetch = (async () =>
+        new Response(null, { status: 204 })) as typeof fetch;
+    await dispatchRuntimeMessage({ action: 'UDASignOut' }, { tab: { id: 21 } });
+});
+
+test('Background UDASignInKeycloak: a stored Keycloak session answers without a sign-in window', async () => {
+    await storeKeycloakSession('SK-22', 'valid-jwt-22');
+    let windows = 0;
+    chromeState.launchWebAuthFlowHandler = async () => {
+        windows++;
+        throw new Error('no window expected');
+    };
+    const res = await dispatchRuntimeMessage(
+        { action: 'UDASignInKeycloak' },
+        { tab: { id: 22 } },
+    );
+    assert.equal(res.success, true);
+    assert.equal(windows, 0);
+    assert.ok(
+        chromeState.sentTabMessages.some(
+            (m) =>
+                m.tabId === 22 &&
+                tabMessage(m).action === 'UDAAuthenticatedUserSessionData',
+        ),
+    );
+});
+
+test('Background UDASignOut: forgets the stored session', async () => {
+    await storeKeycloakSession('SK-23', 'valid-jwt-23');
+    globalThis.fetch = (async () =>
+        new Response(null, { status: 204 })) as typeof fetch;
+    const res = await dispatchRuntimeMessage(
+        { action: 'UDASignOut' },
+        { tab: { id: 23 } },
+    );
+    assert.equal(res.success, true);
+    assert.equal(chromeState.storage.has(sdk.getUDASessionName()), false);
+    assert.equal(chromeState.storage.has('udanKeycloakTokens'), false);
+});
+
+test('Background UDARenewAccessToken: a valid stored session answers the access token', async () => {
+    await storeKeycloakSession('SK-24', 'valid-jwt-24');
+    const res = await dispatchRuntimeMessage(
+        { action: 'UDARenewAccessToken' },
+        { tab: { id: 24 } },
+    );
+    assert.equal(res.success, true);
+    assert.equal(res.accessToken.token, 'valid-jwt-24');
+    assert.equal(res.refreshToken, undefined);
+});
+
+test('Background UDARenewAccessToken: signed out answers a null access token', async () => {
+    const res = await dispatchRuntimeMessage(
+        { action: 'UDARenewAccessToken' },
+        { tab: { id: 25 } },
+    );
+    assert.equal(res.success, true);
+    assert.equal(res.accessToken, null);
+});
+
+test('Background UDAGetEnvironment: answered first, applies no environment, needs no tab', async () => {
+    const config = globalThis.UDAGlobalConfig;
+    const before = config.environment;
+    // a page environment that differs from the worker's own choice must not be applied
+    const info = await dispatchRuntimeMessage(
+        { action: 'UDAGetEnvironment', pageEnvironment: 'PROD' },
+        undefined,
+    );
+    assert.equal(info.success, undefined);
+    assert.equal(info.environment, 'TEST');
+    assert.equal(info.source, 'install-type');
+    assert.equal(config.environment, before);
+
+    // any other action applies the page environment, and the next message without one restores it
+    await dispatchRuntimeMessage({
+        action: 'nonexistentAction',
+        pageEnvironment: 'PROD',
+    });
+    assert.equal(config.environment, 'PROD');
+    await dispatchRuntimeMessage({ action: 'nonexistentAction' });
+    assert.equal(config.environment, 'TEST');
+});
+
+test('Background authtenicate: the old Chrome identity flow sends the login alert when the profile is empty', async () => {
+    answerApi();
+    const res = await dispatchRuntimeMessage(
+        { action: 'authtenicate' },
+        { tab: { id: 26 } },
+    );
+    assert.equal(res.success, true);
+    assert.ok(
+        chromeState.sentTabMessages.some(
+            (m) =>
+                tabMessage(m).action === 'UDAAlertMessageData' &&
+                tabMessage(m).data === 'login',
+        ),
+    );
+});
+
+test('Background createSession: stores the session that the SDK created and answers success', async () => {
+    const session = {
+        sessionKey: 'SK-27',
+        authenticated: true,
+        authenticationSource: 'keycloak',
+        authData: { id: '1', token: 'jwt-27' },
+    };
+    const api = answerApi();
+    const res = await dispatchRuntimeMessage(
+        { action: 'createSession', data: session },
+        { tab: { id: 27 } },
+    );
+    assert.deepEqual(res, { success: true });
+    assert.ok(api.calls > 0, 'the session is bound through the SDK');
+    // the worker keeps the session in memory: sign out so that the next test starts empty
+    globalThis.fetch = (async () =>
+        new Response(null, { status: 204 })) as typeof fetch;
+    await dispatchRuntimeMessage({ action: 'UDASignOut' }, { tab: { id: 27 } });
+});
+
+test('Background: an unknown action answers { success: true } and an inherited name resolves no handler', async () => {
+    const unknown = await dispatchRuntimeMessage(
+        { action: 'nonexistentAction' },
+        { tab: { id: 28 } },
+    );
+    assert.deepEqual(unknown, { success: true });
+    for (const name of [
+        'constructor',
+        'toString',
+        'hasOwnProperty',
+        '__proto__',
+        'valueOf',
+    ]) {
+        chromeState.sentTabMessages.length = 0;
+        const res = await dispatchRuntimeMessage(
+            { action: name },
+            { tab: { id: 28 } },
+        );
+        assert.deepEqual(res, { success: true }, name);
+        assert.equal(chromeState.sentTabMessages.length, 0, name);
+    }
+});
+
 test('Background logs: no console call prints a token, session key, user id, email or the session object', async () => {
     // `generateNewToken` only runs in a build that carries the client secret, which no test build has,
     // so the check reads the source: each console call's arguments must not name those values.

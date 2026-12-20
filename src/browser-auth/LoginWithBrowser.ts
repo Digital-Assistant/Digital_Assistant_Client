@@ -19,6 +19,7 @@ import {
     UDASessionData,
     getBrowserVar,
 } from '@udan/digital-assistant-sdk';
+import { ALERT_CODE, CONTENT_EVENT } from '../messaging/contract';
 
 /**
  * Authenticate user using Chrome Identity API (Browser Extension Only)
@@ -66,7 +67,11 @@ export const LoginWithBrowser = async (
         await UDABindAuthenticatedAccount(sessionData, renewToken);
     } else {
         // Send alert if authentication fails
-        await UDASendSessionData(sessionData, 'UDAAlertMessageData', 'login');
+        await UDASendSessionData(
+            sessionData,
+            CONTENT_EVENT.ALERT_MESSAGE_DATA,
+            ALERT_CODE.LOGIN,
+        );
     }
 
     return true;
