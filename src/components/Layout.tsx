@@ -38,6 +38,7 @@ export function Layout({
         panelHeight,
     } = usePanelPosition();
     const panelRef = useRef<HTMLDivElement>(null);
+    const mainRef = useRef<HTMLElement>(null);
     const dragOffset = useRef({ x: 0, y: 0 });
 
     const handleMouseDown = (e: React.MouseEvent) => {
@@ -184,11 +185,15 @@ export function Layout({
                             searchKeyword={searchKeyword}
                             onSearchChange={onSearchChange}
                             config={config}
+                            scrollContainerRef={mainRef}
                         />
                     </div>
 
                     {/* Main Content - Scrollable */}
-                    <main className="flex-1 w-full flex flex-col px-3 pb-16 overflow-y-auto overflow-x-visible">
+                    <main
+                        ref={mainRef}
+                        className="flex-1 w-full flex flex-col px-3 pb-16 overflow-y-auto overflow-x-visible"
+                    >
                         {children}
                     </main>
 
