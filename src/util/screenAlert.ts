@@ -18,6 +18,8 @@ export interface ScreenAlertResult {
 }
 
 export const SCREEN_ALERT_HOST_ID = 'udan-screen-alert-root';
+/** Marks the message element, so that code finds it without a style class. */
+const MESSAGE_ATTRIBUTE = 'data-uda-screen-alert-message';
 export const SCREEN_ALERT_DISMISS_PREFIX = 'udan:screen-alert-dismissed';
 
 type SessionStorageReader = Pick<Storage, 'getItem'>;
@@ -209,7 +211,7 @@ export const showDisabledScreenAlert = (
             const existing = document.getElementById(SCREEN_ALERT_HOST_ID);
             if (existing) {
                 const msgEl = existing.shadowRoot?.querySelector(
-                    '.uda-screen-alert__message',
+                    `[${MESSAGE_ATTRIBUTE}]`,
                 );
                 if (msgEl) {
                     msgEl.textContent = message;
@@ -241,6 +243,7 @@ export const showDisabledScreenAlert = (
 
             const messageEl = document.createElement('p');
             messageEl.className = 'uda-screen-alert__message';
+            messageEl.setAttribute(MESSAGE_ATTRIBUTE, '');
             messageEl.textContent = message;
 
             body.appendChild(title);
