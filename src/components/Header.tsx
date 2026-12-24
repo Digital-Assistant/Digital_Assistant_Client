@@ -1,15 +1,14 @@
 import svgPaths from '../imports/svg-s04gq19zek';
-import { useState, useEffect, useRef, type RefObject } from 'react';
-import { LanguageSelector } from './LanguageSelector';
+import { useState, useEffect, type RefObject } from 'react';
 import { SettingsMenu } from './SettingsMenu';
 import { usePanelPosition } from '../contexts/PanelPositionContext';
 import { useAuth } from '../contexts/AuthContext';
-import { coreSDK } from '../services/coreSDK';
-import { describeError } from '../util/describeError';
 import { recordUserClickData } from '@udan/digital-assistant-sdk';
 import { EnvironmentBadge } from './EnvironmentBadge';
 import { PANEL_EVENT } from '../messaging/contract';
 import type { PanelConfig } from '../features/sequence/recording';
+import { SearchBar } from '../features/search/SearchBar';
+import { useVoiceSearch } from '../features/search/useVoiceSearch';
 
 interface HeaderProps {
     onRecClick?: () => void;
@@ -19,12 +18,6 @@ interface HeaderProps {
     config?: PanelConfig;
     /** The scrolling `main` element of the layout; its scroll position shows or hides the search bar. */
     scrollContainerRef?: RefObject<HTMLElement | null>;
-}
-
-const speech = window.webkitSpeechRecognition;
-let UDAVoiceRecognition: Window['webkitSpeechRecognition'];
-if (speech) {
-    UDAVoiceRecognition = speech;
 }
 
 export function Header({
@@ -41,8 +34,8 @@ export function Header({
     const [isScrolled, setIsScrolled] = useState(false);
     // Local state for input field to support manual typing without triggering search immediately
     const [localSearchValue, setLocalSearchValue] = useState(searchKeyword);
-    const [isMicActive, setIsMicActive] = useState(false);
-    const [selectedLanguage, setSelectedLanguage] = useState('en-US'); // Default to English US
+    // Called once here: both places of the search bar share the voice search
+    const voice = useVoiceSearch(setLocalSearchValue, onSearchChange);
     const {
         position,
         togglePosition,
@@ -57,99 +50,8 @@ export function Header({
         setLocalSearchValue(searchKeyword);
     }, [searchKeyword]);
 
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'Enter') {
-            if (onSearchChange)
-                onSearchChange(localSearchValue, localSearchValue);
-        }
-    };
-
-    // Speech Recognition Logic
-    const recognition = useRef<UDASpeechRecognition | null>(null);
-
-    useEffect(() => {
-        if (UDAVoiceRecognition) {
-            const instance = new UDAVoiceRecognition();
-            recognition.current = instance;
-            instance.lang = selectedLanguage; // Use selected language
-            instance.continuous = false; // Ensure single results
-            instance.interimResults = false;
-
-            let hasProcessedResult = false;
-
-            instance.onstart = function () {
-                setIsMicActive(true);
-                hasProcessedResult = false;
-            };
-
-            instance.onerror = function (event) {
-                if (event.error === 'no-speech') {
-                    // alert("No speech was detected. Try again.");
-                }
-                setIsMicActive(false);
-                instance.stop();
-            };
-
-            instance.onresult = async function (event) {
-                if (event.results.length > 0 && !hasProcessedResult) {
-                    hasProcessedResult = true; // Prevent double firing
-                    const current = event.resultIndex;
-                    const transcript = event.results[current][0].transcript;
-                    setIsMicActive(false);
-                    instance.stop();
-
-                    // Update local state immediately (Show spoken text)
-                    setLocalSearchValue(transcript);
-
-                    // Translation Logic
-                    let queryText = transcript;
-
-                    if (selectedLanguage !== 'en-US') {
-                        try {
-                            // Translate to English for search
-                            queryText = await coreSDK
-                                .getTranslateService()
-                                .translateText(
-                                    transcript,
-                                    selectedLanguage,
-                                    'en',
-                                );
-                            console.log(
-                                `Translated '${transcript}' (${selectedLanguage}) to '${queryText}' (en)`,
-                            );
-                        } catch (error) {
-                            console.error(
-                                'Translation failed, searching with original text',
-                                describeError(error),
-                            );
-                        }
-                    }
-
-                    if (onSearchChange) {
-                        onSearchChange(transcript, queryText);
-                    }
-                }
-            };
-        }
-
-        // Cleanup function to stop recognition if component unmounts or updates
-        return () => {
-            if (recognition.current) {
-                recognition.current.onstart = null;
-                recognition.current.onerror = null;
-                recognition.current.onresult = null;
-                recognition.current.abort();
-            }
-        };
-    }, [onSearchChange, selectedLanguage]);
-
-    const toggleMic = () => {
-        if (isMicActive) {
-            recognition.current?.stop();
-            setIsMicActive(false);
-        } else {
-            recognition.current?.start();
-        }
+    const handleSubmitSearch = () => {
+        if (onSearchChange) onSearchChange(localSearchValue, localSearchValue);
     };
 
     useEffect(() => {
@@ -179,6 +81,18 @@ export function Header({
     const handleClearSearch = () => {
         setLocalSearchValue('');
         if (onSearchChange) onSearchChange('', '');
+    };
+
+    const searchBar = {
+        config,
+        value: localSearchValue,
+        onValueChange: setLocalSearchValue,
+        onSubmit: handleSubmitSearch,
+        showClear: Boolean(searchKeyword),
+        onClear: handleClearSearch,
+        voice,
+        showLanguageSelector,
+        onShowLanguageSelectorChange: setShowLanguageSelector,
     };
 
     return (
@@ -417,361 +331,12 @@ export function Header({
 
             {/* Search Bar - Only Visible When Scrolled */}
             {showSearchBar && isScrolled && (
-                <div className="w-full mb-7 relative">
-                    <div className="relative bg-[#d9d9d9] rounded-[30px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] h-[42px] flex items-center px-5">
-                        <div className="size-6 shrink-0">
-                            <svg
-                                className="block size-full"
-                                fill="none"
-                                preserveAspectRatio="none"
-                                viewBox="0 0 24 24"
-                            >
-                                <path d={svgPaths.pded2700} fill="black" />
-                            </svg>
-                        </div>
-                        <input
-                            type="text"
-                            placeholder="Search"
-                            aria-label="Search recordings"
-                            value={localSearchValue}
-                            onChange={(e) =>
-                                setLocalSearchValue(e.target.value)
-                            }
-                            onKeyDown={handleKeyDown}
-                            className="flex-1 bg-transparent border-none outline-none px-2 text-base font-['Roboto',sans-serif] text-black placeholder:text-black"
-                        />
-                        {searchKeyword && (
-                            <button
-                                type="button"
-                                onClick={handleClearSearch}
-                                className="shrink-0 hover:opacity-80 transition-opacity mr-2"
-                                aria-label="Clear search"
-                            >
-                                <div className="w-8 h-8 rounded-full bg-white hover:bg-black shadow-sm flex items-center justify-center transition-colors group">
-                                    <svg
-                                        className="w-4 h-4"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path
-                                            d="M18 6L6 18M6 6L18 18"
-                                            stroke="#1C1C1E"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            className="group-hover:stroke-white transition-colors"
-                                        />
-                                    </svg>
-                                </div>
-                            </button>
-                        )}
-                        {/* Mic button — only shown when enableSpeechToText is true */}
-                        {config?.enableSpeechToText && (
-                            <button
-                                type="button"
-                                onClick={toggleMic}
-                                className="shrink-0 hover:opacity-80 transition-opacity relative"
-                                aria-label="Voice search"
-                            >
-                                <div
-                                    className={`w-8 h-8 rounded-full shadow-sm flex items-center justify-center transition-colors group ${
-                                        isMicActive
-                                            ? 'bg-[#E57373] hover:bg-[#EF5350]'
-                                            : 'bg-white hover:bg-black'
-                                    }`}
-                                >
-                                    <svg
-                                        className="w-5 h-5"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path
-                                            d="M12 1C10.3431 1 9 2.34315 9 4V12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12V4C15 2.34315 13.6569 1 12 1Z"
-                                            fill={
-                                                isMicActive
-                                                    ? '#FFFFFF'
-                                                    : '#1C1C1E'
-                                            }
-                                            className={
-                                                isMicActive
-                                                    ? ''
-                                                    : 'group-hover:fill-white transition-colors'
-                                            }
-                                        />
-                                        <path
-                                            d="M5 10V12C5 15.866 8.13401 19 12 19C15.866 19 19 15.866 19 12V10"
-                                            stroke={
-                                                isMicActive
-                                                    ? '#FFFFFF'
-                                                    : '#1C1C1E'
-                                            }
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            className={
-                                                isMicActive
-                                                    ? ''
-                                                    : 'group-hover:stroke-white transition-colors'
-                                            }
-                                        />
-                                        <path
-                                            d="M12 19V23M12 23H8M12 23H16"
-                                            stroke={
-                                                isMicActive
-                                                    ? '#FFFFFF'
-                                                    : '#1C1C1E'
-                                            }
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            className={
-                                                isMicActive
-                                                    ? ''
-                                                    : 'group-hover:stroke-white transition-colors'
-                                            }
-                                        />
-                                    </svg>
-                                </div>
-                            </button>
-                        )}
-                        {/** @future translate - the language selector is only shown when enableMultilingual is true; it is off until translate is redesigned */}
-                        {config?.enableMultilingual && (
-                            <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowLanguageSelector(
-                                            !showLanguageSelector,
-                                        )
-                                    }
-                                    className="shrink-0 ml-2 hover:opacity-80 transition-opacity"
-                                    aria-label="Translate"
-                                >
-                                    <div
-                                        className={`w-8 h-8 rounded-full shadow-sm flex items-center justify-center transition-colors group ${
-                                            showLanguageSelector
-                                                ? 'bg-black'
-                                                : 'bg-white hover:bg-black'
-                                        }`}
-                                    >
-                                        <svg
-                                            className="w-5 h-5"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <path
-                                                d="M3 5H15M9 3V5M10.048 14.5C8.948 12.978 8.128 11.204 7.668 9.5M12.5 18H11.5M7.5 9.5H13.5M13.5 9.5C13.232 10.478 12.85 11.41 12.372 12.282M13.5 9.5H15.5M12.372 12.282C11.736 13.406 10.936 14.422 10.048 14.5M12.372 12.282L15 18M10.048 14.5L7.5 20.5M10.048 14.5C10.134 14.498 10.22 14.485 10.304 14.461M18 21L21.5 14.5L19.121 13.621M14.5 14.5L15.958 17.879M15.958 17.879L19.121 13.621M15.958 17.879L17.414 16.75"
-                                                stroke={
-                                                    showLanguageSelector
-                                                        ? '#FFFFFF'
-                                                        : '#1C1C1E'
-                                                }
-                                                strokeWidth="1.5"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                className={
-                                                    showLanguageSelector
-                                                        ? ''
-                                                        : 'group-hover:stroke-white transition-colors'
-                                                }
-                                            />
-                                        </svg>
-                                    </div>
-                                </button>
-                                {showLanguageSelector && (
-                                    <LanguageSelector
-                                        selectedLanguage={selectedLanguage}
-                                        onSelect={(code) =>
-                                            setSelectedLanguage(code)
-                                        }
-                                        onClose={() =>
-                                            setShowLanguageSelector(false)
-                                        }
-                                    />
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
+                <SearchBar spacing="mb-7" {...searchBar} />
             )}
 
             {/* Search Bar - Visible by default, hides on scroll */}
             {showSearchBar && !isScrolled && (
-                <div className="w-full mb-4 relative">
-                    <div className="relative bg-[#d9d9d9] rounded-[30px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] h-[42px] flex items-center px-5">
-                        <div className="size-6 shrink-0">
-                            <svg
-                                className="block size-full"
-                                fill="none"
-                                preserveAspectRatio="none"
-                                viewBox="0 0 24 24"
-                            >
-                                <path d={svgPaths.pded2700} fill="black" />
-                            </svg>
-                        </div>
-                        <input
-                            type="text"
-                            placeholder="Search"
-                            aria-label="Search recordings"
-                            value={localSearchValue}
-                            onChange={(e) =>
-                                setLocalSearchValue(e.target.value)
-                            }
-                            onKeyDown={handleKeyDown}
-                            className="flex-1 bg-transparent border-none outline-none px-2 text-base font-['Roboto',sans-serif] text-black placeholder:text-black"
-                        />
-
-                        {/* Clear Button - Only shown when there's text */}
-                        {searchKeyword && (
-                            <button
-                                type="button"
-                                onClick={handleClearSearch}
-                                className="shrink-0 hover:opacity-80 transition-opacity mr-2"
-                                aria-label="Clear search"
-                            >
-                                <div className="w-8 h-8 rounded-full bg-white hover:bg-black shadow-sm flex items-center justify-center transition-colors group">
-                                    <svg
-                                        className="w-4 h-4"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path
-                                            d="M18 6L6 18M6 6L18 18"
-                                            stroke="#1C1C1E"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            className="group-hover:stroke-white transition-colors"
-                                        />
-                                    </svg>
-                                </div>
-                            </button>
-                        )}
-
-                        {/* Mic button — only shown when enableSpeechToText is true */}
-                        {config?.enableSpeechToText && (
-                            <button
-                                type="button"
-                                onClick={toggleMic}
-                                className="shrink-0 hover:opacity-80 transition-opacity relative"
-                                aria-label="Voice search"
-                            >
-                                <div
-                                    className={`w-8 h-8 rounded-full shadow-sm flex items-center justify-center transition-colors group ${
-                                        isMicActive
-                                            ? 'bg-[#E57373] hover:bg-[#EF5350]'
-                                            : 'bg-white hover:bg-black'
-                                    }`}
-                                >
-                                    <svg
-                                        className="w-5 h-5"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path
-                                            d="M12 1C10.3431 1 9 2.34315 9 4V12C9 13.6569 10.3431 15 12 15C13.6569 15 15 13.6569 15 12V4C15 2.34315 13.6569 1 12 1Z"
-                                            fill={
-                                                isMicActive
-                                                    ? '#FFFFFF'
-                                                    : '#1C1C1E'
-                                            }
-                                            className={
-                                                isMicActive
-                                                    ? ''
-                                                    : 'group-hover:fill-white transition-colors'
-                                            }
-                                        />
-                                        <path
-                                            d="M5 10V12C5 15.866 8.13401 19 12 19C15.866 19 19 15.866 19 12V10"
-                                            stroke={
-                                                isMicActive
-                                                    ? '#FFFFFF'
-                                                    : '#1C1C1E'
-                                            }
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            className={
-                                                isMicActive
-                                                    ? ''
-                                                    : 'group-hover:stroke-white transition-colors'
-                                            }
-                                        />
-                                        <path
-                                            d="M12 19V23M12 23H8M12 23H16"
-                                            stroke={
-                                                isMicActive
-                                                    ? '#FFFFFF'
-                                                    : '#1C1C1E'
-                                            }
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            className={
-                                                isMicActive
-                                                    ? ''
-                                                    : 'group-hover:stroke-white transition-colors'
-                                            }
-                                        />
-                                    </svg>
-                                </div>
-                            </button>
-                        )}
-                        {/** @future translate - the language selector is only shown when enableMultilingual is true; it is off until translate is redesigned */}
-                        {config?.enableMultilingual && (
-                            <div className="relative">
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        setShowLanguageSelector(
-                                            !showLanguageSelector,
-                                        )
-                                    }
-                                    className="shrink-0 ml-2 hover:opacity-80 transition-opacity"
-                                    aria-label="Translate"
-                                >
-                                    <div
-                                        className={`w-8 h-8 rounded-full shadow-sm flex items-center justify-center transition-colors group ${
-                                            showLanguageSelector
-                                                ? 'bg-black'
-                                                : 'bg-white hover:bg-black'
-                                        }`}
-                                    >
-                                        <svg
-                                            className="w-5 h-5"
-                                            fill="none"
-                                            viewBox="0 0 24 24"
-                                        >
-                                            <path
-                                                d="M3 5H15M9 3V5M10.048 14.5C8.948 12.978 8.128 11.204 7.668 9.5M12.5 18H11.5M7.5 9.5H13.5M13.5 9.5C13.232 10.478 12.85 11.41 12.372 12.282M13.5 9.5H15.5M12.372 12.282C11.736 13.406 10.936 14.422 10.048 14.5M12.372 12.282L15 18M10.048 14.5L7.5 20.5M10.048 14.5C10.134 14.498 10.22 14.485 10.304 14.461M18 21L21.5 14.5L19.121 13.621M14.5 14.5L15.958 17.879M15.958 17.879L19.121 13.621M15.958 17.879L17.414 16.75"
-                                                stroke={
-                                                    showLanguageSelector
-                                                        ? '#FFFFFF'
-                                                        : '#1C1C1E'
-                                                }
-                                                strokeWidth="1.5"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                className={
-                                                    showLanguageSelector
-                                                        ? ''
-                                                        : 'group-hover:stroke-white transition-colors'
-                                                }
-                                            />
-                                        </svg>
-                                    </div>
-                                </button>
-                                {showLanguageSelector && (
-                                    <LanguageSelector
-                                        selectedLanguage={selectedLanguage}
-                                        onSelect={(code) =>
-                                            setSelectedLanguage(code)
-                                        }
-                                        onClose={() =>
-                                            setShowLanguageSelector(false)
-                                        }
-                                    />
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </div>
+                <SearchBar spacing="mb-4" {...searchBar} />
             )}
         </div>
     );

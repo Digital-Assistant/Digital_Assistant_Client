@@ -41,6 +41,11 @@ the components of one feature share, and the views that only that feature uses:
   the play state, the SDK events that change it (`BackToSearchResults`, `PausePlay`, `ContinuePlay` and playback
   completed) and the actions: play, pause, restart, play one step and reset of the step statuses. `useVote.ts` has the
   user's vote. The recording itself stays in the component, which gives both hooks its value and setter.
+- `src/features/search/` is the search field of the panel header. `useVoiceSearch.ts` has the browser's speech
+  recognition: the mic state, the chosen language and, for a language other than `en-US`, the translation of what it
+  heard into English. `SearchBar.tsx` shows the field with its clear, voice and language controls and holds no state.
+  `src/components/Header.tsx` calls the hook once and shows the bar in one of two places, by the scroll position, so the
+  typed text, the mic state, the chosen language and an open language list stay when the bar moves.
 
 `src/features/futureFeatures.ts` is the registry of unfinished features, and `FutureControl.tsx` shows their controls
 ([ADR 0004](../adr/0004-preserve-and-mark-unfinished-features.md)).
