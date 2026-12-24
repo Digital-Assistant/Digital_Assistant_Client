@@ -4,7 +4,7 @@ import { cn } from '../lib/cn';
 
 export interface StepData {
     title: string;
-    delay?: number;
+    delay?: number | string;
     type?: string;
     tooltip?: string;
     completed: boolean;

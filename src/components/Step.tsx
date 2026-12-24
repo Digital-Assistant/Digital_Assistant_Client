@@ -5,7 +5,7 @@ import { cn } from '../lib/cn';
 
 interface StepProps {
     title: string;
-    delay?: number;
+    delay?: number | string;
     completed: boolean;
     failed?: boolean;
     showEditIcon?: boolean;

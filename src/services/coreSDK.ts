@@ -21,7 +21,7 @@ setDefaultErrorReporter((error, context) => {
 
 // Fix for circular structure error in Core package's matchNode/searchNodes
 // The Core implementation uses JSON.stringify for logging, which fails on DOM elements
-UDAConsoleLogger.info = (mes: any, level: number = 0) => {
+UDAConsoleLogger.info = (mes: unknown, level: number = 0) => {
     // Use console.log directly which handles circular references in browser devtools
     // or suppress if needed. Using console.log mimics the safe local behavior.
     if (process.env.NODE_ENV === 'development') {

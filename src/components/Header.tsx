@@ -9,19 +9,20 @@ import { describeError } from '../util/describeError';
 import { recordUserClickData } from '@udan/digital-assistant-sdk';
 import { EnvironmentBadge } from './EnvironmentBadge';
 import { PANEL_EVENT } from '../messaging/contract';
+import type { PanelConfig } from '../features/sequence/recording';
 
 interface HeaderProps {
     onRecClick?: () => void;
     showSearchBar?: boolean;
     searchKeyword?: string;
     onSearchChange?: (display: string, query: string) => void;
-    config?: any;
+    config?: PanelConfig;
     /** The scrolling `main` element of the layout; its scroll position shows or hides the search bar. */
     scrollContainerRef?: RefObject<HTMLElement | null>;
 }
 
 const speech = window.webkitSpeechRecognition;
-let UDAVoiceRecognition: any;
+let UDAVoiceRecognition: Window['webkitSpeechRecognition'];
 if (speech) {
     UDAVoiceRecognition = speech;
 }
@@ -64,37 +65,38 @@ export function Header({
     };
 
     // Speech Recognition Logic
-    const recognition = useRef<any>(null);
+    const recognition = useRef<UDASpeechRecognition | null>(null);
 
     useEffect(() => {
         if (UDAVoiceRecognition) {
-            recognition.current = new UDAVoiceRecognition();
-            recognition.current.lang = selectedLanguage; // Use selected language
-            recognition.current.continuous = false; // Ensure single results
-            recognition.current.interimResults = false;
+            const instance = new UDAVoiceRecognition();
+            recognition.current = instance;
+            instance.lang = selectedLanguage; // Use selected language
+            instance.continuous = false; // Ensure single results
+            instance.interimResults = false;
 
             let hasProcessedResult = false;
 
-            recognition.current.onstart = function () {
+            instance.onstart = function () {
                 setIsMicActive(true);
                 hasProcessedResult = false;
             };
 
-            recognition.current.onerror = function (event: any) {
+            instance.onerror = function (event) {
                 if (event.error === 'no-speech') {
                     // alert("No speech was detected. Try again.");
                 }
                 setIsMicActive(false);
-                recognition.current.stop();
+                instance.stop();
             };
 
-            recognition.current.onresult = async function (event: any) {
+            instance.onresult = async function (event) {
                 if (event.results.length > 0 && !hasProcessedResult) {
                     hasProcessedResult = true; // Prevent double firing
                     const current = event.resultIndex;
                     const transcript = event.results[current][0].transcript;
                     setIsMicActive(false);
-                    recognition.current.stop();
+                    instance.stop();
 
                     // Update local state immediately (Show spoken text)
                     setLocalSearchValue(transcript);

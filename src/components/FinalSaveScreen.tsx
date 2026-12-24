@@ -11,7 +11,7 @@ interface FinalSaveScreenProps {
     setLabels: (labels: { label: string; profanity?: boolean }[]) => void;
     inputError: any;
     inputAlert: any;
-    setInputAt: (at: string) => void;
+    setInputAt?: (at: string) => void;
     validateChange: (value: string) => Promise<boolean>;
     checkMainLabelProfanity: (value: string) => Promise<boolean | undefined>;
     onExtraLabelChange: (index: number, value: string) => Promise<boolean>;
@@ -28,7 +28,7 @@ interface FinalSaveScreenProps {
     handlePermissions: (key: string, value: any) => void;
     slowPlayback: boolean;
     setSlowPlayback: (slow: boolean) => void;
-    delayPlaybackTime: number;
+    delayPlaybackTime: number | string;
     validateDelayTime: (value: number) => void;
     onCancel: () => void;
     onSubmit: () => void;
@@ -242,7 +242,7 @@ export function FinalSaveScreen({
                             value={name}
                             onChange={async (e) => {
                                 await validateChange(e.target.value);
-                                setInputAt('mainLabel');
+                                setInputAt?.('mainLabel');
                             }}
                             onBlur={async (e) => {
                                 await checkMainLabelProfanity(e.target.value);
@@ -281,7 +281,7 @@ export function FinalSaveScreen({
                                                 index,
                                                 e.target.value,
                                             );
-                                            setInputAt(`label${index}`);
+                                            setInputAt?.(`label${index}`);
                                         }}
                                         onBlur={async (e) => {
                                             await checkLabelProfanity(

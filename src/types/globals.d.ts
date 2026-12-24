@@ -27,9 +27,28 @@ declare global {
      */
     var isUDASdk: boolean | undefined;
 
+    /** The result of a speech recognition: alternatives per recognised phrase. */
+    interface UDASpeechResultEvent {
+        resultIndex: number;
+        results: ArrayLike<ArrayLike<{ transcript: string }>>;
+    }
+
+    /** The part of the browser's speech recognition that the panel uses. */
+    interface UDASpeechRecognition {
+        lang: string;
+        continuous: boolean;
+        interimResults: boolean;
+        onstart: (() => void) | null;
+        onerror: ((event: { error: string }) => void) | null;
+        onresult: ((event: UDASpeechResultEvent) => void) | null;
+        start(): void;
+        stop(): void;
+        abort(): void;
+    }
+
     interface Window {
         /** Chrome's speech recognition constructor; absent in other browsers. */
-        webkitSpeechRecognition?: unknown;
+        webkitSpeechRecognition?: new () => UDASpeechRecognition;
         /** Elements with a click listener: `util/headers/clickTracking.ts` fills it, the SDK reads it. */
         UDAClickObjects?: Array<{ element?: Element | null; id: number }>;
         UDARemovedClickObjects?: unknown[];

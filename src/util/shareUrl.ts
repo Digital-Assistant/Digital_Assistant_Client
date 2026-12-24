@@ -1,7 +1,7 @@
 import { safeExecute } from './safeExecute';
 
 export const buildShareUrl = (
-    recordingId: string,
+    recordingId: string | number,
     href: string,
     paramName: string,
 ): string => {
