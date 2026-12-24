@@ -1,6 +1,6 @@
-import { useAuth } from '../contexts/AuthContext';
-import svgPaths from '../imports/svg-s04gq19zek';
-import { EnvironmentBadge } from './EnvironmentBadge';
+import { useAuth } from './AuthContext';
+import svgPaths from '../../imports/svg-s04gq19zek';
+import { EnvironmentBadge } from '../../ui/EnvironmentBadge';
 
 export function LoginScreen() {
     const { login, authMessage, signingIn } = useAuth();

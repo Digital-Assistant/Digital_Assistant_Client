@@ -7,9 +7,9 @@
  */
 @import 'tailwindcss' source(none);
 
-@source '../components';
+@source '../app';
 @source '../features';
-@source '../contexts';
+@source '../ui';
 @source '../App.tsx';
 @source '../main.tsx';
 

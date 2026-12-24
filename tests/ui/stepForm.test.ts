@@ -23,7 +23,7 @@ const { Toaster } = await import('sonner');
 const sdk = await import('@udan/digital-assistant-sdk');
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
-const { StepForm } = await import('../../src/components/StepForm.tsx');
+const { StepForm } = await import('../../src/features/sequence/StepForm.tsx');
 
 const { calls, impl } = boundary;
 const h = React.createElement;

@@ -20,7 +20,7 @@ Deleting a part would remove that decision from the owner.
 3. **A test keeps both in step.** [`tests/futureFeatures.test.ts`](../../tests/futureFeatures.test.ts) fails when a
    tag names an id that is not in the registry, and when a registry id has no tag in `src`.
 4. **A visible control says "Coming soon".** A control of a `planned` feature that the user can see uses
-   [`FutureControl`](../../src/features/FutureControl.tsx). The icon stays in place, the control is
+   [`FutureControl`](../../src/ui/FutureControl.tsx). The icon stays in place, the control is
    `aria-disabled="true"`, the hint "Coming soon" shows on hover and focus, and a click calls no handler. A part of a
    `planned` feature that is hidden stays hidden through a registry check.
 5. **Nothing tagged is deleted.** A `@future` item is not removed to tidy the tree. A file that has to leave the live

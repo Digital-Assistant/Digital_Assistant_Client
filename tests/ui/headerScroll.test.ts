@@ -22,11 +22,12 @@ const sdk = await import('@udan/digital-assistant-sdk');
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
 
-const { AuthProvider } = await import('../../src/contexts/AuthContext.tsx');
+const { AuthProvider } =
+    await import('../../src/features/auth/AuthContext.tsx');
 const { PanelPositionProvider } =
-    await import('../../src/contexts/PanelPositionContext.tsx');
-const { Layout } = await import('../../src/components/Layout.tsx');
-const { Header } = await import('../../src/components/Header.tsx');
+    await import('../../src/app/PanelPositionContext.tsx');
+const { Layout } = await import('../../src/app/Layout.tsx');
+const { Header } = await import('../../src/app/Header.tsx');
 
 const h = React.createElement;
 

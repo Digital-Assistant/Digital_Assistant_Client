@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
@@ -54,6 +55,79 @@ const domElementAssertSelector = [
         .join(', '),
     ')',
 ].join('');
+
+// Import rules of the panel code (docs/adr/0008-panel-module-structure.md). They
+// match the import path as written: a relative path or the `@/` alias of tsconfig.
+// `import()` is not checked by `no-restricted-imports`.
+const fromSrc = '^((\\./)?(\\.\\./)+|@/)';
+
+function restrict(files, ...patterns) {
+    return {
+        files,
+        rules: { 'no-restricted-imports': ['error', { patterns }] },
+    };
+}
+
+// A feature imports from itself and from these two features.
+const sharedFeatures = ['sequence', 'auth'];
+// The one exception: the result list of the search opens a recording.
+const featureExceptions = { search: ['playback'] };
+
+function featureRules(feature) {
+    const allowed = [
+        feature,
+        ...sharedFeatures,
+        ...(featureExceptions[feature] ?? []),
+    ].join('|');
+    // `../x` from a feature folder is a sibling feature; `futureFeatures.ts` is
+    // the registry file beside the folders.
+    const notAllowed = `(?!\\.\\./|(?:${allowed})(?:/|$)|futureFeatures$)`;
+    return restrict(
+        [`src/features/${feature}/**/*.{ts,tsx}`],
+        {
+            regex: `^\\.\\./${notAllowed}|(?:${fromSrc}|/)features/${notAllowed}`,
+            message: `The "${feature}" feature may import only these features: ${allowed.replaceAll('|', ', ')}.`,
+        },
+        {
+            regex: `${fromSrc}app(/|$)`,
+            message: 'A feature does not import from src/app.',
+        },
+    );
+}
+
+const features = readdirSync(new URL('./src/features', import.meta.url), {
+    withFileTypes: true,
+})
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+
+// src/ui holds building blocks that know nothing about a feature, the app shell,
+// the services or the SDK.
+const uiMessage =
+    'src/ui does not import from src/features, src/app, src/services or the SDK.';
+const uiFolders = {
+    regex: `${fromSrc}(features|app|services)(/|$)`,
+    message: uiMessage,
+};
+const uiSdk = {
+    regex: '^@udan/digital-assistant-sdk(/|$)',
+    message: uiMessage,
+};
+
+const importRules = [
+    ...features.map(featureRules),
+    restrict(['src/ui/**/*.{ts,tsx}'], uiFolders, uiSdk),
+    // Exception: the ids and labels of the "Coming soon" controls come from the
+    // registry src/features/futureFeatures.ts, which is data and imports nothing.
+    restrict(
+        ['src/ui/FutureControl.tsx'],
+        {
+            regex: `${fromSrc}(app|services|features(?!/futureFeatures$))(/|$)`,
+            message: uiMessage,
+        },
+        uiSdk,
+    ),
+];
 
 export default defineConfig([
     {
@@ -130,4 +204,5 @@ export default defineConfig([
             ],
         },
     },
+    ...importRules,
 ]);

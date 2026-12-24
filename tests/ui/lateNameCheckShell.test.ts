@@ -23,11 +23,11 @@ const sdk = await import('@udan/digital-assistant-sdk');
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
 
-const { AuthProvider } = await import('../../src/contexts/AuthContext.tsx');
+const { AuthProvider } =
+    await import('../../src/features/auth/AuthContext.tsx');
 const { PanelPositionProvider } =
-    await import('../../src/contexts/PanelPositionContext.tsx');
-const HomePageUser = (await import('../../src/components/HomePageUser.tsx'))
-    .default;
+    await import('../../src/app/PanelPositionContext.tsx');
+const HomePageUser = (await import('../../src/app/HomePageUser.tsx')).default;
 
 const { CONFIG, StorageUtil } = sdk;
 const { impl } = boundary;

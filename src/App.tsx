@@ -2,11 +2,11 @@ import './styles/globals.css';
 
 import { useEffect } from 'react';
 import { checkScreenSize } from '@udan/digital-assistant-sdk';
-import HomePageUser from './components/HomePageUser';
-import { PanelPositionProvider } from './contexts/PanelPositionContext';
-import { AuthProvider } from './contexts/AuthContext';
-import { Toaster } from './components/ui/sonner';
-import { NotificationObserver } from './components/NotificationObserver';
+import HomePageUser from './app/HomePageUser';
+import { PanelPositionProvider } from './app/PanelPositionContext';
+import { AuthProvider } from './features/auth/AuthContext';
+import { Toaster } from './ui/sonner';
+import { NotificationObserver } from './app/NotificationObserver';
 import { addNotification } from './util/addNotification';
 
 export default function App() {

@@ -1,6 +1,6 @@
 import svgPaths from '../imports/svg-hfh3cd2q4z';
 import { useState } from 'react';
-import { cn } from '../lib/cn';
+import { cn } from './cn';
 import { Dialog } from './Dialog';
 import { Field } from './Field';
 

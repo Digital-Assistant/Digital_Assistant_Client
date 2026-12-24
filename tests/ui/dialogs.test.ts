@@ -1,5 +1,5 @@
 // Accessibility tests of the three dialogs of the panel (DeleteDialog, ShareDialog, ReportIssueDialog),
-// which share `src/components/Dialog.tsx`: role, aria-modal, accessible name, focus that moves in on open
+// which share `src/ui/Dialog.tsx`: role, aria-modal, accessible name, focus that moves in on open
 // and comes back to the opener on close, Escape that does what Cancel does, and keys of the host page
 // that the panel leaves alone. Each case runs in the plain document and in a shadow root (the panel
 // runs in one: `document.activeElement` is the host there, so the focus code reads `getRootNode()`).
@@ -15,10 +15,10 @@ import React from 'react';
 const { render, cleanup, within, fireEvent } =
     await import('@testing-library/react');
 const userEvent = (await import('@testing-library/user-event')).default;
-const { DeleteDialog } = await import('../../src/components/DeleteDialog.tsx');
-const { ShareDialog } = await import('../../src/components/ShareDialog.tsx');
+const { DeleteDialog } = await import('../../src/ui/DeleteDialog.tsx');
+const { ShareDialog } = await import('../../src/ui/ShareDialog.tsx');
 const { ReportIssueDialog } =
-    await import('../../src/components/ReportIssueDialog.tsx');
+    await import('../../src/ui/ReportIssueDialog.tsx');
 
 const h = React.createElement;
 const setup = () => userEvent.setup({ delay: null });

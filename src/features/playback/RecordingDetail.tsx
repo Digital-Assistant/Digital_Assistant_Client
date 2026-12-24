@@ -2,10 +2,10 @@ import { TitleBar } from './TitleBar';
 import { PlayerControls } from './PlayerControls';
 import { FeedbackButtons } from './FeedbackButtons';
 import { StepsList, StepData } from './StepsList';
-import { StepForm } from './StepForm';
-import { PermissionsPanel } from './PermissionsPanel';
+import { StepForm } from '../sequence/StepForm';
+import { PermissionsPanel } from '../sequence/PermissionsPanel';
 import { Step } from './Step';
-import { FinalSaveScreen } from './FinalSaveScreen';
+import { FinalSaveScreen } from '../sequence/FinalSaveScreen';
 import { useState, useEffect, useRef } from 'react';
 import {
     deleteRecording,
@@ -39,17 +39,17 @@ import {
     type SequenceLabel,
     type StepEditData,
     type StepMeta,
-} from '../features/sequence/recording';
-import { useSequenceForm } from '../features/sequence/useSequenceForm';
-import { usePlayback } from '../features/playback/usePlayback';
-import { useVote } from '../features/playback/useVote';
-import { trigger } from '../util/events';
-import { translate } from '../util/translation';
-import { generateShareUrl } from '../util';
-import { removeToolTip } from '../util/addToolTip';
-import { addNotification } from '../util/addNotification';
-import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
-import { describeError } from '../util/describeError';
+} from '../sequence/recording';
+import { useSequenceForm } from '../sequence/useSequenceForm';
+import { usePlayback } from './usePlayback';
+import { useVote } from './useVote';
+import { trigger } from '../../util/events';
+import { translate } from '../../util/translation';
+import { generateShareUrl } from '../../util';
+import { removeToolTip } from '../../util/addToolTip';
+import { addNotification } from '../../util/addNotification';
+import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
+import { describeError } from '../../util/describeError';
 
 interface RecordingDetailProps {
     title?: string;

@@ -25,10 +25,11 @@ const sdk = await import('@udan/digital-assistant-sdk');
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
 const { RecordingDetail } =
-    await import('../../src/components/RecordingDetail.tsx');
-const { LabelEditor } = await import('../../src/components/LabelEditor.tsx');
+    await import('../../src/features/playback/RecordingDetail.tsx');
+const { LabelEditor } =
+    await import('../../src/features/sequence/LabelEditor.tsx');
 const { PermissionsPanel } =
-    await import('../../src/components/PermissionsPanel.tsx');
+    await import('../../src/features/sequence/PermissionsPanel.tsx');
 const { translate } = await import('../../src/util/translation.ts');
 
 const { CONFIG, StorageUtil } = sdk;

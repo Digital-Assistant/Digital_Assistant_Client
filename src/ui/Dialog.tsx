@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { cn } from '../lib/cn';
-import { activeElementOf, trapTab } from '../lib/focus';
+import { cn } from './cn';
+import { activeElementOf, trapTab } from './focus';
 
 interface DialogProps {
     /** The accessible name of the dialog. */

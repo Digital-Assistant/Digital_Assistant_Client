@@ -3,7 +3,7 @@
  * the config turns on, and the buttons that save the step or finish the recording.
  */
 import svgPathsMulti from '../../imports/svg-xxlbqiqnh7';
-import { Button } from '../../components/Button';
+import { Button } from '../../ui/Button';
 import type { PanelConfig } from './recording';
 import { StepCard } from './StepCard';
 import type { StepEditor } from './useStepEditor';

@@ -1,8 +1,8 @@
-import svgPaths from '../imports/svg-s04gq19zek';
+import svgPaths from '../../imports/svg-s04gq19zek';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { Tab } from './Tab';
 import { RecordingCard } from './RecordingCard';
-import { RecordingDetail } from './RecordingDetail';
+import { RecordingDetail } from '../playback/RecordingDetail';
 import {
     fetchSearchResults,
     fetchRecord,
@@ -13,11 +13,11 @@ import {
     recordUserClickData,
     trigger,
 } from '@udan/digital-assistant-sdk';
-import { generateShareUrl } from '../util';
-import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
-import { describeError } from '../util/describeError';
-import { useAuth } from '../contexts/AuthContext';
-import { FUTURE_FEATURES } from '../features/futureFeatures';
+import { generateShareUrl } from '../../util';
+import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
+import { describeError } from '../../util/describeError';
+import { useAuth } from '../auth/AuthContext';
+import { FUTURE_FEATURES } from '../futureFeatures';
 
 // A search result as the list needs it. Structural on purpose: the SDK's
 // `SequenceList` (SDK dev and later) and the untyped result of SDK 0.15.0 both fit.

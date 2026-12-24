@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
-import { translate } from '../util/translation';
-import svgPathsNew from '../imports/svg-k4wo7ducks';
-import { Button } from './Button';
-import svgPathsMulti from '../imports/svg-xxlbqiqnh7';
+import { translate } from '../../util/translation';
+import svgPathsNew from '../../imports/svg-k4wo7ducks';
+import { Button } from '../../ui/Button';
+import svgPathsMulti from '../../imports/svg-xxlbqiqnh7';
 
 interface FinalSaveScreenProps {
     name: string;

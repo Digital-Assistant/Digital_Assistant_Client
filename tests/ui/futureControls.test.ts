@@ -1,4 +1,4 @@
-// UI behaviour tests of the "Coming soon" controls (src/features/FutureControl.tsx): skip previous,
+// UI behaviour tests of the "Coming soon" controls (src/ui/FutureControl.tsx): skip previous,
 // skip next and report issue are visible, aria-disabled="true", say "Coming soon", and a click calls nothing.
 // Real components; jsdom + user-event; the SDK mocked at its boundary (tests/helpers/sdkBoundary.ts).
 import {
@@ -22,8 +22,8 @@ const userEvent = (await import('@testing-library/user-event')).default;
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
 const { RecordingDetail } =
-    await import('../../src/components/RecordingDetail.tsx');
-const { FutureControl } = await import('../../src/features/FutureControl.tsx');
+    await import('../../src/features/playback/RecordingDetail.tsx');
+const { FutureControl } = await import('../../src/ui/FutureControl.tsx');
 
 const h = React.createElement;
 const setup = () => userEvent.setup({ delay: null });

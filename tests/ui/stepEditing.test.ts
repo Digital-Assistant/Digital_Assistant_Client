@@ -25,8 +25,8 @@ const sdk = await import('@udan/digital-assistant-sdk');
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
 const { RecordingDetail } =
-    await import('../../src/components/RecordingDetail.tsx');
-const { StepForm } = await import('../../src/components/StepForm.tsx');
+    await import('../../src/features/playback/RecordingDetail.tsx');
+const { StepForm } = await import('../../src/features/sequence/StepForm.tsx');
 
 const { CONFIG, StorageUtil } = sdk;
 const { calls, impl } = boundary;

@@ -14,19 +14,19 @@ const { render, cleanup, screen, act, fireEvent } =
     await import('@testing-library/react');
 const userEvent = (await import('@testing-library/user-event')).default;
 const { StartRecording } =
-    await import('../../src/components/StartRecording.tsx');
+    await import('../../src/features/recording/StartRecording.tsx');
 const { SavingProgress } =
-    await import('../../src/components/SavingProgress.tsx');
+    await import('../../src/features/recording/SavingProgress.tsx');
 const { PlayerControls } =
-    await import('../../src/components/PlayerControls.tsx');
-const { Step } = await import('../../src/components/Step.tsx');
-const { StepsList } = await import('../../src/components/StepsList.tsx');
+    await import('../../src/features/playback/PlayerControls.tsx');
+const { Step } = await import('../../src/features/playback/Step.tsx');
+const { StepsList } = await import('../../src/features/playback/StepsList.tsx');
 const { FeedbackButtons } =
-    await import('../../src/components/FeedbackButtons.tsx');
+    await import('../../src/features/playback/FeedbackButtons.tsx');
 const { ReportIssueDialog } =
-    await import('../../src/components/ReportIssueDialog.tsx');
-const { DeleteDialog } = await import('../../src/components/DeleteDialog.tsx');
-const { ShareDialog } = await import('../../src/components/ShareDialog.tsx');
+    await import('../../src/ui/ReportIssueDialog.tsx');
+const { DeleteDialog } = await import('../../src/ui/DeleteDialog.tsx');
+const { ShareDialog } = await import('../../src/ui/ShareDialog.tsx');
 
 const h = React.createElement;
 const setup = () => userEvent.setup({ delay: null });
@@ -117,7 +117,7 @@ test('PlayerControls: the main button plays when idle or paused, pauses when pla
     assert.deepEqual(calls, ['play', 'pause', 'play', 'replay']);
 });
 
-// Changed for the "Coming soon" controls (src/features/FutureControl.tsx): the skip buttons are not
+// Changed for the "Coming soon" controls (src/ui/FutureControl.tsx): the skip buttons are not
 // built, so a click calls no handler (the old test expected both handlers to be called).
 test('PlayerControls: the skip buttons are Coming soon and call no handler', async () => {
     const user = setup();

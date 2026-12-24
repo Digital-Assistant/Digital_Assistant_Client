@@ -26,24 +26,25 @@ const sdk = await import('@udan/digital-assistant-sdk');
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
 
-const { AuthProvider } = await import('../../src/contexts/AuthContext.tsx');
+const { AuthProvider } =
+    await import('../../src/features/auth/AuthContext.tsx');
 const { PanelPositionProvider } =
-    await import('../../src/contexts/PanelPositionContext.tsx');
-const HomePageUser = (await import('../../src/components/HomePageUser.tsx'))
-    .default;
+    await import('../../src/app/PanelPositionContext.tsx');
+const HomePageUser = (await import('../../src/app/HomePageUser.tsx')).default;
 const { RecordingDetail } =
-    await import('../../src/components/RecordingDetail.tsx');
-const { StepForm } = await import('../../src/components/StepForm.tsx');
+    await import('../../src/features/playback/RecordingDetail.tsx');
+const { StepForm } = await import('../../src/features/sequence/StepForm.tsx');
 const { FinalSaveScreen } =
-    await import('../../src/components/FinalSaveScreen.tsx');
+    await import('../../src/features/sequence/FinalSaveScreen.tsx');
 const { StartRecording } =
-    await import('../../src/components/StartRecording.tsx');
+    await import('../../src/features/recording/StartRecording.tsx');
 const { ReportIssueDialog } =
-    await import('../../src/components/ReportIssueDialog.tsx');
-const { LabelEditor } = await import('../../src/components/LabelEditor.tsx');
+    await import('../../src/ui/ReportIssueDialog.tsx');
+const { LabelEditor } =
+    await import('../../src/features/sequence/LabelEditor.tsx');
 const { PermissionsPanel } =
-    await import('../../src/components/PermissionsPanel.tsx');
-const { Header } = await import('../../src/components/Header.tsx');
+    await import('../../src/features/sequence/PermissionsPanel.tsx');
+const { Header } = await import('../../src/app/Header.tsx');
 
 const { CONFIG } = sdk;
 const { impl } = boundary;

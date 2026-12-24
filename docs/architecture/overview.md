@@ -26,29 +26,46 @@ The content scripts, the background worker and the options page are declared in
 
 ## Panel code
 
-`src/components/` holds the React components of the panel. `src/features/<feature>/` holds the logic and the types that
-the components of one feature share, and the views that only that feature uses:
+The panel code has three places. `src/app/` is the shell: `HomePageUser`, `Layout`, `Header`, `Footer`,
+`FloatingButton`, `SettingsMenu`, `NotificationObserver` and `PanelPositionContext`. `src/ui/` holds building blocks
+without feature knowledge: buttons, fields, dialogs (also delete, share and report),
+`EnvironmentBadge`, `FutureControl`, the toaster, and the `cn` and `focus` helpers. `src/features/<feature>/` holds the
+components, views, hooks and types of one feature:
 
+- `src/features/auth/` is the sign-in state of the panel (`AuthContext`) and `LoginScreen`.
+- `src/features/recording/` is making a new recording: `StartRecording`, `Countdown`, `RecordingScreen` and
+  `SavingProgress`.
 - `src/features/sequence/` is the recording of a sequence. `recording.ts` has the shapes of a recording, its steps and
   its save data. `useSequenceForm.ts` is the form of the name, the aliases, the permissions, the status and the replay
   delay. `RecordingScreen` (a new recording) and `RecordingDetail` (the label editor of an opened recording) use it and
   pass its `fields` to `FinalSaveScreen`; each point where the two screens differ is a named option of the hook. The
   screens make the save call themselves. `useStepEditor.ts` is the form of one step: its fields, loaded again only when
   the step (place and id) changes, its actions and, while a step is edited, the draft that it writes to the SDK.
-  `src/components/StepForm.tsx` gives it its props and chooses between `RecordingStepView.tsx` (while recording) and
+  `StepForm.tsx` gives it its props and chooses between `RecordingStepView.tsx` (while recording) and
   `EditingStepView.tsx` (a step of an opened recording), which share the card in `StepCard.tsx`.
-- `src/features/playback/` is the playing and rating of an opened recording, for `RecordingDetail`. `usePlayback.ts` has
+- `src/features/playback/` is an opened recording: `RecordingDetail` with its title bar, steps, player controls and feedback
+  buttons. `usePlayback.ts` has
   the play state, the SDK events that change it (`BackToSearchResults`, `PausePlay`, `ContinuePlay` and playback
   completed) and the actions: play, pause, restart, play one step and reset of the step statuses. `useVote.ts` has the
   user's vote. The recording itself stays in the component, which gives both hooks its value and setter.
-- `src/features/search/` is the search field of the panel header. `useVoiceSearch.ts` has the browser's speech
+- `src/features/search/` is the search of recordings: the result list (`SearchResults`, `RecordingCard`, `Tab`) and the
+  search field of the panel header. `useVoiceSearch.ts` has the browser's speech
   recognition: the mic state, the chosen language and, for a language other than `en-US`, the translation of what it
   heard into English. `SearchBar.tsx` shows the field with its clear, voice and language controls and holds no state.
-  `src/components/Header.tsx` calls the hook once and shows the bar in one of two places, by the scroll position, so the
+  `src/app/Header.tsx` calls the hook once and shows the bar in one of two places, by the scroll position, so the
   typed text, the mic state, the chosen language and an open language list stay when the bar moves.
 
-`src/features/futureFeatures.ts` is the registry of unfinished features, and `FutureControl.tsx` shows their controls
+`src/features/futureFeatures.ts` is the registry of unfinished features, and `src/ui/FutureControl.tsx` shows their controls
 ([ADR 0004](../adr/0004-preserve-and-mark-unfinished-features.md)).
+
+What may import what (`no-restricted-imports` in [`eslint.config.mjs`](../../eslint.config.mjs), decided in
+[ADR 0008](../adr/0008-panel-module-structure.md)):
+
+| From | May import | Must not import |
+| --- | --- | --- |
+| `src/app/`, `src/App.tsx` | anything | |
+| `src/features/<feature>/` | its own folder, `sequence`, `auth`, `futureFeatures.ts`, `ui`, services, util; `search` also `playback` | other features, `src/app/` |
+| `src/ui/` | `ui`, `imports`, `messaging` and other code outside the next column | `features`, `app`, `services`, the SDK; exception: `FutureControl` (`futureFeatures.ts`) |
 
 ## Sign-in
 
@@ -77,7 +94,7 @@ The panel CSS is built, not pasted. `src/App.tsx` imports `src/styles/globals.cs
 build, the `.css` rule of `webpack.config.js` runs `postcss-loader` (`postcss.config.js`) with `@tailwindcss/postcss`,
 then `css-loader`, then `customStyleLoader`, which puts the style into the shadow root `#udan-react-root`.
 `globals.css` starts with `@import 'tailwindcss' source(none);` and names the folders that hold JSX with `@source`
-(`src/components`, `src/features`, `src/contexts`, `src/App.tsx`, `src/main.tsx`; never `parked/`), so a new class in a
+(`src/app`, `src/features`, `src/ui`, `src/App.tsx`, `src/main.tsx`; never `parked/`), so a new class in a
 live component gets a rule. Hand-written rules sit in `src/styles/*.css` (`future-control.css`), imported at the end of
 `globals.css` and outside any `@layer`. A browser ignores `@property` in a shadow root, so a small PostCSS plugin
 (`scripts/css/postcss-host-defaults.cjs`) copies the default of each `@property --tw-*` to a `:host` rule. The CSS is text
