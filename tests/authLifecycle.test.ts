@@ -22,6 +22,7 @@ const g = globalThis as any;
 const {
     KeycloakAuthError,
     signInWithKeycloak,
+    saveKeycloakTokens,
     getKeycloakTokens,
     refreshKeycloakTokens,
     signOutOfKeycloak,
@@ -32,6 +33,7 @@ const { UDACheckUserSessionData, UDAClearSession } =
     await import('../src/AuthService.ts');
 
 const SETTINGS = {
+    environment: 'TEST' as const,
     baseUrl: 'https://kc.example.test',
     realm: 'UDAN',
     clientId: 'udan-public',
@@ -141,7 +143,8 @@ test('signInWithKeycloak: silent fails -> interactive PKCE S256 flow stores toke
     );
     assert.ok(tokens.expiresAt > Date.now());
 
-    const stored = state.storage.get('udanKeycloakTokens') as any;
+    await saveKeycloakTokens(SETTINGS, tokens);
+    const stored = state.storage.get('udanKeycloakTokens-TEST') as any;
     assert.equal(stored.accessToken, tokens.accessToken);
     assert.equal(stored.refreshToken, 'refresh-tok-1');
 });
@@ -263,7 +266,7 @@ test('getKeycloakTokens: returns cached token when valid > 60s, proactively rene
     const owner = 'https://kc.example.test/realms/UDAN udan-public';
 
     // Valid token (> 60s remaining) -> zero network calls
-    state.storage.set('udanKeycloakTokens', {
+    state.storage.set('udanKeycloakTokens-TEST', {
         accessToken: 'fresh-access',
         expiresAt: Date.now() + 120_000,
         refreshToken: 'rt-1',
@@ -288,7 +291,7 @@ test('getKeycloakTokens: returns cached token when valid > 60s, proactively rene
     );
 
     // Token within RENEW_BEFORE_MS (30s left) -> concurrent calls share single refresh
-    state.storage.set('udanKeycloakTokens', {
+    state.storage.set('udanKeycloakTokens-TEST', {
         accessToken: 'expiring-access',
         expiresAt: Date.now() + 30_000,
         refreshToken: 'rt-1',
@@ -327,7 +330,7 @@ test('refreshKeycloakTokens: clears tokens on invalid_grant, preserves tokens on
     const state = getMockChromeState();
     const owner = 'https://kc.example.test/realms/UDAN udan-public';
 
-    state.storage.set('udanKeycloakTokens', {
+    state.storage.set('udanKeycloakTokens-TEST', {
         accessToken: 'old-access',
         expiresAt: Date.now() - 1000,
         refreshToken: 'rt-live',
@@ -344,7 +347,7 @@ test('refreshKeycloakTokens: clears tokens on invalid_grant, preserves tokens on
         (err: unknown) =>
             err instanceof KeycloakAuthError && err.code === 'http_503',
     );
-    assert.ok(state.storage.has('udanKeycloakTokens'));
+    assert.ok(state.storage.has('udanKeycloakTokens-TEST'));
 
     // 400 invalid_grant clears stored tokens and returns null
     globalThis.fetch = (async () =>
@@ -353,7 +356,7 @@ test('refreshKeycloakTokens: clears tokens on invalid_grant, preserves tokens on
         })) as typeof fetch;
     const res = await refreshKeycloakTokens(SETTINGS);
     assert.equal(res, null);
-    assert.equal(state.storage.has('udanKeycloakTokens'), false);
+    assert.equal(state.storage.has('udanKeycloakTokens-TEST'), false);
 });
 
 test('signOutOfKeycloak: clears storage and posts logout; handles logout HTTP error gracefully', async () => {
@@ -361,7 +364,7 @@ test('signOutOfKeycloak: clears storage and posts logout; handles logout HTTP er
     const owner = 'https://kc.example.test/realms/UDAN udan-public';
     const logoutCalls: Array<{ url: string; refreshToken: string | null }> = [];
 
-    state.storage.set('udanKeycloakTokens', {
+    state.storage.set('udanKeycloakTokens-TEST', {
         accessToken: 'tok',
         expiresAt: Date.now() + 60_000,
         refreshToken: 'rt-logout',
@@ -380,7 +383,7 @@ test('signOutOfKeycloak: clears storage and posts logout; handles logout HTTP er
     }) as typeof fetch;
 
     await signOutOfKeycloak(SETTINGS);
-    assert.equal(state.storage.has('udanKeycloakTokens'), false);
+    assert.equal(state.storage.has('udanKeycloakTokens-TEST'), false);
     assert.equal(logoutCalls.length, 1);
     assert.equal(
         logoutCalls[0].url,
@@ -389,7 +392,7 @@ test('signOutOfKeycloak: clears storage and posts logout; handles logout HTTP er
     assert.equal(logoutCalls[0].refreshToken, 'rt-logout');
 
     // Second sign-out when network throws still leaves storage empty without throwing
-    state.storage.set('udanKeycloakTokens', {
+    state.storage.set('udanKeycloakTokens-TEST', {
         accessToken: 'tok2',
         expiresAt: Date.now() + 60_000,
         refreshToken: 'rt-logout-2',
@@ -401,7 +404,7 @@ test('signOutOfKeycloak: clears storage and posts logout; handles logout HTTP er
         throw new Error('network down');
     }) as typeof fetch;
     await signOutOfKeycloak(SETTINGS);
-    assert.equal(state.storage.has('udanKeycloakTokens'), false);
+    assert.equal(state.storage.has('udanKeycloakTokens-TEST'), false);
 });
 
 test('getBrowserIdentity: returns signed-in profile or null when absent/failing', async () => {

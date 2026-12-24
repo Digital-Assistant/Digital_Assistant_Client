@@ -284,7 +284,7 @@ test('Background UDASignIn: executes PKCE flow, binds session via checkauthid/ch
         { tab: { id: 7 } },
     );
     assert.equal(outRes.success, true);
-    assert.equal(chromeState.storage.has('udanKeycloakTokens'), false);
+    assert.equal(chromeState.storage.has('udanKeycloakTokens-TEST'), false);
     assert.equal(sdk.getAuthToken(), null);
     assert.ok(
         logoutUrls.some((u) => u.endsWith('/protocol/openid-connect/logout')),
@@ -293,10 +293,10 @@ test('Background UDASignIn: executes PKCE flow, binds session via checkauthid/ch
 
 test('Background UDARenewAccessToken & UDASignIn errors: sends session-expired, signin-cancelled, signin-network cleanly', async () => {
     const owner = 'https://kc-test.example.invalid/realms/UDAN udan-public';
-    const sessionName = sdk.getUDASessionName();
+    const sessionName = 'udaUserData-TEST';
 
     // 1. Expired access token + revoked refresh token -> session-expired alert + null accessToken
-    chromeState.storage.set('udanKeycloakTokens', {
+    chromeState.storage.set('udanKeycloakTokens-TEST', {
         accessToken: 'expired-jwt',
         expiresAt: Date.now() - 10_000,
         refreshToken: 'revoked-rt',
@@ -404,7 +404,7 @@ function answerApi(answer: (url: string) => unknown = () => ({})) {
 
 async function storeKeycloakSession(sessionKey: string, token: string) {
     const owner = 'https://kc-test.example.invalid/realms/UDAN udan-public';
-    chromeState.storage.set('udanKeycloakTokens', {
+    chromeState.storage.set('udanKeycloakTokens-TEST', {
         accessToken: token,
         expiresAt: Date.now() + 600_000,
         refreshToken: 'rt-live',
@@ -413,7 +413,7 @@ async function storeKeycloakSession(sessionKey: string, token: string) {
         owner,
     });
     chromeState.storage.set(
-        sdk.getUDASessionName(),
+        'udaUserData-TEST',
         JSON.stringify({
             sessionKey,
             authenticated: true,
@@ -517,8 +517,8 @@ test('Background UDASignOut: forgets the stored session', async () => {
         { tab: { id: 23 } },
     );
     assert.equal(res.success, true);
-    assert.equal(chromeState.storage.has(sdk.getUDASessionName()), false);
-    assert.equal(chromeState.storage.has('udanKeycloakTokens'), false);
+    assert.equal(chromeState.storage.has('udaUserData-TEST'), false);
+    assert.equal(chromeState.storage.has('udanKeycloakTokens-TEST'), false);
 });
 
 test('Background UDARenewAccessToken: a valid stored session answers the access token', async () => {
@@ -664,8 +664,8 @@ test('Background tabs.onActivated updates SDK activeTabId and error in handler r
 
     // Transient 503 during UDARenewAccessToken throws from handleMessage -> sendResponse({ success: false, error })
     const owner = 'https://kc-test.example.invalid/realms/UDAN udan-public';
-    const sessionName = sdk.getUDASessionName();
-    chromeState.storage.set('udanKeycloakTokens', {
+    const sessionName = 'udaUserData-TEST';
+    chromeState.storage.set('udanKeycloakTokens-TEST', {
         accessToken: 'expired-jwt',
         expiresAt: Date.now() - 10_000,
         refreshToken: 'rt-live',
