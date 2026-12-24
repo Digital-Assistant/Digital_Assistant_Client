@@ -1,6 +1,6 @@
-import svgPathsDetail from '../imports/svg-0ikchrah8d';
-import { IconButton } from './IconButton';
-import { FutureControl } from '../features/FutureControl';
+import svgPathsDetail from '../../imports/svg-0ikchrah8d';
+import { IconButton } from '../../ui/IconButton';
+import { FutureControl } from '../../ui/FutureControl';
 import { useState, useEffect } from 'react';
 
 interface PlayerControlsProps {

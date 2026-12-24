@@ -1,9 +1,6 @@
-import { EditingStepView } from '../features/sequence/EditingStepView';
-import { RecordingStepView } from '../features/sequence/RecordingStepView';
-import {
-    useStepEditor,
-    type StepEditorOptions,
-} from '../features/sequence/useStepEditor';
+import { EditingStepView } from './EditingStepView';
+import { RecordingStepView } from './RecordingStepView';
+import { useStepEditor, type StepEditorOptions } from './useStepEditor';
 
 /** The props of the step editor, with their defaults here, and those of the views. */
 interface StepFormProps extends Omit<

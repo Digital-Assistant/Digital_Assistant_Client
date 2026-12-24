@@ -1,10 +1,10 @@
 import svgPaths from '../imports/svg-s04gq19zek';
 import { useState, useEffect, type RefObject } from 'react';
 import { SettingsMenu } from './SettingsMenu';
-import { usePanelPosition } from '../contexts/PanelPositionContext';
-import { useAuth } from '../contexts/AuthContext';
+import { usePanelPosition } from './PanelPositionContext';
+import { useAuth } from '../features/auth/AuthContext';
 import { recordUserClickData } from '@udan/digital-assistant-sdk';
-import { EnvironmentBadge } from './EnvironmentBadge';
+import { EnvironmentBadge } from '../ui/EnvironmentBadge';
 import { PANEL_EVENT } from '../messaging/contract';
 import type { PanelConfig } from '../features/sequence/recording';
 import { SearchBar } from '../features/search/SearchBar';

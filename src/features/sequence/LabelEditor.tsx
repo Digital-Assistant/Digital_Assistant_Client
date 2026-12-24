@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 // import { Button } from "@/components/ui/button"; // Assuming we have a button component, or use standard HTML/Tailwind
 // import { Input } from "@/components/ui/input"; // Assuming Input
 import { Delete, PhoneMissed, Plus, Save, X } from 'lucide-react'; // Icons
-import { translate } from '../util/translation';
+import { translate } from '../../util/translation';
 
 interface LabelEditorProps {
     initialLabels: Array<{ label: string; profanity: boolean }>;

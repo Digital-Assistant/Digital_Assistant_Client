@@ -6,12 +6,12 @@ import {
     CONFIG,
 } from '@udan/digital-assistant-sdk';
 import { Layout } from './Layout';
-import { SearchResults } from './SearchResults';
-import { StartRecording } from './StartRecording';
-import { Countdown } from './Countdown';
-import { RecordingScreen } from './RecordingScreen';
-import { LoginScreen } from './LoginScreen';
-import { useAuth } from '../contexts/AuthContext';
+import { SearchResults } from '../features/search/SearchResults';
+import { StartRecording } from '../features/recording/StartRecording';
+import { Countdown } from '../features/recording/Countdown';
+import { RecordingScreen } from '../features/recording/RecordingScreen';
+import { LoginScreen } from '../features/auth/LoginScreen';
+import { useAuth } from '../features/auth/AuthContext';
 import { PANEL_EVENT } from '../messaging/contract';
 
 /**

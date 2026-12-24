@@ -132,7 +132,7 @@ test.describe('recording detail', () => {
         ]);
     });
 
-    // The three "Coming soon" controls (src/features/FutureControl.tsx). The hint is hidden with CSS, so these
+    // The three "Coming soon" controls (src/ui/FutureControl.tsx). The hint is hidden with CSS, so these
     // tests read the computed style: Playwright's isVisible() treats opacity 0 as visible and would pass anyway.
     for (const name of ['Skip previous', 'Skip next', 'Report']) {
         test(`coming soon: ${name}`, async ({ launch }) => {

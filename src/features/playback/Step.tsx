@@ -1,7 +1,7 @@
-import svgPathsNew from '../imports/svg-hfh3cd2q4z';
-import svgPathsFailed from '../imports/svg-onrwwfl8wg';
-import { IconButton } from './IconButton';
-import { cn } from '../lib/cn';
+import svgPathsNew from '../../imports/svg-hfh3cd2q4z';
+import svgPathsFailed from '../../imports/svg-onrwwfl8wg';
+import { IconButton } from '../../ui/IconButton';
+import { cn } from '../../ui/cn';
 
 interface StepProps {
     title: string;

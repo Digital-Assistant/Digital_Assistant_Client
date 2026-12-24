@@ -6,7 +6,7 @@
 import { useState, type ReactNode } from 'react';
 import svgPaths from '../../imports/svg-ckbrelabtn';
 import svgPathsNew from '../../imports/svg-k4wo7ducks';
-import { Field } from '../../components/Field';
+import { Field } from '../../ui/Field';
 import type { StepEditor } from './useStepEditor';
 
 // The classes of the visible field labels.

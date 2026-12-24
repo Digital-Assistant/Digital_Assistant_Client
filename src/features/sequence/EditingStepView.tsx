@@ -2,8 +2,8 @@
  * The step form while a step of an opened recording is edited: the card of the step with all its
  * properties, and the buttons that cancel, validate and save the change.
  */
-import { Button } from '../../components/Button';
-import { cn } from '../../lib/cn';
+import { Button } from '../../ui/Button';
+import { cn } from '../../ui/cn';
 import type { PanelConfig } from './recording';
 import { StepCard } from './StepCard';
 import type { StepEditor } from './useStepEditor';

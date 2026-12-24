@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react';
-import { IconButton } from '../components/IconButton';
-import { cn } from '../lib/cn';
-import { FUTURE_FEATURES, type FutureId } from './futureFeatures';
+import { IconButton } from './IconButton';
+import { cn } from './cn';
+import { FUTURE_FEATURES, type FutureId } from '../features/futureFeatures';
 
 interface FutureControlProps {
     /** Id of the unfinished feature in the registry (futureFeatures.ts). */

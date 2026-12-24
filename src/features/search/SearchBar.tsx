@@ -1,7 +1,7 @@
 // The search field of the header with its clear, voice and language controls. It holds no state:
 // the header shows it in one of two places, and what the user did stays when it moves.
 import svgPaths from '../../imports/svg-s04gq19zek';
-import { LanguageSelector } from '../../components/LanguageSelector';
+import { LanguageSelector } from './LanguageSelector';
 import type { PanelConfig } from '../sequence/recording';
 import type { VoiceSearch } from './useVoiceSearch';
 

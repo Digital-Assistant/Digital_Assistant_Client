@@ -26,11 +26,11 @@ const core = await import('../helpers/coreSdkMock.ts');
 const { installRealStore } = await import('../helpers/realStore.ts');
 installRealStore();
 
-const { AuthProvider } = await import('../../src/contexts/AuthContext.tsx');
+const { AuthProvider } =
+    await import('../../src/features/auth/AuthContext.tsx');
 const { PanelPositionProvider } =
-    await import('../../src/contexts/PanelPositionContext.tsx');
-const HomePageUser = (await import('../../src/components/HomePageUser.tsx'))
-    .default;
+    await import('../../src/app/PanelPositionContext.tsx');
+const HomePageUser = (await import('../../src/app/HomePageUser.tsx')).default;
 
 const { CONFIG, StorageUtil } = sdk;
 const { impl } = boundary;

@@ -1,6 +1,6 @@
 /** @future stepsList - dormant: imported but not rendered by any screen; kept in the tree, do not delete */
 import { Step } from './Step';
-import { cn } from '../lib/cn';
+import { cn } from '../../ui/cn';
 
 export interface StepData {
     title: string;

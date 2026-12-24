@@ -1,6 +1,6 @@
 import { Header } from './Header';
 import { Footer } from './Footer';
-import { usePanelPosition } from '../contexts/PanelPositionContext';
+import { usePanelPosition } from './PanelPositionContext';
 import { FloatingButton } from './FloatingButton';
 import { useRef, useEffect } from 'react';
 import { on, off } from '@udan/digital-assistant-sdk';

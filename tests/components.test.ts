@@ -31,14 +31,14 @@ g.UDAGlobalConfig = g.window.UDAGlobalConfig;
 const sdk = await import('@udan/digital-assistant-sdk');
 
 const { AuthProvider, useAuth } =
-    await import('../src/contexts/AuthContext.tsx');
+    await import('../src/features/auth/AuthContext.tsx');
 const { PanelPositionProvider } =
-    await import('../src/contexts/PanelPositionContext.tsx');
-const { EnvironmentBadge } =
-    await import('../src/components/EnvironmentBadge.tsx');
-const { LoginScreen } = await import('../src/components/LoginScreen.tsx');
-const { Header } = await import('../src/components/Header.tsx');
-const { SearchResults } = await import('../src/components/SearchResults.tsx');
+    await import('../src/app/PanelPositionContext.tsx');
+const { EnvironmentBadge } = await import('../src/ui/EnvironmentBadge.tsx');
+const { LoginScreen } = await import('../src/features/auth/LoginScreen.tsx');
+const { Header } = await import('../src/app/Header.tsx');
+const { SearchResults } =
+    await import('../src/features/search/SearchResults.tsx');
 
 const axiosInstance = sdk.apiClient.getAxiosInstance();
 const originalAdapter = axiosInstance.defaults.adapter;

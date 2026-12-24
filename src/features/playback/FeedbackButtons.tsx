@@ -1,9 +1,9 @@
-import svgPathsDetail from '../imports/svg-0ikchrah8d';
+import svgPathsDetail from '../../imports/svg-0ikchrah8d';
 import { useState } from 'react';
-import { ReportIssueDialog } from './ReportIssueDialog';
-import { IconButton } from './IconButton';
-import { FutureControl } from '../features/FutureControl';
-import { cn } from '../lib/cn';
+import { ReportIssueDialog } from '../../ui/ReportIssueDialog';
+import { IconButton } from '../../ui/IconButton';
+import { FutureControl } from '../../ui/FutureControl';
+import { cn } from '../../ui/cn';
 
 interface FeedbackButtonsProps {
     isLiked?: boolean;

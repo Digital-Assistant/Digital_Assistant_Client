@@ -1,6 +1,6 @@
-import svgPaths from '../imports/svg-s04gq19zek';
+import svgPaths from '../../imports/svg-s04gq19zek';
 import { useState } from 'react';
-import { ShareDialog } from './ShareDialog';
+import { ShareDialog } from '../../ui/ShareDialog';
 
 interface RecordingCardProps {
     title: string;

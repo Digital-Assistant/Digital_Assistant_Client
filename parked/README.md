@@ -6,6 +6,8 @@ type-checks or tests them.
 - Do not import from `parked/`, and do not delete anything in it. The owner decides what happens to each group.
 - To use a file again, `git mv` it back to its original path, install the packages it needs, and run the checks.
 - The files are unchanged, so their relative imports fit the original path, not this folder.
+- An original path is the path at the time of parking. The live code is in `src/app/`, `src/features/` and `src/ui/`
+  ([ADR 0008](../docs/adr/0008-panel-module-structure.md)), so check the imports of a file that comes back.
 
 All of them came into this repository with commit `a4ada35b6`.
 
@@ -27,7 +29,7 @@ Packages: `react` and `clsx`. The extension has both.
 ## `ui-templates/`
 
 47 files of the [shadcn/ui](https://ui.shadcn.com) component set, original path `src/components/ui/`. They import each
-other, `./utils` and the packages below. `sonner.tsx` is used and stays in `src/components/ui/`.
+other, `./utils` and the packages below. `sonner.tsx` is used and lives in `src/ui/`.
 
 The panel CSS is built from the live folders of `src/` only, so it does not contain the classes that only these components use.
 

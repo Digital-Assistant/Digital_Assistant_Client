@@ -1,6 +1,6 @@
 /** @future permissionsPanel - dormant: imported but not rendered by any screen; kept in the tree, do not delete */
-import { translate } from '../util/translation';
-import { Field } from './Field';
+import { translate } from '../../util/translation';
+import { Field } from '../../ui/Field';
 
 interface PermissionsPanelProps {
     config: any;

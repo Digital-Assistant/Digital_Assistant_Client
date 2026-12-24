@@ -1,4 +1,4 @@
-import { usePanelPosition } from '../contexts/PanelPositionContext';
+import { usePanelPosition } from './PanelPositionContext';
 import { useRef, useEffect, useState } from 'react';
 
 export function FloatingButton({

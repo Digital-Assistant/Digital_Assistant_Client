@@ -20,15 +20,15 @@ import {
     type CustomConfig,
     type HostAuthToken,
 } from '@udan/digital-assistant-sdk';
-import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
-import { describeError } from '../util/describeError';
+import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
+import { describeError } from '../../util/describeError';
 import {
     ALERT_CODE,
     CONTENT_EVENT,
     PAGE_EVENT,
     PANEL_EVENT,
     WORKER_ACTION,
-} from '../messaging/contract';
+} from '../../messaging/contract';
 
 interface AuthContextType {
     isAuthenticated: boolean;

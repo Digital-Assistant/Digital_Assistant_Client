@@ -29,14 +29,14 @@ import {
     type PanelConfig,
     type RecordedStep,
     type SequencePayload,
-} from '../features/sequence/recording';
-import { useSequenceForm } from '../features/sequence/useSequenceForm';
-import { on, off, trigger } from '../util/events';
-import { translate } from '../util/translation';
-import { addNotification } from '../util/addNotification';
+} from '../sequence/recording';
+import { useSequenceForm } from '../sequence/useSequenceForm';
+import { on, off, trigger } from '../../util/events';
+import { translate } from '../../util/translation';
+import { addNotification } from '../../util/addNotification';
 import { SavingProgress } from './SavingProgress';
-import { StepForm } from './StepForm';
-import { FinalSaveScreen } from './FinalSaveScreen';
+import { StepForm } from '../sequence/StepForm';
+import { FinalSaveScreen } from '../sequence/FinalSaveScreen';
 
 type RecordPhase = 'recording' | 'naming' | 'saving';
 

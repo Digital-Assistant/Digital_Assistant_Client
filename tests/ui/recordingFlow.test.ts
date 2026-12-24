@@ -24,7 +24,7 @@ const sdk = await import('@udan/digital-assistant-sdk');
 const boundary = await import('../helpers/sdkBoundary.ts');
 const core = await import('../helpers/coreSdkMock.ts');
 const { RecordingScreen } =
-    await import('../../src/components/RecordingScreen.tsx');
+    await import('../../src/features/recording/RecordingScreen.tsx');
 const { translate } = await import('../../src/util/translation.ts');
 
 const { CONFIG, StorageUtil } = sdk;

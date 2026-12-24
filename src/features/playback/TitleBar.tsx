@@ -1,10 +1,10 @@
-import svgPathsDetail from '../imports/svg-0ikchrah8d';
-import svgPathsNew from '../imports/svg-hfh3cd2q4z';
+import svgPathsDetail from '../../imports/svg-0ikchrah8d';
+import svgPathsNew from '../../imports/svg-hfh3cd2q4z';
 import { useState } from 'react';
-import { ShareDialog } from './ShareDialog';
-import { DeleteDialog } from './DeleteDialog';
-import { IconButton } from './IconButton';
-import { cn } from '../lib/cn';
+import { ShareDialog } from '../../ui/ShareDialog';
+import { DeleteDialog } from '../../ui/DeleteDialog';
+import { IconButton } from '../../ui/IconButton';
+import { cn } from '../../ui/cn';
 
 interface TitleBarProps {
     title: string;
