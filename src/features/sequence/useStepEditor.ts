@@ -7,10 +7,23 @@
  * that step; new content under the same key leaves them as they are. A change is kept only for the
  * step it was made for. In editing mode, each change of a field writes the draft of the step to the
  * SDK; loading a step does not.
+ *
+ * A name check answers late. Its result is written to the steps as they are then. The form can be
+ * gone by then, closed or only hidden with the panel: the stored steps and the SDK's editing state
+ * tell which.
  */
-import { useEffect, useEffectEvent, useState } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useLayoutEffect,
+    useRef,
+    useState,
+} from 'react';
 import {
     getObjData,
+    CONFIG,
+    setSelectedRecordingDetails,
+    StorageUtil,
     toggleSkipDuringPlay,
     togglePersonalInfo,
     updateTooltipMetadata,
@@ -35,6 +48,7 @@ import type {
 } from './recording';
 import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
 import { addNotification } from '../../util/addNotification';
+import { trigger } from '../../util/events';
 
 export interface StepEditorOptions {
     mode: 'recording' | 'editing';
@@ -244,15 +258,51 @@ function buildDraft(step: RecordedStep, fields: StepFields) {
                 isPersonal: fields.personalInformation,
                 type: selectedType,
                 selectedElement,
-                ...(fields.inputTypeValue && {
+                // A cleared AI input is stored as an empty value, as the SDK stores it.
+                ...((fields.inputTypeValue || 'inputType' in currentMeta) && {
                     inputType: fields.inputTypeValue,
                 }),
-                ...(fields.inputTypeDescription && {
+                ...((fields.inputTypeDescription ||
+                    'inputTypeDescription' in currentMeta) && {
                     inputTypeDescription: fields.inputTypeDescription,
                 }),
             },
         }),
     };
+}
+
+/**
+ * Whether two entries of a step list are the same step. A step has an id once the Server stored it;
+ * before that, it is known by the page and the element that were clicked.
+ */
+function isSameStep(a: RecordedStep, b: RecordedStep): boolean {
+    if (a.id !== undefined || b.id !== undefined) return a.id === b.id;
+    const element = (step: RecordedStep) =>
+        JSON.stringify(getObjData(step.objectdata)?.node);
+    return a.urlpath === b.urlpath && element(a) === element(b);
+}
+
+/** The steps as they are stored, and how to store them, for a form that is gone. */
+function openStoredSteps(mode: StepEditorOptions['mode']) {
+    const isRecording = mode === 'recording';
+    const stored = StorageUtil.getFromStore(
+        isRecording ? CONFIG.RECORDING_SEQUENCE : CONFIG.SELECTED_RECORDING,
+        false,
+    );
+    const list = isRecording ? stored : stored?.userclicknodesSet;
+    const steps: RecordedStep[] = Array.isArray(list) ? list : [];
+    const store = (data: RecordedStep[]) => {
+        if (isRecording) {
+            StorageUtil.setToStore(data, CONFIG.RECORDING_SEQUENCE, false);
+            // A recording screen that is open again reads the steps from the storage.
+            trigger('updateRecordedData', {});
+            return;
+        }
+        const updated = { ...stored, userclicknodesSet: data };
+        StorageUtil.setToStore(updated, CONFIG.SELECTED_RECORDING, false);
+        DigitalAssistantCoreSDK.dispatch(setSelectedRecordingDetails(updated));
+    };
+    return { steps, store };
 }
 
 /** Whether a picked entry of the type list is the highlight type. */
@@ -299,6 +349,61 @@ export function useStepEditor({
     const [isEditingTooltip, setIsEditingTooltip] = useState(false);
 
     const { fields } = state;
+
+    // What this hook was last rendered with, for what runs after a name check.
+    const latestRef = useRef({ key, recordData, storeRecording });
+    useLayoutEffect(() => {
+        latestRef.current = { key, recordData, storeRecording };
+    });
+    // Whether the form is on the page. It is removed when it is closed, and also while the panel is
+    // only hidden. The effect sets it again for React StrictMode, which runs it twice.
+    const isOpenRef = useRef(true);
+    useEffect(() => {
+        isOpenRef.current = true;
+        return () => {
+            isOpenRef.current = false;
+        };
+    }, []);
+
+    /**
+     * Whether the step of this render is still the one in work. A form on the page tells by what it
+     * shows. For a form that is gone, the SDK's state tells: hiding the panel keeps the edit of the
+     * step, Cancel and leaving the recording end it.
+     */
+    const isStillInWork = () => {
+        if (isOpenRef.current) return latestRef.current.key === key;
+        const form = DigitalAssistantCoreSDK.getState().editableStepForm;
+        if (mode !== 'editing' || !form?.editingWorkflow?.isEditing)
+            return false;
+        const step = openStoredSteps(mode).steps[stepIndex];
+        return (
+            form.currentEditingIndex === stepIndex &&
+            !!step &&
+            !!currentStep &&
+            isSameStep(step, currentStep)
+        );
+    };
+
+    /**
+     * The latest step list, the place of this render's step in it and how to store the list, or
+     * `null` when there is nothing to write to: the step is gone, its edit is over or nothing stores
+     * steps. A form that is gone works on the stored steps: a cancelled or saved recording has none.
+     */
+    const findLatestStep = () => {
+        const { recordData: shown, storeRecording: show } = latestRef.current;
+        if (!show || !currentStep) return null;
+        const isOpen = isOpenRef.current;
+        if (!isOpen && mode === 'editing' && !isStillInWork()) return null;
+        const { steps, store } = isOpen
+            ? { steps: shown, store: show }
+            : openStoredSteps(mode);
+        const atSamePlace = steps[stepIndex];
+        const index =
+            atSamePlace && isSameStep(atSamePlace, currentStep)
+                ? stepIndex
+                : steps.findIndex((step) => isSameStep(step, currentStep));
+        return index < 0 ? null : { steps, index, store };
+    };
 
     /** Changes fields of the step that this render shows; a late change for another step is dropped. */
     const change = (patch: Partial<StepFields>) => {
@@ -357,12 +462,18 @@ export function useStepEditor({
             );
         }
 
-        setIsEditingName(false);
-        if (storeRecording && canStore()) {
-            storeRecording(
-                updateStepNameService(recordData, stepIndex, processedValue),
+        const isInWork = isStillInWork();
+        if (isInWork) setIsEditingName(false);
+        const latest = findLatestStep();
+        if (latest) {
+            latest.store(
+                updateStepNameService(
+                    latest.steps,
+                    latest.index,
+                    processedValue,
+                ),
             );
-            askForValidation();
+            if (isInWork) askForValidation();
         }
     };
 
@@ -393,7 +504,7 @@ export function useStepEditor({
             change({ homeValue: finalTitle });
         }
 
-        if (onValidate) {
+        if (onValidate && isStillInWork()) {
             onValidate({
                 title: finalTitle,
                 delay: fields.enableSlowReplay
@@ -428,7 +539,7 @@ export function useStepEditor({
         }
 
         // In recording mode, we still need to save changes to the local draft
-        if (mode === 'recording' && storeRecording && canStore()) {
+        if (mode === 'recording' && canStore()) {
             // Name check 3 of 3: the save of the step goes on after a failed check.
             const profResult = await validateStepNameWithProfanity(
                 fields.homeValue,
@@ -440,9 +551,11 @@ export function useStepEditor({
                 change({ homeValue: finalHomeValue });
             }
 
+            const latest = findLatestStep();
+            if (!latest) return;
             const result = await saveStepChanges({
-                recordData,
-                index: stepIndex,
+                recordData: latest.steps,
+                index: latest.index,
                 stepEditValue: finalHomeValue,
                 isUpdateMode: false,
                 tooltipInfo: fields.tooltipValue,
@@ -451,7 +564,7 @@ export function useStepEditor({
                 isPersonal: fields.personalInformation,
             });
             if (result.success && result.data) {
-                storeRecording(result.data);
+                latest.store(result.data);
             }
         }
     };

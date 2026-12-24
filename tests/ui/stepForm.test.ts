@@ -460,7 +460,10 @@ test('StepForm (recording): a name check that answers after the form moved on le
     update({ stepIndex: 1, stepNumber: 2 });
     await act(async () => answer());
 
-    assert.ok(screen.getByText('Pay'), 'the next step keeps its name');
+    assert.ok(
+        screen.getByDisplayValue('Pay'),
+        'the next step keeps its name and its open name field',
+    );
     assert.equal(
         storedMeta(storeRecording, 0).displayText,
         '**** cart',
@@ -684,5 +687,184 @@ for (const button of ['Save input label', 'Save input description']) {
 
         assert.equal(storeRecording.mock.callCount(), 1);
         assert.equal(validations(), 1);
+    });
+}
+
+// ── name checks that answer late ───────────────────────────────────────────
+
+/** The name check waits until the test answers it. */
+function holdNameCheck() {
+    const check = Promise.withResolvers<unknown>();
+    impl.validateStepNameWithProfanity = () => check.promise;
+    return (name: string) =>
+        act(async () => {
+            check.resolve({
+                success: true,
+                data: { hasProfanity: false, cleanedValue: name },
+            });
+        });
+}
+
+/** A recorded step as the SDK holds it before the Server gave it an id. */
+const unsavedStep = (label: string) => {
+    const step = makeNode({ id: 0, label });
+    delete step.id;
+    step.objectdata = JSON.stringify({
+        meta: { displayText: label },
+        node: { outerHTML: `<button>${label}</button>` },
+    });
+    return step;
+};
+
+/**
+ * The names of the last stored steps. The name save writes `displayText`; the step save goes through
+ * `saveStepChanges`, whose double writes `clickednodename`.
+ */
+const storedNames = (storeRecording: Handler, button = 'Save') => {
+    const steps: unknown = storeRecording.mock.calls.at(-1)?.arguments.at(0);
+    assert.ok(Array.isArray(steps), 'the steps were stored');
+    return steps.map((step) =>
+        button === 'Save'
+            ? JSON.parse(step.objectdata).meta.displayText
+            : step.clickednodename,
+    );
+};
+
+/** A form with an open name field that holds "Basket". */
+async function typeNewName(user: ReturnType<typeof setup>) {
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(screen.getByLabelText('Step name'));
+    await user.type(screen.getByLabelText('Step name'), 'Basket');
+}
+
+const recordingProps = (recordData: unknown[]) => ({
+    mode: 'recording' as const,
+    onValidate: undefined,
+    recordData: recordData as FormProps['recordData'],
+    config: makeConfig({ enableEditClickedName: true }),
+});
+
+for (const [kind, first, second] of [
+    ['with ids', firstStep(), secondStep()],
+    ['without ids', unsavedStep('Open the cart'), unsavedStep('Pay')],
+] as const) {
+    for (const button of ['Save', 'Save step']) {
+        test(`StepForm (recording, steps ${kind}): "${button}" keeps a step recorded during the name check`, async () => {
+            const user = setup();
+            const { update, storeRecording } = renderForm(
+                recordingProps([first]),
+            );
+            await typeNewName(user);
+            const answer = holdNameCheck();
+            await user.click(screen.getByRole('button', { name: button }));
+
+            update({
+                recordData: [first, second],
+                stepIndex: 1,
+                stepNumber: 2,
+            });
+            await answer('Basket');
+
+            await waitFor(() =>
+                assert.equal(storeRecording.mock.callCount(), 1),
+            );
+            assert.deepEqual(storedNames(storeRecording, button), [
+                'Basket',
+                'Pay',
+            ]);
+        });
+    }
+}
+
+for (const [what, steps, expected] of [
+    ['finds the step at its new place', [secondStep(), firstStep()], 1],
+    ['writes nothing when the step is gone', [secondStep()], 0],
+] as const) {
+    test(`StepForm (recording): a late name check ${what}`, async () => {
+        const user = setup();
+        const { update, storeRecording } = renderForm(
+            recordingProps([firstStep()]),
+        );
+        await typeNewName(user);
+        const answer = holdNameCheck();
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        update({ recordData: [...steps] });
+        await answer('Basket');
+
+        assert.equal(storeRecording.mock.callCount(), expected);
+        if (expected)
+            assert.deepEqual(storedNames(storeRecording), ['Pay', 'Basket']);
+    });
+}
+
+test('StepForm (editing): a late name check of another step leaves the shown one alone', async () => {
+    const user = setup();
+    const recordData = [firstStep(), secondStep()];
+    const { update, storeRecording } = renderForm({ recordData });
+    await typeNewName(user);
+    const answer = holdNameCheck();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    update({ stepIndex: 1, stepNumber: 2 });
+    await answer('Basket');
+
+    assert.deepEqual(storedNames(storeRecording), ['Basket', 'Pay']);
+    assert.ok(screen.getByDisplayValue('Pay'), 'the name field stays open');
+    assert.equal(validations(), 0);
+});
+
+test('StepForm (editing): Validate reports nothing for a step that is no longer shown', async () => {
+    const user = setup();
+    const { update, onValidate } = renderForm({
+        recordData: [firstStep(), secondStep()],
+        validationRequired: true,
+    });
+    const answer = holdNameCheck();
+    await user.click(screen.getByRole('button', { name: 'Validate' }));
+
+    update({ stepIndex: 1, stepNumber: 2 });
+    await answer('Open the cart');
+
+    assert.equal(onValidate.mock.callCount(), 0);
+});
+
+test('StepForm (editing): in React StrictMode Validate reports after the name check', async () => {
+    const user = setup();
+    const onValidate = mock.fn();
+    render(
+        h(
+            React.StrictMode,
+            null,
+            h(StepForm, {
+                mode: 'editing',
+                stepNumber: 1,
+                recordData: [firstStep()],
+                validationRequired: true,
+                onCancel: () => {},
+                onValidate,
+            }),
+        ),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Validate' }));
+
+    await waitFor(() => assert.equal(onValidate.mock.callCount(), 1));
+});
+
+for (const [label, key] of [
+    ['AI Input', 'inputType'],
+    ['AI input description', 'inputTypeDescription'],
+] as const) {
+    test(`StepForm (editing): a cleared "${label}" is empty in the draft`, async () => {
+        const user = setup();
+        renderForm({
+            recordData: [firstStep({ [key]: 'First Name' })],
+            config: makeConfig({ enableAISearch: true }),
+        });
+
+        await user.clear(screen.getByLabelText(label));
+
+        assert.equal(lastDraftMeta()[key], '');
     });
 }
