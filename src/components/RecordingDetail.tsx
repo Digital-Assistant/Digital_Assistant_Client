@@ -6,10 +6,9 @@ import { StepForm } from './StepForm';
 import { PermissionsPanel } from './PermissionsPanel';
 import { Step } from './Step';
 import { FinalSaveScreen } from './FinalSaveScreen';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import {
     deleteRecording,
-    vote,
     startStepEditing,
     cancelStepEditing,
     startValidation,
@@ -17,13 +16,11 @@ import {
     addNotificationAction,
     StorageUtil,
     recordUserClickData,
-    matchNode,
     getCurrentPlayItem,
     updateRecording as updateRecordingService,
     updateRecordClicks,
     updateSequnceIndex as updateSequenceIndexService,
     getObjData,
-    getVoteRecord,
     getClickedNodeLabel,
     isHighlightNode,
     saveStepChanges,
@@ -31,11 +28,7 @@ import {
     setSelectedRecordingDetails as setReduxSelectedRecordingDetails,
     CONFIG,
 } from '@udan/digital-assistant-sdk';
-import type {
-    ApiResponse,
-    SequenceList,
-    SequenceVote,
-} from '@udan/digital-assistant-sdk';
+import type { SequenceList } from '@udan/digital-assistant-sdk';
 import { getUserId } from '@udan/digital-assistant-sdk';
 import {
     getStepLabel,
@@ -48,14 +41,15 @@ import {
     type StepMeta,
 } from '../features/sequence/recording';
 import { useSequenceForm } from '../features/sequence/useSequenceForm';
-import { off, on, trigger } from '../util/events';
+import { usePlayback } from '../features/playback/usePlayback';
+import { useVote } from '../features/playback/useVote';
+import { trigger } from '../util/events';
 import { translate } from '../util/translation';
 import { generateShareUrl } from '../util';
 import { removeToolTip } from '../util/addToolTip';
 import { addNotification } from '../util/addNotification';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
 import { describeError } from '../util/describeError';
-import { PANEL_EVENT } from '../messaging/contract';
 
 interface RecordingDetailProps {
     title?: string;
@@ -71,8 +65,6 @@ interface RecordingDetailProps {
     refetchSearch?: (trigger?: string) => void;
     visible?: boolean;
 }
-
-type PlayStatus = '' | 'playing' | 'paused' | 'completed';
 
 // The early returns live in this thin wrapper, so the hooks of `RecordingDetailBody` run in the same
 // order on each render (a hook after a conditional return breaks the rules of hooks). The body is keyed by
@@ -106,10 +98,26 @@ function RecordingDetailBody(
     const [selectedRecordingDetails, setSelectedRecordingDetails] =
         useState<Recording>(data);
     const [userId, setUserId] = useState<string | null>(null);
-    const [playStatus, setPlayStatus] = useState<PlayStatus>('');
-    const [userVote, setUserVote] = useState<SequenceVote>({
-        upvote: 0,
-        downvote: 0,
+    const { userVote, loadVote, clearVote, handleVote } = useVote(
+        selectedRecordingDetails,
+        setSelectedRecordingDetails,
+    );
+    const {
+        playStatus,
+        play,
+        pause,
+        replay,
+        playStep,
+        resetStatus,
+        checkStatus,
+        restorePlayStatus,
+    } = usePlayback({
+        recording: selectedRecordingDetails,
+        setRecording: setSelectedRecordingDetails,
+        config,
+        playHandler,
+        backNav: (forceRefresh, openPanel) => backNav(forceRefresh, openPanel),
+        onReset: clearVote,
     });
 
     const [isEditingLabels, setIsEditingLabels] = useState(false);
@@ -145,8 +153,6 @@ function RecordingDetailBody(
             showLoader,
         },
     });
-    // Set when a vote succeeds: a stored vote that answers after it is out of date.
-    const hasVotedRef = useRef(false);
 
     // SDK State
     const [sdkState, setSdkState] = useState(
@@ -163,35 +169,11 @@ function RecordingDetailBody(
         (async () => {
             setUserId(await getUserId());
             if (selectedRecordingDetails) {
-                try {
-                    const userRecord = await getVoteRecord({
-                        id: selectedRecordingDetails.id,
-                    });
-                    if (userRecord && !hasVotedRef.current) {
-                        setUserVote(userRecord);
-                    }
-                } catch (e) {
-                    console.error(
-                        'Error reading the vote record:',
-                        describeError(e),
-                    );
-                }
+                await loadVote();
                 checkStatus();
             }
         })();
-
-        // Reflect playing state in UI if RECORDING_IS_PLAYING was set for this specific recording
-        const storedPlayStatus = StorageUtil.getFromStore(
-            CONFIG.RECORDING_IS_PLAYING,
-            true,
-        );
-        const storedRecording = StorageUtil.getFromStore(
-            CONFIG.SELECTED_RECORDING,
-            false,
-        );
-        if (storedPlayStatus === 'on' && storedRecording?.id === data?.id) {
-            setPlayStatus('playing');
-        }
+        restorePlayStatus();
     }, []);
 
     useEffect(() => {
@@ -240,41 +222,6 @@ function RecordingDetailBody(
 
     // No longer needed: initialization is handled by PlaybackService in SDK
 
-    // The listeners below are registered once; they read the latest config and `backNav` through refs,
-    // so a config change or a new recording after the first render is not ignored.
-    const configRef = useRef(config);
-    configRef.current = config;
-    const backNavRef = useRef<
-        (forceRefresh?: boolean, openPanel?: boolean) => Promise<void>
-    >(async () => {});
-
-    useEffect(() => {
-        const handleBackNavEvent = () => backNavRef.current();
-        const handlePauseEvent = () => setPlayStatus('paused');
-        const handlePlayStartedEvent = () => setPlayStatus('playing');
-        const handlePlayCompletedEvent = () => {
-            setPlayStatus('completed');
-            // If enableHidePanelAfterCompletion is true, navigate back without opening the panel
-            if (configRef.current?.enableHidePanelAfterCompletion) {
-                backNavRef.current(false, false);
-            } else {
-                trigger('openPanel', { action: 'openPanel' });
-            }
-        };
-
-        on('BackToSearchResults', handleBackNavEvent);
-        on('PausePlay', handlePauseEvent);
-        on('ContinuePlay', handlePlayStartedEvent);
-        on(PANEL_EVENT.PLAYBACK_COMPLETED, handlePlayCompletedEvent);
-
-        return () => {
-            off('BackToSearchResults', handleBackNavEvent);
-            off('PausePlay', handlePauseEvent);
-            off('ContinuePlay', handlePlayStartedEvent);
-            off(PANEL_EVENT.PLAYBACK_COMPLETED, handlePlayCompletedEvent);
-        };
-    }, []);
-
     // Update steps when data changes
     useEffect(() => {
         console.log(
@@ -300,87 +247,7 @@ function RecordingDetailBody(
             },
         );
         setSteps(newSteps);
-        checkStatus();
     }, [selectedRecordingDetails]);
-
-    // -- LOGIC HELPER FUNCTIONS --
-
-    const checkStatus = () => {
-        let count = 0;
-        if (selectedRecordingDetails?.userclicknodesSet) {
-            for (
-                let i = 0;
-                i < selectedRecordingDetails.userclicknodesSet.length;
-                i++
-            ) {
-                if (
-                    selectedRecordingDetails.userclicknodesSet[i].status ===
-                    'completed'
-                ) {
-                    count++;
-                }
-            }
-            if (count === selectedRecordingDetails.userclicknodesSet.length) {
-                setPlayStatus('completed');
-            }
-        }
-    };
-
-    const updateStatus = async (index: number) => {
-        const updatedNodes = selectedRecordingDetails.userclicknodesSet.map(
-            (node, i) => {
-                if (i === index) {
-                    return { ...node, status: 'completed' };
-                }
-                return node;
-            },
-        );
-
-        const updatedDetails = {
-            ...selectedRecordingDetails,
-            userclicknodesSet: updatedNodes,
-        };
-
-        StorageUtil.setToStore(
-            updatedDetails,
-            CONFIG.SELECTED_RECORDING,
-            false,
-        );
-        setSelectedRecordingDetails(updatedDetails);
-    };
-
-    const resetStatus = () => {
-        if (!selectedRecordingDetails?.userclicknodesSet) return true;
-
-        const updatedNodes = selectedRecordingDetails.userclicknodesSet.map(
-            (node) => {
-                if (node.status) {
-                    // Use destructuring to create a new object without 'status'
-                    // This is safer than 'delete' when working with potentially frozen objects
-                    const { status, ...nodeWithoutStatus } = node;
-                    return nodeWithoutStatus;
-                }
-                return node;
-            },
-        );
-
-        const updatedRecordingDetails = {
-            ...selectedRecordingDetails,
-            userclicknodesSet: updatedNodes,
-        };
-
-        StorageUtil.setToStore(
-            updatedRecordingDetails,
-            CONFIG.SELECTED_RECORDING,
-            false,
-        );
-        setSelectedRecordingDetails(updatedRecordingDetails);
-
-        if (playStatus !== 'playing') {
-            setUserVote({ upvote: 0, downvote: 0 });
-        }
-        return true;
-    };
 
     // -- HANDLERS --
 
@@ -405,7 +272,6 @@ function RecordingDetailBody(
         if (cancelHandler) cancelHandler(forceRefresh);
         if (onBack) onBack();
     };
-    backNavRef.current = backNav;
 
     const shareUrl = selectedRecordingDetails?.id
         ? generateShareUrl(selectedRecordingDetails.id)
@@ -425,83 +291,6 @@ function RecordingDetailBody(
                 if (showLoader) showLoader(false);
                 if (refetchSearch) refetchSearch('on'); // refresh list so deleted item disappears
             }, CONFIG.indexInterval);
-        }
-    };
-
-    // Internal Play Handler to replace missing prop
-    const internalPlayHandler = async (status: string) => {
-        StorageUtil.setToStore(status, CONFIG.RECORDING_IS_PLAYING, true);
-    };
-
-    // Use prop or internal handler
-    const handlePlayStatusChange = (status: string) => {
-        if (playHandler) {
-            playHandler(status);
-        } else {
-            internalPlayHandler(status);
-        }
-    };
-
-    const pause = async () => {
-        handlePlayStatusChange('off');
-        setPlayStatus('paused');
-        trigger('PausePlay', { recordingId: selectedRecordingDetails.id });
-    };
-
-    const replay = async () => {
-        recordUserClickData(
-            'replay',
-            '',
-            sdkRecordId(selectedRecordingDetails.id),
-        );
-        setPlayStatus('playing');
-        if (resetStatus()) {
-            trigger('closePanel', { action: 'closePanel' });
-            handlePlayStatusChange('on');
-            // Trigger SDK orchestration
-            trigger('ContinuePlay', { action: 'ContinuePlay' });
-        }
-    };
-
-    const handleVote = async (type: 'up' | 'down') => {
-        if (!selectedRecordingDetails?.id) return;
-        let response: ApiResponse<SequenceList> | undefined;
-        try {
-            response = await vote({ id: selectedRecordingDetails.id }, type);
-        } catch (e) {
-            // Keep the counts and the user's vote as they were, and tell the user.
-            console.error('Error sending vote:', describeError(e));
-            addNotification(
-                'Error',
-                'Failed to record your vote. Please try again.',
-                'error',
-            );
-            return;
-        }
-        hasVotedRef.current = true;
-
-        // The counts are in `data`; an answer without it leaves them as they are.
-        const counts = response?.data;
-        const newDetails = { ...selectedRecordingDetails };
-        newDetails.upVoteCount = counts?.upVoteCount ?? newDetails.upVoteCount;
-        newDetails.downVoteCount =
-            counts?.downVoteCount ?? newDetails.downVoteCount;
-        setSelectedRecordingDetails(newDetails);
-
-        if (type === 'up') {
-            setUserVote({ upvote: 1, downvote: 0 });
-            recordUserClickData(
-                'upVote',
-                '',
-                sdkRecordId(selectedRecordingDetails.id),
-            );
-        } else {
-            setUserVote({ upvote: 0, downvote: 1 });
-            recordUserClickData(
-                'downVote',
-                '',
-                sdkRecordId(selectedRecordingDetails.id),
-            );
         }
     };
 
@@ -570,10 +359,7 @@ function RecordingDetailBody(
             DigitalAssistantCoreSDK.dispatch(
                 startRecordingValidation(selectedRecordingDetails.id),
             );
-            trigger('closePanel', { action: 'closePanel' });
-            handlePlayStatusChange('on');
-            // Trigger SDK orchestration
-            trigger('ContinuePlay', { action: 'ContinuePlay' });
+            play();
         }
     };
 
@@ -694,31 +480,6 @@ function RecordingDetailBody(
         }
         setEditingStepIndex(null);
         DigitalAssistantCoreSDK.dispatch(cancelStepEditing());
-    };
-
-    const handlePlayNode = async (index: number) => {
-        if (playStatus === 'playing') return;
-
-        const node = selectedRecordingDetails.userclicknodesSet[index];
-        if (!node) return;
-
-        const playItem = {
-            index,
-            node: node,
-            selectedRecordingDetails: selectedRecordingDetails,
-        };
-
-        trigger('closePanel', { action: 'closePanel' });
-        if (await matchNode(playItem)) {
-            updateStatus(index);
-        } else {
-            recordUserClickData(
-                'playBackError',
-                '',
-                sdkRecordId(selectedRecordingDetails.id),
-            );
-            trigger('openPanel', { action: 'openPanel' });
-        }
     };
 
     /** @future reportIssue - the Report control is shown as "Coming soon"; this handler is never called until a backend receives reports */
@@ -874,14 +635,7 @@ function RecordingDetailBody(
                     <div className="content-stretch flex gap-[10px] items-center px-0 py-[16px] rounded-[4px] w-full">
                         <PlayerControls
                             status={playStatus || 'idle'}
-                            onPlay={() => {
-                                trigger('closePanel', { action: 'closePanel' });
-                                handlePlayStatusChange('on');
-                                // Trigger SDK orchestration
-                                trigger('ContinuePlay', {
-                                    action: 'ContinuePlay',
-                                });
-                            }}
+                            onPlay={play}
                             onPause={pause}
                             onReplay={replay}
                             /** @future skipStep - the skip controls are shown as "Coming soon"; this handler is never called until the feature is built */
@@ -952,7 +706,7 @@ function RecordingDetailBody(
                                                 config?.enableEditingOfRecordings
                                             }
                                             onEdit={() => handleEditStep(index)}
-                                            onPlay={() => handlePlayNode(index)}
+                                            onPlay={() => playStep(index)}
                                         />
                                     )}
                                 </div>

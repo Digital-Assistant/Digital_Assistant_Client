@@ -34,6 +34,10 @@ the components of one feature share, without markup:
   delay. `RecordingScreen` (a new recording) and `RecordingDetail` (the label editor of an opened recording) use it and
   pass its `fields` to `FinalSaveScreen`; each point where the two screens differ is a named option of the hook. The
   screens make the save call themselves.
+- `src/features/playback/` is the playing and rating of an opened recording, for `RecordingDetail`. `usePlayback.ts` has
+  the play state, the SDK events that change it (`BackToSearchResults`, `PausePlay`, `ContinuePlay` and playback
+  completed) and the actions: play, pause, restart, play one step and reset of the step statuses. `useVote.ts` has the
+  user's vote. The recording itself stays in the component, which gives both hooks its value and setter.
 
 `src/features/futureFeatures.ts` is the registry of unfinished features, and `FutureControl.tsx` shows their controls
 ([ADR 0004](../adr/0004-preserve-and-mark-unfinished-features.md)).
