@@ -1,5 +1,5 @@
 import svgPaths from '../imports/svg-s04gq19zek';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, type RefObject } from 'react';
 import { LanguageSelector } from './LanguageSelector';
 import { SettingsMenu } from './SettingsMenu';
 import { usePanelPosition } from '../contexts/PanelPositionContext';
@@ -16,6 +16,8 @@ interface HeaderProps {
     searchKeyword?: string;
     onSearchChange?: (display: string, query: string) => void;
     config?: any;
+    /** The scrolling `main` element of the layout; its scroll position shows or hides the search bar. */
+    scrollContainerRef?: RefObject<HTMLElement | null>;
 }
 
 const speech = window.webkitSpeechRecognition;
@@ -30,6 +32,7 @@ export function Header({
     searchKeyword = '',
     onSearchChange,
     config,
+    scrollContainerRef,
 }: HeaderProps) {
     const { isAuthenticated } = useAuth();
     const [showLanguageSelector, setShowLanguageSelector] = useState(false);
@@ -47,7 +50,6 @@ export function Header({
         panelHeight,
         togglePanelHeight,
     } = usePanelPosition();
-    const headerRef = useRef<HTMLDivElement>(null);
 
     // Sync local state if prop changes (e.g. cleared externally)
     useEffect(() => {
@@ -149,10 +151,8 @@ export function Header({
     };
 
     useEffect(() => {
-        // Find the scrollable main content container
-        const mainContent = headerRef.current
-            ?.closest('.bg-\\[\\#f6f6f6\\]')
-            ?.querySelector('main');
+        // The scrollable main content container, owned by the layout
+        const mainContent = scrollContainerRef?.current;
 
         if (!mainContent) return;
 
@@ -162,7 +162,7 @@ export function Header({
 
         mainContent.addEventListener('scroll', handleScroll);
         return () => mainContent.removeEventListener('scroll', handleScroll);
-    }, []);
+    }, [scrollContainerRef]);
 
     const handleMinimize = () => {
         recordUserClickData(PANEL_EVENT.PANEL_CLOSED);
@@ -180,7 +180,7 @@ export function Header({
     };
 
     return (
-        <div ref={headerRef} className="w-full">
+        <div className="w-full">
             {/* Header Controls - Always Visible */}
             <header className="w-full flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
