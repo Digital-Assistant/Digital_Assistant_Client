@@ -24,7 +24,6 @@ import {
     updateSequnceIndex as updateSequenceIndexService,
     getObjData,
     getVoteRecord,
-    fetchStatuses,
     getClickedNodeLabel,
     isHighlightNode,
     saveStepChanges,
@@ -36,22 +35,19 @@ import type {
     ApiResponse,
     SequenceList,
     SequenceVote,
-    StatusRecord,
 } from '@udan/digital-assistant-sdk';
 import { getUserId } from '@udan/digital-assistant-sdk';
 import {
-    readAdditionalParams,
+    getStepLabel,
     sdkRecordId,
-    type AdditionalParams,
     type PanelConfig,
     type Recording,
     type RecordedStep,
-    type SequenceFormAlerts,
-    type SequenceFormErrors,
     type SequenceLabel,
     type StepEditData,
     type StepMeta,
 } from '../features/sequence/recording';
+import { useSequenceForm } from '../features/sequence/useSequenceForm';
 import { off, on, trigger } from '../util/events';
 import { translate } from '../util/translation';
 import { generateShareUrl } from '../util';
@@ -116,25 +112,39 @@ function RecordingDetailBody(
         downvote: 0,
     });
 
-    // Missing Feature State
     const [isEditingLabels, setIsEditingLabels] = useState(false);
-    const [labels, setLabels] = useState<SequenceLabel[]>([]);
-    const [name, setName] = useState('');
-    const [inputError, setInputError] = useState<SequenceFormErrors>({});
-    const [inputAlert, setInputAlert] = useState<SequenceFormAlerts>({});
-    const [checkingProfanity, setCheckingProfanity] = useState(false);
-    const [slowPlayback, setSlowPlayback] = useState(false);
-    const [delayPlaybackTime, setDelayPlaybackTime] = useState<number | string>(
-        1,
-    );
-    const [savingError, setSavingError] = useState(false);
-    const [disableForm, setDisableForm] = useState(false);
-    const [advBtnShow, setAdvBtnShow] = useState(false);
-    const [tmpPermissionsObj, setTmpPermissionsObj] =
-        useState<AdditionalParams>({});
-    const [statusOptions, setStatusOptions] = useState<StatusRecord[]>([]);
-    // The name the label editor opened with, to tell whether the user changed it.
-    const editorStartNameRef = useRef('');
+    const form = useSequenceForm({
+        config,
+        startParams: selectedRecordingDetails.additionalParams,
+        typingCheck: 'notEmpty',
+        saveCheck: 'emptyOrChangedLong',
+        waitForProfanityCheck: false,
+        showCleanedName: false,
+        addNewRecordingParams: false,
+        overwriteStoredDelay: true,
+        canSetStatus: selectedRecordingDetails.usersessionid === userId,
+        statusTarget: {
+            saveAtOnce: !isEditingLabels,
+            save: (additionalParams) =>
+                updateRecordingService({
+                    id: selectedRecordingDetails.id,
+                    additionalParams,
+                }),
+            keep: (additionalParams) => {
+                const updatedDetails = {
+                    ...selectedRecordingDetails,
+                    additionalParams,
+                };
+                setSelectedRecordingDetails(updatedDetails);
+                StorageUtil.setToStore(
+                    updatedDetails,
+                    CONFIG.SELECTED_RECORDING,
+                    false,
+                );
+            },
+            showLoader,
+        },
+    });
     // Set when a vote succeeds: a stored vote that answers after it is out of date.
     const hasVotedRef = useRef(false);
 
@@ -753,200 +763,23 @@ function RecordingDetailBody(
         const allLabels = getAllLabels();
         const startName =
             allLabels.length > 0 ? allLabels[0].label : getDisplayName();
-        editorStartNameRef.current = startName;
-        setName(startName);
-        setLabels(allLabels.slice(1));
-        setInputError((e) => ({ ...e, name: false }));
-
-        if (selectedRecordingDetails?.additionalParams) {
-            setTmpPermissionsObj({
-                ...readAdditionalParams(
-                    selectedRecordingDetails.additionalParams,
-                ),
-            });
-        }
-        // The switch follows the recording on each opening: a delay of 0, or none, opens it off.
-        const storedDelay = readAdditionalParams(
-            selectedRecordingDetails?.additionalParams,
-        ).slowPlaybackTime;
-        setSlowPlayback(!!storedDelay);
-        if (storedDelay) setDelayPlaybackTime(storedDelay);
-
+        form.openWith(startName, allLabels.slice(1), { showPermissions: true });
         setIsEditingLabels(true);
         setEditRecording(true);
-        setAdvBtnShow(true); // default to expanded permissions
-    };
-
-    const validateChange = async (value: string) => {
-        setName(value);
-        if (!value.trim()) {
-            setInputError((e) => ({ ...e, name: true }));
-            return false;
-        }
-        setInputAlert((a) => ({ ...a, name: false }));
-        setInputError((e) => ({ ...e, name: false }));
-        return true;
-    };
-
-    const checkProfanityImproved = async (
-        keyword: string,
-    ): Promise<{ cleaned: string; hasProfanity: boolean }> => {
-        if (!config?.enableProfanity)
-            return { cleaned: keyword.trim(), hasProfanity: false };
-        setCheckingProfanity(true);
-        try {
-            const result = await validateStepNameWithProfanity(keyword, true);
-            if (result.success) {
-                return {
-                    cleaned: result.data?.cleanedValue || keyword.trim(),
-                    hasProfanity: !!result.data?.hasProfanity,
-                };
-            }
-            return { cleaned: keyword.trim(), hasProfanity: false };
-        } finally {
-            setCheckingProfanity(false);
-        }
-    };
-
-    const checkMainLabelProfanity = async (value: string) => {
-        if (!value.trim()) return;
-        const { cleaned, hasProfanity } = await checkProfanityImproved(value);
-        if (hasProfanity) {
-            setInputAlert((a) => ({ ...a, mainLabelProfanity: true }));
-        } else {
-            setInputAlert((a) => ({ ...a, mainLabelProfanity: false }));
-        }
-        setName(cleaned);
-        return validateChange(cleaned);
-    };
-
-    const onExtraLabelChange = async (index: number, value: string) => {
-        const updatedLabels = [...labels];
-        updatedLabels[index] = { ...updatedLabels[index], label: value };
-        setLabels(updatedLabels);
-        if (!value.trim()) {
-            setInputError((e) => ({
-                ...e,
-                [`label${index}`]: { error: true },
-            }));
-            return false;
-        }
-        setInputError((e) => ({
-            ...e,
-            [`label${index}`]: { error: false },
-        }));
-        return true;
-    };
-
-    const checkLabelProfanity = async (index: number, value: string) => {
-        if (!value.trim()) return;
-        const { cleaned, hasProfanity } = await checkProfanityImproved(value);
-        const updatedLabels = [...labels];
-        updatedLabels[index] = {
-            label: cleaned,
-            profanity: hasProfanity,
-        };
-        setLabels(updatedLabels);
-        return onExtraLabelChange(index, cleaned);
-    };
-
-    const addLabel = () =>
-        setLabels([...labels, { label: '', profanity: false }]);
-
-    const removeLabel = (index: number) => {
-        const updated = [...labels];
-        updated.splice(index, 1);
-        setLabels(updated);
-    };
-
-    const handlePermissions = (key: string, value: unknown) => {
-        setTmpPermissionsObj((prev) => {
-            const updated = { ...prev };
-            // A permission that is turned off is saved as `false`: the Server merges `additionalParams`
-            // and never removes a key, and it cannot store `null`.
-            if (updated[key]) {
-                updated[key] = false;
-            } else {
-                updated[key] = value || true;
-            }
-            return updated;
-        });
-    };
-
-    const validateDelayTime = (value: number) => {
-        if (!isNaN(value)) {
-            setDelayPlaybackTime(value);
-        } else {
-            setInputError((e) => ({ ...e, slowPlayBackTime: true }));
-        }
-    };
-
-    const getStepLabel = (item: RecordedStep): string => {
-        const objData = getObjData(item?.objectdata);
-        return objData?.meta?.displayText || item?.clickednodename || 'Step';
     };
 
     const handleFinalSave = async () => {
         if (showLoader) showLoader(true);
-        setDisableForm(true);
+        form.setDisableForm(true);
 
         try {
-            // 1. Final Profanity check for main name
-            const result = await validateStepNameWithProfanity(
-                name,
-                config?.enableProfanity,
-            );
-            // An empty name stops the save. A name above 100 characters stops it only when the user
-            // changed it here, so the permissions of a recording with a long name stay editable. The
-            // profanity check on blur trims the name, which is not a change.
-            const startName = editorStartNameRef.current;
-            const isNameChanged =
-                name !== startName && name !== startName.trim();
-            if (!name.trim() || (name.length > 100 && isNameChanged)) {
-                setInputError((e) => ({ ...e, name: true }));
-                addNotification(
-                    'Validation Error',
-                    result.error || 'Sequence name is invalid.',
-                    'error',
-                );
-                return;
-            }
-
-            let processedName = name;
-            if (result.success && result.data?.hasProfanity) {
-                processedName = result.data.cleanedValue;
-                addNotification(
-                    'Profanity Detected',
-                    'Profanity has been removed from sequence name.',
-                    'warning',
-                );
-            }
-
-            // 2. Build label array: [mainName, ...aliases]
-            // Fix: Backend expects JSON array of strings, not objects
-            const labelValues = [processedName, ...labels.map((l) => l.label)];
-
-            // 3. Merge additional params (permissions + slow playback)
-            const mergedParams = { ...tmpPermissionsObj };
-            const storedDelay = readAdditionalParams(
-                selectedRecordingDetails.additionalParams,
-            ).slowPlaybackTime;
-            if (config?.enableSlowReplay && slowPlayback) {
-                mergedParams.slowPlaybackTime = delayPlaybackTime;
-            } else if (storedDelay !== undefined && storedDelay !== null) {
-                // The Server never removes a key, so switching the delay off saves 0. Without the
-                // control the stored delay stays.
-                mergedParams.slowPlaybackTime = config?.enableSlowReplay
-                    ? 0
-                    : storedDelay;
-            } else {
-                delete mergedParams.slowPlaybackTime;
-            }
+            const savedName = await form.checkNameForSave();
+            if (savedName === null) return;
 
             const payload = {
                 id: selectedRecordingDetails.id,
-                name: JSON.stringify(labelValues),
-                additionalParams: mergedParams,
+                name: form.serializeNames(savedName),
+                additionalParams: form.buildParams(),
             };
 
             await updateRecordingService(payload);
@@ -981,86 +814,12 @@ function RecordingDetailBody(
                 translate('labelsUpdateDescription'),
                 'error',
             );
-            setSavingError(true);
+            form.setSavingError(true);
         } finally {
-            setDisableForm(false);
+            form.setDisableForm(false);
             if (showLoader) showLoader(false);
         }
     };
-
-    const updateStatusChange = async (newStatus: number) => {
-        if (showLoader) showLoader(true);
-        try {
-            const permissions = { ...tmpPermissionsObj };
-            permissions.status = newStatus;
-            setTmpPermissionsObj({ ...permissions });
-
-            let currentDetails = selectedRecordingDetails;
-
-            // If not in label-editing mode (where FinalSaveScreen handles final save),
-            // we persist individual status changes immediately like the old UI.
-            if (!isEditingLabels) {
-                const payload = {
-                    id: selectedRecordingDetails.id,
-                    additionalParams: permissions,
-                };
-                await updateRecordingService(payload);
-
-                // Update local state
-                currentDetails = {
-                    ...selectedRecordingDetails,
-                    additionalParams: permissions,
-                };
-            } else {
-                // Just update local state for editing session
-                currentDetails = {
-                    ...selectedRecordingDetails,
-                    additionalParams: permissions,
-                };
-            }
-
-            // Sync state and storage
-            setSelectedRecordingDetails(currentDetails);
-            StorageUtil.setToStore(
-                currentDetails,
-                CONFIG.SELECTED_RECORDING,
-                false,
-            );
-        } catch (e) {
-            console.error('Error updating status:', describeError(e));
-            addNotification('Error', 'Failed to update status.', 'error');
-        } finally {
-            if (showLoader) showLoader(false);
-        }
-    };
-
-    // Initialize permissions
-    useEffect(() => {
-        if (selectedRecordingDetails?.additionalParams) {
-            setTmpPermissionsObj({
-                ...readAdditionalParams(
-                    selectedRecordingDetails.additionalParams,
-                ),
-            });
-        }
-    }, [
-        selectedRecordingDetails?.id,
-        selectedRecordingDetails?.additionalParams,
-    ]);
-
-    // Initialize status options
-    useEffect(() => {
-        if (
-            config?.enableStatusSelection &&
-            selectedRecordingDetails?.usersessionid === userId
-        ) {
-            fetchStatuses().then(setStatusOptions);
-        }
-    }, [
-        config?.enableStatusSelection,
-        selectedRecordingDetails?.usersessionid,
-        userId,
-    ]);
 
     const isOwner =
         !!userId && selectedRecordingDetails?.usersessionid === userId;
@@ -1203,36 +962,13 @@ function RecordingDetailBody(
                 </>
             ) : (
                 <FinalSaveScreen
-                    name={name}
-                    setName={setName}
-                    labels={labels}
-                    setLabels={setLabels}
-                    inputError={inputError}
-                    inputAlert={inputAlert}
-                    validateChange={validateChange}
-                    checkMainLabelProfanity={checkMainLabelProfanity}
-                    onExtraLabelChange={onExtraLabelChange}
-                    checkLabelProfanity={checkLabelProfanity}
-                    addLabel={addLabel}
-                    removeLabel={removeLabel}
+                    {...form.fields}
                     config={config}
-                    advBtnShow={advBtnShow}
-                    setAdvBtnShow={setAdvBtnShow}
-                    tmpPermissionsObj={tmpPermissionsObj}
-                    handlePermissions={handlePermissions}
-                    slowPlayback={slowPlayback}
-                    setSlowPlayback={setSlowPlayback}
-                    delayPlaybackTime={delayPlaybackTime}
-                    validateDelayTime={validateDelayTime}
                     onCancel={() => setIsEditingLabels(false)}
                     onSubmit={handleFinalSave}
-                    disableForm={disableForm}
                     screenInfoNotAvailable={false}
                     recordData={selectedRecordingDetails.userclicknodesSet}
                     getStepLabel={getStepLabel}
-                    savingError={savingError}
-                    statusOptions={statusOptions}
-                    onStatusChange={updateStatusChange}
                 />
             )}
         </div>

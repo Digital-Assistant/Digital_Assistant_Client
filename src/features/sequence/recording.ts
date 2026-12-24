@@ -1,4 +1,5 @@
 // The shapes of a recording as the panel holds it, on top of the SDK's types.
+import { getObjData } from '@udan/digital-assistant-sdk';
 import type {
     CustomConfigPropTypes,
     RecordedStepMeta,
@@ -74,6 +75,12 @@ export function readAdditionalParams(
     value: SequenceList['additionalParams'],
 ): AdditionalParams {
     return typeof value === 'object' && value !== null ? value : {};
+}
+
+/** The text of a step in the list of recorded steps. */
+export function getStepLabel(step: RecordedStep): string {
+    const objData = getObjData(step?.objectdata);
+    return objData?.meta?.displayText || step?.clickednodename || 'Step';
 }
 
 /**

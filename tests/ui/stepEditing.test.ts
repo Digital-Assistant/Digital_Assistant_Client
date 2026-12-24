@@ -703,3 +703,126 @@ test('StepForm (recording): the edit pencil is there only with enableEditClicked
     });
     assert.ok(screen.getByRole('button', { name: 'Edit' }));
 });
+
+/** The metadata of the first step in the last `storeRecording` call. */
+const lastStoredMeta = (
+    storeRecording: ReturnType<typeof renderForm>['storeRecording'],
+) => {
+    const steps: unknown = storeRecording.mock.calls.at(-1)?.arguments.at(0);
+    assert.ok(Array.isArray(steps), 'the steps were stored');
+    return JSON.parse(steps[0].objectdata).meta;
+};
+
+test('StepForm (recording): Save step stores the cleaned name with the properties of the step', async () => {
+    const user = setup();
+    impl.validateStepNameWithProfanity = async (name: string) => ({
+        success: true,
+        data: {
+            hasProfanity: true,
+            cleanedValue: name.replace('cart', '****'),
+        },
+    });
+    const { storeRecording } = renderForm({
+        mode: 'recording',
+        onValidate: undefined,
+        config: makeConfig({ enableSkipDuringPlay: true }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Skip during play' }));
+    await user.type(
+        screen.getByPlaceholderText('Delay in seconds (optional)'),
+        '4',
+    );
+    storeRecording.mock.resetCalls();
+
+    await user.click(screen.getByRole('button', { name: 'Save step' }));
+
+    assert.ok(await screen.findByText('Open the ****'));
+    const { recordData, ...saved } = calls.saveStepChanges[0][0];
+    assert.equal(recordData.length, 1);
+    assert.deepEqual(saved, {
+        index: 0,
+        stepEditValue: 'Open the ****',
+        isUpdateMode: false,
+        tooltipInfo: '',
+        slowPlaybackTime: 34,
+        skipDuringPlay: true,
+        isPersonal: false,
+    });
+    assert.equal(storeRecording.mock.callCount(), 1);
+});
+
+for (const [mode, asksForValidation] of [
+    ['recording', false],
+    ['editing', true],
+] as const) {
+    const wasValidationAsked = () =>
+        dispatchedTypes().includes(typeOf(sdk.startValidation()));
+
+    test(`StepForm (${mode}): the highlight type opens the tooltip field and both are stored`, async () => {
+        const user = setup();
+        const { storeRecording } = renderForm({
+            mode,
+            config: makeConfig({
+                enableNodeTypeSelection: true,
+                enableTooltipAddition: true,
+            }),
+        });
+        const tooltip = () =>
+            screen.queryByPlaceholderText('Custom Tool Tip (optional)');
+        assertAbsent(tooltip());
+
+        await user.selectOptions(screen.getByLabelText('Type'), 'Highlight');
+        assert.equal(
+            lastStoredMeta(storeRecording).selectedElement.systemTag,
+            'highlight',
+        );
+        const field = tooltip();
+        assert.ok(field, 'the tooltip field is shown');
+        await user.type(field, 'Press here');
+        await user.click(screen.getByRole('button', { name: 'Save tool tip' }));
+
+        assert.equal(lastStoredMeta(storeRecording).tooltipInfo, 'Press here');
+        assert.equal(wasValidationAsked(), asksForValidation);
+    });
+
+    test(`StepForm (${mode}): the AI input label and description are stored`, async () => {
+        const user = setup();
+        const { storeRecording } = renderForm({
+            mode,
+            config: makeConfig({ enableAISearch: true }),
+        });
+
+        await user.type(screen.getByLabelText('AI Input'), 'First Name');
+        await user.click(
+            screen.getByRole('button', { name: 'Save input label' }),
+        );
+        assert.equal(lastStoredMeta(storeRecording).inputType, 'First Name');
+
+        await user.type(
+            screen.getByLabelText('AI input description'),
+            'The name of the user',
+        );
+        await user.click(
+            screen.getByRole('button', { name: 'Save input description' }),
+        );
+        assert.equal(
+            lastStoredMeta(storeRecording).inputTypeDescription,
+            'The name of the user',
+        );
+        assert.equal(wasValidationAsked(), asksForValidation);
+    });
+}
+
+test('StepForm: the help icons explain the two boxes while the pointer is on them', async () => {
+    const user = setup();
+    renderForm();
+    for (const [icon, text] of [
+        ['Skip step help', 'Skip this step during playback'],
+        ['Personal data help', 'This field contains personal information'],
+    ]) {
+        await user.hover(screen.getByRole('button', { name: icon }));
+        assert.ok(screen.getByText(text));
+        await user.unhover(screen.getByRole('button', { name: icon }));
+        assertAbsent(screen.queryByText(text));
+    }
+});

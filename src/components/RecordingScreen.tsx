@@ -20,23 +20,17 @@ import {
     profanityCheck,
     hasValidScreenInfo,
     UDAErrorLogger,
-    UDAConsoleLogger,
     fetchDomain,
     finalSaveSequence,
-    validateStepNameWithProfanity,
-    validateStepName,
-    fetchStatuses,
 } from '@udan/digital-assistant-sdk';
-import type { StatusRecord } from '@udan/digital-assistant-sdk';
-import type {
-    AdditionalParams,
-    PanelConfig,
-    RecordedStep,
-    SequenceFormAlerts,
-    SequenceFormErrors,
-    SequenceLabel,
-    SequencePayload,
+import {
+    getStepLabel,
+    type AdditionalParams,
+    type PanelConfig,
+    type RecordedStep,
+    type SequencePayload,
 } from '../features/sequence/recording';
+import { useSequenceForm } from '../features/sequence/useSequenceForm';
 import { on, off, trigger } from '../util/events';
 import { translate } from '../util/translation';
 import { addNotification } from '../util/addNotification';
@@ -74,27 +68,21 @@ export function RecordingScreen({
     // ── Recorded data (from core SDK storage) ─────────────────────────────────
     const [recordData, setRecordData] = useState<RecordedStep[]>([]);
 
-    // ── Naming-phase state ────────────────────────────────────────────────────
-    const [name, setName] = useState('');
-    const [labels, setLabels] = useState<SequenceLabel[]>([]);
-    const [inputAlert, setInputAlert] = useState<SequenceFormAlerts>({});
-    const [inputError, setInputError] = useState<SequenceFormErrors>({});
-    const [checkingProfanity, setCheckingProfanity] = useState(false);
-    const [disableForm, setDisableForm] = useState(false);
-
-    // ── Permissions ───────────────────────────────────────────────────────────
-    const [advBtnShow, setAdvBtnShow] = useState(false);
-    const [tmpPermissionsObj, setTmpPermissionsObj] =
-        useState<AdditionalParams>({});
-    const [statusOptions, setStatusOptions] = useState<StatusRecord[]>([]);
-
-    // ── Slow-replay ───────────────────────────────────────────────────────────
-    const [slowPlayback, setSlowPlayback] = useState(false);
-    const [delayPlaybackTime, setDelayPlaybackTime] = useState(1);
+    // ── Name, aliases, permissions, status and slow replay ────────────────────
+    const form = useSequenceForm({
+        config,
+        startParams: config?.permissions as AdditionalParams | undefined,
+        typingCheck: 'nameRule',
+        saveCheck: 'mustPass',
+        waitForProfanityCheck: true,
+        showCleanedName: true,
+        addNewRecordingParams: true,
+        overwriteStoredDelay: false,
+        canSetStatus: true,
+    });
 
     // ── Saving-phase state ────────────────────────────────────────────────────
     const [savedClickedDataPercent, setSavedClickedDataPercent] = useState(0);
-    const [savingError, setSavingError] = useState(false);
 
     // ── Screen info validation ────────────────────────────────────────────────
     const [screenInfoNotAvailable, setScreenInfoNotAvailable] = useState(false);
@@ -139,19 +127,6 @@ export function RecordingScreen({
         }
     }, [recordData]);
 
-    // Sync permissions from config
-    useEffect(() => {
-        if (config?.permissions) {
-            setTmpPermissionsObj({ ...config.permissions });
-        }
-    }, [config?.permissions]);
-
-    useEffect(() => {
-        if (config?.enableStatusSelection) {
-            fetchStatuses().then(setStatusOptions);
-        }
-    }, [config?.enableStatusSelection]);
-
     // ── Core SDK storage helper ────────────────────────────────────────────────
     const storeRecording = (data: RecordedStep[]) => {
         setRecordData([...data]);
@@ -160,225 +135,31 @@ export function RecordingScreen({
 
     // ── Cancel ─────────────────────────────────────────────────────────────────
     const cancelRecording = async () => {
-        resetForm();
+        form.reset();
+        setSavedClickedDataPercent(0);
         StorageUtil.add([], CONFIG.RECORDING_SEQUENCE, false);
         trigger('updateRecordedData', {});
         if (recordHandler) recordHandler('cancel');
         onCancel();
     };
 
-    const resetForm = () => {
-        setName('');
-        setLabels([]);
-        setDisableForm(false);
-        setInputAlert({});
-        setInputError({});
-        setSavedClickedDataPercent(0);
-        setSavingError(false);
-    };
-
-    // ── Validation helpers ─────────────────────────────────────────────────────
-    const validateInput = (value: string): boolean => {
-        return validateStepName(value).isValid;
-    };
-
-    const validateChange = async (value: string) => {
-        setName(value);
-        if (!validateInput(value)) {
-            setInputError((e) => ({ ...e, name: true }));
-            return false;
-        }
-        setInputAlert((a) => ({ ...a, name: false }));
-        setInputError((e) => ({ ...e, name: false }));
-        return true;
-    };
-
-    // ── Profanity helpers (delegate to core SDK) ───────────────────────────────
-    const checkProfanityImproved = async (
-        keyword: string,
-    ): Promise<{ cleaned: string; hasProfanity: boolean }> => {
-        if (!config?.enableProfanity)
-            return { cleaned: keyword.trim(), hasProfanity: false };
-        setCheckingProfanity(true);
-        try {
-            const result = await validateStepNameWithProfanity(keyword, true);
-            if (result.success) {
-                return {
-                    cleaned: result.data?.cleanedValue || keyword.trim(),
-                    hasProfanity: !!result.data?.hasProfanity,
-                };
-            }
-            return { cleaned: keyword.trim(), hasProfanity: false };
-        } finally {
-            setCheckingProfanity(false);
-        }
-    };
-
-    const checkMainLabelProfanity = async (value: string) => {
-        if (!value.trim()) return;
-        const { cleaned, hasProfanity } = await checkProfanityImproved(value);
-        if (hasProfanity) {
-            setInputAlert((a) => ({ ...a, mainLabelProfanity: true }));
-        } else {
-            setInputAlert((a) => ({ ...a, mainLabelProfanity: false }));
-        }
-        setName(cleaned);
-        return validateChange(cleaned);
-    };
-
-    const onExtraLabelChange = async (index: number, value: string) => {
-        const updatedLabels = [...labels];
-        updatedLabels[index] = { ...updatedLabels[index], label: value };
-        setLabels(updatedLabels);
-        if (!validateInput(value)) {
-            setInputError((e) => ({
-                ...e,
-                [`label${index}`]: { error: true },
-            }));
-            return false;
-        }
-        setInputError((e) => ({
-            ...e,
-            [`label${index}`]: { error: false },
-        }));
-        return true;
-    };
-
-    const checkLabelProfanity = async (index: number, value: string) => {
-        if (!value.trim()) return;
-        const { cleaned, hasProfanity } = await checkProfanityImproved(value);
-        const updatedLabels = [...labels];
-        updatedLabels[index] = {
-            label: cleaned,
-            profanity: hasProfanity,
-        };
-        setLabels(updatedLabels);
-        return onExtraLabelChange(index, cleaned);
-    };
-
-    // ── Label management ───────────────────────────────────────────────────────
-    const addLabel = () => setLabels([...labels, { label: '' }]);
-
-    const removeLabel = (index: number) => {
-        const updated = [...labels];
-        updated.splice(index, 1);
-        setLabels(updated);
-    };
-
-    // ── Permissions toggle ─────────────────────────────────────────────────────
-    const handlePermissions = (key: string, value: unknown) => {
-        setTmpPermissionsObj((prev) => {
-            const updated = { ...prev };
-            if (updated[key]) {
-                updated[key] = false;
-            } else {
-                updated[key] = value || true;
-            }
-            return updated;
-        });
-    };
-
-    // ── Validate delay time ────────────────────────────────────────────────────
-    const validateDelayTime = (value: number) => {
-        if (!isNaN(value)) {
-            setDelayPlaybackTime(value);
-        } else {
-            setInputError((e) => ({ ...e, slowPlayBackTime: true }));
-        }
-    };
-
-    const handleStatusChange = (statusId: number) => {
-        setTmpPermissionsObj((prev) => ({ ...prev, status: statusId }));
-    };
-
     // ── Submit recording (core SDK calls only) ─────────────────────────────────
-    const submitRecording = async (overrides?: {
-        name?: string;
-        labels?: string[];
-        additionalParams?: AdditionalParams;
-    }) => {
-        const finalName = overrides?.name ?? name;
-        const finalLabels = overrides?.labels ?? labels.map((l) => l.label);
-        const finalParams = overrides?.additionalParams ?? tmpPermissionsObj;
+    const submitRecording = async () => {
+        const savedName = await form.checkNameForSave();
+        if (savedName === null) return;
 
-        if (checkingProfanity) {
-            addNotification(
-                'Wait',
-                'Please wait for profanity check to complete',
-                'warning',
-            );
-            return;
-        }
-
-        const result = await validateStepNameWithProfanity(
-            finalName,
-            config?.enableProfanity,
-        );
-        if (!result.success) {
-            setInputError((e) => ({ ...e, name: true }));
-            UDAConsoleLogger.info(
-                'Submission blocked: Name validation failed - ' + result.error,
-                1,
-            );
-            addNotification(
-                'Validation Error',
-                result.error || 'Sequence name is invalid.',
-                'error',
-            );
-            return;
-        }
-
-        let processedName = finalName;
-        if (result.data?.hasProfanity) {
-            processedName = result.data.cleanedValue;
-            setName(processedName);
-            addNotification(
-                'Profanity Detected',
-                'Profanity has been removed from sequence name.',
-                'warning',
-            );
-        }
-
-        setDisableForm(true);
+        form.setDisableForm(true);
         setPhase('saving');
 
-        // Build label array: [mainName, ...aliases]
-        const labelValues: string[] = [processedName, ...finalLabels];
-
         const _payload: SequencePayload = {
-            name: JSON.stringify(labelValues),
+            name: form.serializeNames(savedName),
             // The SDK types `domain` as a string; `fetchDomain` types a `null`.
             domain: fetchDomain() as string,
             userclicknodesSet: recordData, // Fix visibility: ensure backend sees all nodes
         };
-
-        // Apply status selection
-        const mergedParams: AdditionalParams = { ...finalParams };
-        if (
-            config?.enableStatusSelection &&
-            !mergedParams.hasOwnProperty('status')
-        ) {
-            mergedParams.enableStatus = 1;
-        }
-        if (Object.keys(mergedParams).length > 0) {
-            _payload.additionalParams = mergedParams;
-        }
-
-        // Save domain if enableForAllDomains
-        if (global?.UDAGlobalConfig?.enableForAllDomains) {
-            _payload.additionalParams = {
-                enableForAllDomains: true,
-                recordedDomain: window.location.host,
-                ..._payload.additionalParams,
-            };
-        }
-
-        // Save slow playback time
-        if (config?.enableSlowReplay && slowPlayback) {
-            _payload.additionalParams = {
-                ..._payload.additionalParams,
-                slowPlaybackTime: delayPlaybackTime,
-            };
+        const additionalParams = form.buildParams();
+        if (Object.keys(additionalParams).length > 0) {
+            _payload.additionalParams = additionalParams;
         }
 
         // ── Per-click save loop and Final save (SDK: finalSaveSequence) ──────────
@@ -397,7 +178,8 @@ export function RecordingScreen({
                     'success',
                 );
 
-                // Wait for indexing interval to ensure search results are updated before redirection
+                // Wait for indexing interval to ensure search results are updated before redirection.
+                // The calls below also run when the panel closes during the wait.
                 await new Promise((resolve) =>
                     setTimeout(resolve, CONFIG.indexInterval),
                 );
@@ -422,16 +204,10 @@ export function RecordingScreen({
                 translate('savedSequenceErrorDescription'),
                 'error',
             );
-            setDisableForm(false);
+            form.setDisableForm(false);
             setPhase('naming');
-            setSavingError(true);
+            form.setSavingError(true);
         }
-    };
-
-    // ── Render step label ──────────────────────────────────────────────────────
-    const getStepLabel = (item: RecordedStep): string => {
-        const objData = getObjData(item?.objectdata);
-        return objData?.meta?.displayText || item?.clickednodename || 'Step';
     };
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -458,7 +234,7 @@ export function RecordingScreen({
                     </div>
                 </div>
 
-                {savingError && (
+                {form.fields.savingError && (
                     <div className="w-full bg-red-50 border border-red-300 text-red-700 rounded-[8px] px-4 py-3 text-sm">
                         Some steps failed to save. Please try again.
                     </div>
@@ -510,36 +286,13 @@ export function RecordingScreen({
     if (phase === 'naming') {
         return (
             <FinalSaveScreen
-                name={name}
-                setName={setName}
-                labels={labels}
-                setLabels={setLabels}
-                inputError={inputError}
-                inputAlert={inputAlert}
-                validateChange={validateChange}
-                checkMainLabelProfanity={checkMainLabelProfanity}
-                onExtraLabelChange={onExtraLabelChange}
-                checkLabelProfanity={checkLabelProfanity}
-                addLabel={addLabel}
-                removeLabel={removeLabel}
+                {...form.fields}
                 config={config}
-                advBtnShow={advBtnShow}
-                setAdvBtnShow={setAdvBtnShow}
-                tmpPermissionsObj={tmpPermissionsObj}
-                handlePermissions={handlePermissions}
-                slowPlayback={slowPlayback}
-                setSlowPlayback={setSlowPlayback}
-                delayPlaybackTime={delayPlaybackTime}
-                validateDelayTime={validateDelayTime}
                 onCancel={cancelRecording}
-                onSubmit={() => submitRecording()}
-                disableForm={disableForm}
+                onSubmit={submitRecording}
                 screenInfoNotAvailable={screenInfoNotAvailable}
                 recordData={recordData}
                 getStepLabel={getStepLabel}
-                savingError={savingError}
-                statusOptions={statusOptions}
-                onStatusChange={handleStatusChange}
             />
         );
     }
@@ -612,11 +365,11 @@ export function RecordingScreen({
                         recordData={recordData}
                         stepIndex={recordData.length - 1}
                         storeRecording={storeRecording}
-                        sequenceName={name}
-                        sequenceLabels={labels}
+                        sequenceName={form.fields.name}
+                        sequenceLabels={form.fields.labels}
                         permissionsConfig={config?.permissions}
-                        tmpPermissions={tmpPermissionsObj}
-                        onPermissionsChange={handlePermissions}
+                        tmpPermissions={form.fields.tmpPermissionsObj}
+                        onPermissionsChange={form.fields.handlePermissions}
                         config={config}
                         onFinalSave={(data) => {
                             setPhase('naming');

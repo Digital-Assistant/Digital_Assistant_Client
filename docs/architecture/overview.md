@@ -24,6 +24,20 @@ The content scripts, the background worker and the options page are declared in
 [`public/manifest.json`](../../public/manifest.json). Changes to it need the owner's approval
 ([`AGENTS.md`](../../AGENTS.md), "Environment settings").
 
+## Panel code
+
+`src/components/` holds the React components of the panel. `src/features/<feature>/` holds the logic and the types that
+the components of one feature share, without markup:
+
+- `src/features/sequence/` is the recording of a sequence. `recording.ts` has the shapes of a recording, its steps and
+  its save data. `useSequenceForm.ts` is the form of the name, the aliases, the permissions, the status and the replay
+  delay. `RecordingScreen` (a new recording) and `RecordingDetail` (the label editor of an opened recording) use it and
+  pass its `fields` to `FinalSaveScreen`; each point where the two screens differ is a named option of the hook. The
+  screens make the save call themselves.
+
+`src/features/futureFeatures.ts` is the registry of unfinished features, and `FutureControl.tsx` shows their controls
+([ADR 0004](../adr/0004-preserve-and-mark-unfinished-features.md)).
+
 ## Sign-in
 
 Sign-in runs in the background worker. `src/browser-auth/LoginWithKeycloak.ts` does authorization code with PKCE.
