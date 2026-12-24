@@ -46,6 +46,7 @@ import type {
     StepEditData,
     StepMeta,
 } from './recording';
+import { readSelectedRecording, storeSelectedRecording } from './selection';
 import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
 import { addNotification } from '../../util/addNotification';
 import { trigger } from '../../util/events';
@@ -285,10 +286,9 @@ function isSameStep(a: RecordedStep, b: RecordedStep): boolean {
 /** The steps as they are stored, and how to store them, for a form that is gone. */
 function openStoredSteps(mode: StepEditorOptions['mode']) {
     const isRecording = mode === 'recording';
-    const stored = StorageUtil.getFromStore(
-        isRecording ? CONFIG.RECORDING_SEQUENCE : CONFIG.SELECTED_RECORDING,
-        false,
-    );
+    const stored = isRecording
+        ? StorageUtil.getFromStore(CONFIG.RECORDING_SEQUENCE, false)
+        : readSelectedRecording();
     const list = isRecording ? stored : stored?.userclicknodesSet;
     const steps: RecordedStep[] = Array.isArray(list) ? list : [];
     const store = (data: RecordedStep[]) => {
@@ -299,7 +299,7 @@ function openStoredSteps(mode: StepEditorOptions['mode']) {
             return;
         }
         const updated = { ...stored, userclicknodesSet: data };
-        StorageUtil.setToStore(updated, CONFIG.SELECTED_RECORDING, false);
+        storeSelectedRecording(updated);
         DigitalAssistantCoreSDK.dispatch(setSelectedRecordingDetails(updated));
     };
     return { steps, store };

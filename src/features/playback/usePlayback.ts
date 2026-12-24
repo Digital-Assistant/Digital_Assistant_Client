@@ -2,17 +2,21 @@
 // of the player and the steps.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-    CONFIG,
     matchNode,
     recordUserClickData,
     setSelectedRecordingDetails,
-    StorageUtil,
 } from '@udan/digital-assistant-sdk';
 import {
     sdkRecordId,
     type PanelConfig,
     type Recording,
 } from '../sequence/recording';
+import {
+    readPlayingFlag,
+    readSelectedRecording,
+    storePlayingFlag,
+    storeSelectedRecording,
+} from '../sequence/selection';
 import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
 import { off, on, trigger } from '../../util/events';
 import { PANEL_EVENT } from '../../messaging/contract';
@@ -33,7 +37,7 @@ on('ContinuePlay', () => {
  * empty object. The component cannot tell: it is also removed while the panel is only hidden.
  */
 function readOpenRecording(id: Recording['id']): Recording | null {
-    const stored = StorageUtil.getFromStore(CONFIG.SELECTED_RECORDING, false);
+    const stored = readSelectedRecording();
     return stored?.userclicknodesSet && stored.id === id ? stored : null;
 }
 
@@ -65,18 +69,12 @@ export function usePlayback({
     }, [recording]);
 
     /**
-     * Reflects the playing state if RECORDING_IS_PLAYING was set for this specific recording. On open,
-     * call it before `checkStatus`: completed steps win over the stored flag.
+     * Reflects the playing state if the stored playing flag is on for this specific recording. On
+     * open, call it before `checkStatus`: completed steps win over the stored flag.
      */
     const restorePlayStatus = () => {
-        const storedPlayStatus = StorageUtil.getFromStore(
-            CONFIG.RECORDING_IS_PLAYING,
-            true,
-        );
-        const storedRecording = StorageUtil.getFromStore(
-            CONFIG.SELECTED_RECORDING,
-            false,
-        );
+        const storedPlayStatus = readPlayingFlag();
+        const storedRecording = readSelectedRecording();
         if (storedPlayStatus === 'on' && storedRecording?.id === recording.id) {
             setPlayStatus('playing');
         }
@@ -149,11 +147,7 @@ export function usePlayback({
         };
         recordingRef.current = updatedDetails;
 
-        StorageUtil.setToStore(
-            updatedDetails,
-            CONFIG.SELECTED_RECORDING,
-            false,
-        );
+        storeSelectedRecording(updatedDetails);
         setRecording(updatedDetails);
         // The SDK's store holds the selected recording too; a panel that opens again reads it.
         DigitalAssistantCoreSDK.dispatch(
@@ -179,11 +173,7 @@ export function usePlayback({
             userclicknodesSet: updatedNodes,
         };
 
-        StorageUtil.setToStore(
-            updatedRecordingDetails,
-            CONFIG.SELECTED_RECORDING,
-            false,
-        );
+        storeSelectedRecording(updatedRecordingDetails);
         setRecording(updatedRecordingDetails);
 
         if (playStatus !== 'playing') {
@@ -194,7 +184,7 @@ export function usePlayback({
 
     // Internal Play Handler to replace missing prop
     const internalPlayHandler = async (status: string) => {
-        StorageUtil.setToStore(status, CONFIG.RECORDING_IS_PLAYING, true);
+        storePlayingFlag(status);
     };
 
     // Use prop or internal handler

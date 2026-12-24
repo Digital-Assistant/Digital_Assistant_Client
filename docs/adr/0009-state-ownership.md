@@ -1,13 +1,24 @@
-# 0009. State ownership in the background worker
+# 0009. State ownership
 
 ## Context
+
+Two kinds of state have more than one reader, so each needs one owner: the state of the background worker, and the
+recording that the panel has selected.
 
 One background worker serves every tab. Two tabs can run on different environments, because a host page can set
 `environment` for its own messages. The SDK of the worker holds one config, one access token, one token renewer
 and one session name for the whole worker. A message that changes one of them while another message waits for an
 answer can send a TEST token to PROD, or remove the session of the other environment.
 
+The selected recording and its playing flag live in the `localStorage` of the host page, under the SDK's keys
+`CONFIG.SELECTED_RECORDING` and `CONFIG.RECORDING_IS_PLAYING`. The playback engine of the SDK reads and writes both
+itself: it takes the recording to play from there, marks played steps there, turns the flag off on a pause, and goes on
+from there after the page changes. The panel is removed while it is hidden, and the whole page script is gone after a
+page change, so React state cannot hold either value.
+
 ## Decision
+
+### Background worker
 
 1. **One queue.** All work of the worker runs in the one queue of [`src/worker/queue.ts`](../../src/worker/queue.ts),
    one task at a time. TEST and PROD share it. There is no queue for each environment, because the SDK state above
@@ -58,6 +69,24 @@ answer can send a TEST token to PROD, or remove the session of the other environ
     many tabs does not wait for each of them to time out. A sign-in or sign-out of an environment forgets its
     outcomes.
 
+### Selected recording in the panel
+
+10. **`localStorage` is the owner**, because the SDK's playback engine reads and writes it without the panel. Every
+    other copy (the SDK's Redux store, the shown copy of an opened recording) follows it.
+11. **One module.** [`src/features/sequence/selection.ts`](../../src/features/sequence/selection.ts) is the only code
+    in `src` that names the two keys. It reads and writes both. Its hook renders the stored recording and reads it again
+    after its own writes and after each change of the SDK store, because the SDK sends no event of its own for a write.
+    No value and an empty object both mean that no recording is selected.
+12. **A left recording stays left.** Leaving a recording stores `{}`. A write that follows an await (a save, the
+    answer of a step match) is stored only if the same recording is still selected. Being mounted does not mean that a
+    recording is open: the panel is also removed while it is only hidden.
+13. **Play on a card starts the player in the click.** It stores the recording and the flag, closes the panel and sends
+    `ContinuePlay`. No timer waits for the panel: an opened recording reads the flag from the storage when it mounts.
+
+`localStorage` stays the owner until the SDK offers all of this: it holds the selected recording and the playing state
+itself, gives the panel calls to read and write them, tells the panel about each change that it makes, and keeps both
+across a page change. Until then, a second owner in the Client would differ from what the SDK plays.
+
 ## Alternatives Considered
 
 | Alternative | Why it is rejected |
@@ -68,6 +97,8 @@ answer can send a TEST token to PROD, or remove the session of the other environ
 | `AbortSignal.timeout` for the limits | A test cannot move its clock |
 | Sign-out goes to the front of the queue | It changes the order of the messages, and the other tabs still wait for each timeout |
 | Keep a failure for a fixed time | A tab that comes after the Server is back would still fail |
+| The selected recording in React state or in the SDK's Redux store | The playback engine reads `localStorage`, and both are lost on a page change |
+| A flag for "a recording is open" that mount and unmount set | Hiding the panel unmounts the recording that is still open |
 
 ## Consequences
 
@@ -75,6 +106,7 @@ answer can send a TEST token to PROD, or remove the session of the other environ
 
 - Tabs on different environments keep their own sessions, and a task runs with the token of its own environment.
 - A request that never answers cannot stop the worker for good, except inside the SDK calls of rule 9.
+- The list and an opened recording show what the player plays, and a save that answers late brings no recording back.
 
 ### Negative / Trade-offs
 
@@ -88,3 +120,5 @@ answer can send a TEST token to PROD, or remove the session of the other environ
 - A task that is given up inside an SDK request can still finish that request with the settings of the next task.
   Nothing of it is stored.
 - A sign-in that ends after a sign-out leaves its Keycloak session unused; the worker does not end it.
+- Any script of the host page can read and change the selected recording, as with all of its `localStorage`.
+- A write of the SDK that changes no state of its store shows only at the next render that reads the storage.

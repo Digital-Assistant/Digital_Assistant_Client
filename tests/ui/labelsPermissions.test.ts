@@ -73,6 +73,8 @@ function renderDetail(props: Record<string, any> = {}) {
         showLoader: mock.fn(),
     };
     const data = props.data ?? recordingWithAliases();
+    // As the list opens a recording: it is stored as the selected one.
+    StorageUtil.setToStore(data, CONFIG.SELECTED_RECORDING, false);
     render(
         h(
             React.Fragment,

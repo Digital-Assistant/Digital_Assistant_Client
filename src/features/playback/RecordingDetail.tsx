@@ -14,7 +14,6 @@ import {
     startValidation,
     markValidationCompleted,
     addNotificationAction,
-    StorageUtil,
     recordUserClickData,
     getCurrentPlayItem,
     updateRecording as updateRecordingService,
@@ -40,6 +39,11 @@ import {
     type StepEditData,
     type StepMeta,
 } from '../sequence/recording';
+import {
+    storePlayingFlag,
+    storeSelectedRecording,
+    updateSelectedRecording,
+} from '../sequence/selection';
 import { useSequenceForm } from '../sequence/useSequenceForm';
 import { usePlayback } from './usePlayback';
 import { useVote } from './useVote';
@@ -144,11 +148,7 @@ function RecordingDetailBody(
                     additionalParams,
                 };
                 setSelectedRecordingDetails(updatedDetails);
-                StorageUtil.setToStore(
-                    updatedDetails,
-                    CONFIG.SELECTED_RECORDING,
-                    false,
-                );
+                updateSelectedRecording(updatedDetails);
             },
             showLoader,
         },
@@ -269,7 +269,7 @@ function RecordingDetailBody(
         if (openPanel) {
             trigger('openPanel', { action: 'openPanel' });
         }
-        StorageUtil.setToStore('off', CONFIG.RECORDING_IS_PLAYING, true);
+        storePlayingFlag('off');
         // Clear Redux store so next RecordingDetail mount doesn't inherit completed state
         DigitalAssistantCoreSDK.dispatch(
             setReduxSelectedRecordingDetails(null),
@@ -329,11 +329,7 @@ function RecordingDetailBody(
             userclicknodesSet: data,
         };
         setSelectedRecordingDetails(updatedRecordingDetails);
-        StorageUtil.setToStore(
-            updatedRecordingDetails,
-            CONFIG.SELECTED_RECORDING,
-            false,
-        );
+        storeSelectedRecording(updatedRecordingDetails);
         if (enableValidation) {
             DigitalAssistantCoreSDK.dispatch(
                 startRecordingValidation(selectedRecordingDetails.id),
@@ -434,11 +430,7 @@ function RecordingDetailBody(
                     await updateRecordingService(updatedRecording);
 
                     setSelectedRecordingDetails(updatedRecording);
-                    StorageUtil.setToStore(
-                        updatedRecording,
-                        CONFIG.SELECTED_RECORDING,
-                        false,
-                    );
+                    updateSelectedRecording(updatedRecording);
 
                     // Record this action for analytics
                     recordUserClickData(
@@ -561,11 +553,7 @@ function RecordingDetailBody(
 
             // Update local state and storage
             setSelectedRecordingDetails(updatedDetails);
-            StorageUtil.setToStore(
-                updatedDetails,
-                CONFIG.SELECTED_RECORDING,
-                false,
-            );
+            updateSelectedRecording(updatedDetails);
             setIsEditingLabels(false);
             setEditRecording(false);
             if (refetchSearch) refetchSearch('on');

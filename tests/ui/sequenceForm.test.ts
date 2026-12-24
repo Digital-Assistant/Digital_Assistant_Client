@@ -166,6 +166,9 @@ type DetailProps = Partial<React.ComponentProps<typeof RecordingDetail>>;
 /** An opened recording, in its label editor. */
 async function openEditor(user: User, props: DetailProps = {}) {
     const showLoader = mock.fn();
+    const data = props.data ?? makeRecording();
+    // As the list opens a recording: it is stored as the selected one.
+    StorageUtil.setToStore(data, CONFIG.SELECTED_RECORDING, false);
     render(
         h(
             React.Fragment,
@@ -173,9 +176,9 @@ async function openEditor(user: User, props: DetailProps = {}) {
             h(Toaster),
             h(RecordingDetail, {
                 config: makeConfig(),
-                data: makeRecording(),
                 showLoader,
                 ...props,
+                data,
             }),
         ),
     );
