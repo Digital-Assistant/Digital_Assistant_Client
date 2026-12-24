@@ -717,8 +717,8 @@ test('share: Share opens the link dialog with the share URL of the recording and
     (navigator.clipboard as any).writeText = async (text: string) => {
         written.push(text);
     };
-    // A string id: the share URL of a number id is empty today (see the next test).
-    renderDetail({ data: makeRecording({ id: '42' }) });
+    // The Server's ids are numbers.
+    renderDetail({ data: makeRecording({ id: 42 }) });
     await ownerReady();
     mock.timers.enable({ apis: ['setTimeout'] });
 
@@ -730,25 +730,12 @@ test('share: Share opens the link dialog with the share URL of the recording and
     expected.searchParams.set(CONFIG.UDA_URL_Param, '42');
     assert.ok(screen.getByText('Copy the link'));
     assert.ok(screen.getByText(expected.toString()));
-    assert.deepEqual(calls.recordUserClickData.at(-1), ['shareLink', '', '42']);
+    assert.deepEqual(calls.recordUserClickData.at(-1), ['shareLink', '', 42]);
 
     await act(async () => {
         fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     });
     assert.deepEqual(written, [expected.toString()]);
-});
-
-test('share: a numeric recording id gives no share URL, so the dialog shows the page address', async () => {
-    // Characterises the code as it is: `buildShareUrl` only accepts a string id.
-    renderDetail({ data: makeRecording({ id: 42 }) });
-    await ownerReady();
-    mock.timers.enable({ apis: ['setTimeout'] });
-
-    await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Share' }));
-    });
-
-    assert.ok(screen.getByText(window.location.href));
 });
 
 test('back: Go back leaves play mode, clears the SDK selection and calls onBack and cancelHandler', async () => {

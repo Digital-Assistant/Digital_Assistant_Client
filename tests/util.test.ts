@@ -260,6 +260,11 @@ test('buildShareUrl: builds URLs with and without existing query params', () => 
         ),
         'https://example.com/app?a=1&uda_rec=rec-789#section',
     );
+    // The Server's ids are numbers.
+    assert.equal(
+        buildShareUrl(42, 'https://example.com/app', 'uda_rec'),
+        'https://example.com/app?uda_rec=42',
+    );
 });
 
 test('buildShareUrl: returns empty string for empty or invalid inputs and reports malformed URL', () => {
