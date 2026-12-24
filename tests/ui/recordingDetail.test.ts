@@ -53,6 +53,13 @@ function renderDetail(props: Props = {}) {
     return { ...view, ...handlers, data };
 }
 
+/** As the list opens a recording: it is stored as the selected one. */
+function renderStored(props: Props = {}) {
+    const data = props.data ?? makeRecording();
+    StorageUtil.setToStore(data, CONFIG.SELECTED_RECORDING, false);
+    return renderDetail({ ...props, data });
+}
+
 let panel: ReturnType<typeof captureDocumentEvents>;
 beforeEach(() => {
     window.localStorage.clear();
@@ -253,7 +260,7 @@ test('replay: Restart clears the step statuses, closes the panel and plays again
 
 test('play one step: a matched step is marked completed in the stored recording', async () => {
     const user = setup();
-    renderDetail();
+    renderStored();
     await ownerReady();
 
     await user.click(screen.getByText('Enter the address'));
@@ -272,7 +279,7 @@ test('play one step: a matched step is marked completed in the stored recording'
 test('play one step: a step that is not found is logged and the panel opens again', async () => {
     const user = setup();
     impl.matchNode = async () => false;
-    renderDetail();
+    renderStored();
     await ownerReady();
 
     await user.click(screen.getByText('Pay'));
@@ -922,4 +929,101 @@ test("the SDK's selected recording replaces the shown one while it plays: all st
     });
 
     assert.ok(screen.getByRole('button', { name: 'Restart' }));
+});
+
+// ── answers that come late ─────────────────────────────────────────────────
+
+/** Each look for a step waits for the test: `answers[n](found)` answers the n-th. */
+function deferMatches() {
+    const answers: Array<(found: boolean) => void> = [];
+    impl.matchNode = () =>
+        new Promise<boolean>((resolve) => {
+            answers.push(resolve);
+        });
+    return answers;
+}
+const storedStatuses = () =>
+    storedRecording().userclicknodesSet.map(
+        (n: { status?: string }) => n.status,
+    );
+
+test('play one step: two steps played quickly after each other both stay completed', async () => {
+    const user = setup();
+    const answers = deferMatches();
+    renderStored();
+    await ownerReady();
+
+    await user.click(screen.getByText('Open the cart'));
+    await user.click(screen.getByText('Pay'));
+    await act(async () => {
+        answers[0](true);
+    });
+    await act(async () => {
+        answers[1](true);
+    });
+
+    assert.deepEqual(storedStatuses(), ['completed', undefined, 'completed']);
+});
+
+test('replay: the check after the stored vote does not show Restart while the recording plays again', async () => {
+    const user = setup();
+    const record = deferVoteRecord();
+    renderDetail({
+        data: makeRecording({
+            steps: [
+                { id: 1, label: 'One', status: 'completed' },
+                { id: 2, label: 'Two', status: 'completed' },
+            ],
+        }),
+    });
+    await ownerReady();
+    await user.click(screen.getByRole('button', { name: 'Restart' }));
+
+    await act(async () => {
+        record.resolve(null);
+    });
+
+    assert.ok(screen.getByRole('button', { name: 'Pause' }));
+    assertAbsent(screen.queryByRole('button', { name: 'Restart' }));
+});
+
+test('play one step: a step that is not found leaves the panel closed when the player started meanwhile', async () => {
+    const user = setup();
+    const answers = deferMatches();
+    renderStored();
+    await ownerReady();
+    await user.click(screen.getByText('Pay'));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+
+    await act(async () => {
+        answers[0](false);
+    });
+
+    assert.deepEqual(panel.types(), [
+        'closePanel',
+        'closePanel',
+        'ContinuePlay',
+    ]);
+    assert.deepEqual(calls.recordUserClickData.at(-1), [
+        'playBackError',
+        '',
+        42,
+    ]);
+});
+
+test('play one step: an answer after the recording is closed writes nothing', async () => {
+    const user = setup();
+    const answers = deferMatches();
+    const { unmount } = renderStored();
+    await ownerReady();
+    await user.click(screen.getByText('Pay'));
+    unmount();
+    // What the list stores when the recording is closed.
+    StorageUtil.setToStore({}, CONFIG.SELECTED_RECORDING, false);
+
+    await act(async () => {
+        answers[0](true);
+    });
+
+    assert.deepEqual(storedRecording(), {});
 });

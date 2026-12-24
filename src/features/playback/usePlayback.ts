@@ -1,10 +1,11 @@
 // Playback of one opened recording: the play state, the SDK events that change it and the actions
 // of the player and the steps.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     CONFIG,
     matchNode,
     recordUserClickData,
+    setSelectedRecordingDetails,
     StorageUtil,
 } from '@udan/digital-assistant-sdk';
 import {
@@ -12,10 +13,29 @@ import {
     type PanelConfig,
     type Recording,
 } from '../sequence/recording';
+import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
 import { off, on, trigger } from '../../util/events';
 import { PANEL_EVENT } from '../../messaging/contract';
 
 export type PlayStatus = '' | 'playing' | 'paused' | 'completed';
+
+// Counts the starts of the player, to tell whether one came while a single step was looked for. It
+// is outside the hook: the panel closes for the look, and the player is then started from another
+// instance of it or from a card of the list. Each start sends `ContinuePlay`; the module adds this
+// one listener when it loads.
+let playerStarts = 0;
+on('ContinuePlay', () => {
+    playerStarts += 1;
+});
+
+/**
+ * The stored recording if it is the open one of this id, else `null`: leaving a recording stores an
+ * empty object. The component cannot tell: it is also removed while the panel is only hidden.
+ */
+function readOpenRecording(id: Recording['id']): Recording | null {
+    const stored = StorageUtil.getFromStore(CONFIG.SELECTED_RECORDING, false);
+    return stored?.userclicknodesSet && stored.id === id ? stored : null;
+}
 
 interface PlaybackOptions {
     recording: Recording;
@@ -38,6 +58,11 @@ export function usePlayback({
     onReset,
 }: PlaybackOptions) {
     const [playStatus, setPlayStatus] = useState<PlayStatus>('');
+    // The latest recording, for what runs after an await and holds the functions of an older render.
+    const recordingRef = useRef(recording);
+    useLayoutEffect(() => {
+        recordingRef.current = recording;
+    }, [recording]);
 
     /**
      * Reflects the playing state if RECORDING_IS_PLAYING was set for this specific recording. On open,
@@ -93,21 +118,25 @@ export function usePlayback({
 
     /** Shows the recording as completed when each of its steps is. */
     const checkStatus = () => {
+        const latest = recordingRef.current;
         let count = 0;
-        if (recording?.userclicknodesSet) {
-            for (let i = 0; i < recording.userclicknodesSet.length; i++) {
-                if (recording.userclicknodesSet[i].status === 'completed') {
+        if (latest?.userclicknodesSet) {
+            for (let i = 0; i < latest.userclicknodesSet.length; i++) {
+                if (latest.userclicknodesSet[i].status === 'completed') {
                     count++;
                 }
             }
-            if (count === recording.userclicknodesSet.length) {
+            if (count === latest.userclicknodesSet.length) {
                 setPlayStatus('completed');
             }
         }
     };
 
-    const updateStatus = async (index: number) => {
-        const updatedNodes = recording.userclicknodesSet.map((node, i) => {
+    /** Marks a step of the stored recording as completed, if that recording is still open. */
+    const updateStatus = (index: number) => {
+        const latest = readOpenRecording(recording.id);
+        if (!latest) return;
+        const updatedNodes = latest.userclicknodesSet.map((node, i) => {
             if (i === index) {
                 return { ...node, status: 'completed' };
             }
@@ -115,9 +144,10 @@ export function usePlayback({
         });
 
         const updatedDetails = {
-            ...recording,
+            ...latest,
             userclicknodesSet: updatedNodes,
         };
+        recordingRef.current = updatedDetails;
 
         StorageUtil.setToStore(
             updatedDetails,
@@ -125,6 +155,10 @@ export function usePlayback({
             false,
         );
         setRecording(updatedDetails);
+        // The SDK's store holds the selected recording too; a panel that opens again reads it.
+        DigitalAssistantCoreSDK.dispatch(
+            setSelectedRecordingDetails(updatedDetails),
+        );
     };
 
     const resetStatus = () => {
@@ -205,12 +239,19 @@ export function usePlayback({
             selectedRecordingDetails: recording,
         };
 
+        const startsBefore = playerStarts;
         trigger('closePanel', { action: 'closePanel' });
         if (await matchNode(playItem)) {
             updateStatus(index);
         } else {
             recordUserClickData('playBackError', '', sdkRecordId(recording.id));
-            trigger('openPanel', { action: 'openPanel' });
+            // The panel stays closed if the recording was left or the player started meanwhile.
+            if (
+                readOpenRecording(recording.id) &&
+                startsBefore === playerStarts
+            ) {
+                trigger('openPanel', { action: 'openPanel' });
+            }
         }
     };
 
