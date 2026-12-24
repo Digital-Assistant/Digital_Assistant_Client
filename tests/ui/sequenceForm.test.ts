@@ -208,11 +208,10 @@ for (const [title, open] of forms) {
         await settle();
 
         assert.deepEqual(labelValues(), ['**** route', '**** way']);
-        // Today only the name shows the warning: the change of the alias that follows its check writes
-        // the alias as it was before the check, so its profanity mark is lost.
+        // The name and the alias show the warning.
         assert.equal(
             screen.getAllByText(translate('profanityDetected')).length,
-            1,
+            2,
         );
     });
 
@@ -593,4 +592,279 @@ test("label editor: the status list is not asked for on someone else's recording
 
     assert.ok(calls.getUserId, 'the user is known');
     assert.equal(calls.fetchStatuses, undefined);
+});
+
+// ── checks that answer late, and a clean start ─────────────────────────────
+
+type CheckAnswer = Awaited<ReturnType<typeof cleanDarn>>;
+
+/** The next name check waits for `resolve`; the ones after it answer at once. */
+function holdNextCheck() {
+    const held = Promise.withResolvers<CheckAnswer>();
+    let isHeld = false;
+    impl.validateStepNameWithProfanity = (name: string) => {
+        if (isHeld) return cleanDarn(name);
+        isHeld = true;
+        return held.promise;
+    };
+    return {
+        answer: async (text: string) => {
+            held.resolve(await cleanDarn(text));
+            await settle();
+        },
+    };
+}
+
+/** Adds aliases with these texts, without leaving the last one. */
+async function addAliases(user: User, texts: string[]) {
+    for (const text of texts) {
+        await user.click(screen.getByRole('button', { name: 'Add Alias' }));
+        if (text) await user.type(labelInputs().at(-1) as Element, text);
+    }
+}
+
+test('recording screen: a second click on Save during the name check does not save twice', async () => {
+    const user = setup();
+    await openNaming(user);
+    await user.type(labelInputs()[0], 'Buy');
+    await user.tab();
+    await settle();
+    const check = holdNextCheck();
+
+    mock.timers.enable({ apis: ['setTimeout'] });
+    const save = screen.getByRole('button', { name: 'save' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    await check.answer('Buy');
+
+    assert.equal(calls.finalSaveSequence.length, 1);
+    await finishSave();
+});
+
+test('recording screen: Save works again after a save that was stopped', async () => {
+    const user = setup();
+    impl.validateStepNameWithProfanity = checkIsDown;
+    await openNaming(user);
+    await user.type(labelInputs()[0], 'Buy');
+    await clickSave(user);
+    await settle();
+    assert.equal('finalSaveSequence' in calls, false);
+    boundary.resetBoundary();
+
+    await saveOnFakeClock();
+
+    assert.equal(calls.finalSaveSequence.length, 1);
+    await finishSave();
+});
+
+for (const [title, open] of forms) {
+    test(`${title}: a name that the profanity check leaves empty is not saved`, async () => {
+        const user = setup();
+        impl.validateStepNameWithProfanity = async (name: string) => ({
+            success: true,
+            data: {
+                hasProfanity: name === 'darn',
+                cleanedValue: name === 'darn' ? '' : name,
+            },
+        });
+        await open(user, { config: withProfanityCheck() });
+        await user.clear(labelInputs()[0]);
+        await user.type(labelInputs()[0], 'darn');
+        await user.tab();
+        await settle();
+
+        await clickSave(user);
+
+        assert.ok(await screen.findByText('Step name cannot be empty'));
+        assert.equal(inputErrorCount(), 1);
+        assert.equal(calls.finalSaveSequence, undefined);
+        assert.equal(calls.updateRecording, undefined);
+    });
+
+    test(`${title}: a late check leaves a name that the user changed since`, async () => {
+        const user = setup();
+        await open(user, { config: withProfanityCheck() });
+        const check = holdNextCheck();
+        await user.clear(labelInputs()[0]);
+        await user.type(labelInputs()[0], 'darn');
+        await user.tab();
+        await user.type(labelInputs()[0], ' route');
+
+        await check.answer('darn');
+
+        assert.deepEqual(labelValues(), ['darn route']);
+    });
+
+    for (const [what, act_, expected] of [
+        [
+            'changed',
+            (user: User) => user.type(labelInputs()[1], ' two'),
+            ['darn two', 'Buy'],
+        ],
+        [
+            'removed',
+            (user: User) =>
+                user.click(
+                    screen.getByRole('button', { name: 'Remove alias 1' }),
+                ),
+            ['Buy'],
+        ],
+    ] as const) {
+        test(`${title}: a late check leaves an alias that was ${what} since`, async () => {
+            const user = setup();
+            await open(user, { config: withProfanityCheck() });
+            await addAliases(user, ['Buy', 'darn']);
+            // Put the alias to check first, then the other one.
+            await user.click(
+                screen.getByRole('button', { name: 'Remove alias 1' }),
+            );
+            await addAliases(user, ['Buy']);
+            await user.click(labelInputs()[1]);
+            const check = holdNextCheck();
+            await user.tab();
+            await act_(user);
+
+            await check.answer('darn');
+
+            assert.deepEqual(labelValues().slice(1), expected);
+        });
+    }
+
+    test(`${title}: a late check finds its alias after an alias before it is removed, and keeps an added one`, async () => {
+        const user = setup();
+        await open(user, { config: withProfanityCheck() });
+        await addAliases(user, ['Buy', 'darn']);
+        const check = holdNextCheck();
+        await user.tab();
+        await user.click(
+            screen.getByRole('button', { name: 'Remove alias 1' }),
+        );
+        await addAliases(user, ['Pay']);
+
+        await check.answer('darn');
+
+        assert.deepEqual(labelValues().slice(1), ['****', 'Pay']);
+    });
+
+    test(`${title}: the error of an alias moves with it when an alias before it is removed`, async () => {
+        const user = setup();
+        await open(user);
+        await addAliases(user, ['Buy', 'Pay', 'Go']);
+        await user.clear(labelInputs()[2]);
+        const redAliases = () =>
+            labelInputs()
+                .slice(1)
+                .map((input) => input.className.includes('border-red-500'));
+        assert.deepEqual(redAliases(), [false, true, false]);
+
+        await user.click(
+            screen.getByRole('button', { name: 'Remove alias 1' }),
+        );
+
+        assert.deepEqual(redAliases(), [true, false]);
+        assert.equal(inputErrorCount(), 1);
+    });
+}
+
+test('label editor: a late check does not clear the error of a stopped save', async () => {
+    const user = setup();
+    await openEditor(user, { config: withProfanityCheck() });
+    const check = holdNextCheck();
+    const longName = 'a'.repeat(101);
+    await user.clear(labelInputs()[0]);
+    await user.paste(longName);
+    await user.tab();
+    await clickSave(user);
+    await settle();
+    assert.equal(inputErrorCount(), 1);
+
+    await check.answer(longName);
+
+    assert.equal(inputErrorCount(), 1);
+    assert.equal(calls.updateRecording, undefined);
+});
+
+const reopen = async (user: User) => {
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Edit labels' }));
+};
+
+test('label editor: opening again drops the permissions and the delay of a cancelled edit', async () => {
+    const user = setup();
+    await openEditor(user);
+    const toggle = () =>
+        user.click(
+            screen.getByRole('button', {
+                name: translate('enableDelayTimeText'),
+            }),
+        );
+    const delay = () =>
+        screen.getByPlaceholderText(
+            translate('delayTimePlaceHolder'),
+        ) as HTMLInputElement;
+    await user.click(screen.getByRole('checkbox', { name: 'hidden' }));
+    await toggle();
+    fireEvent.change(delay(), { target: { value: '5' } });
+
+    await reopen(user);
+
+    assert.equal(isTicked('hidden'), false);
+    await toggle();
+    assert.equal(delay().value, '1');
+});
+
+test('label editor: opening again drops the old errors, warnings and save message', async (t) => {
+    const user = setup();
+    t.mock.method(console, 'error', () => {});
+    impl.validateStepNameWithProfanity = cleanDarn;
+    impl.updateRecording = async () => {
+        throw new Error('backend down');
+    };
+    await openEditor(user, { config: withProfanityCheck() });
+    await addAliases(user, ['Buy']);
+    await user.clear(labelInputs()[1]);
+    await user.clear(labelInputs()[0]);
+    await user.type(labelInputs()[0], 'darn route');
+    await user.tab();
+    await settle();
+    await clickSave(user);
+    const failed = 'Some steps failed to save previously. Please retry.';
+    assert.ok(await screen.findByText(failed));
+    assert.equal(inputErrorCount(), 1);
+
+    await reopen(user);
+
+    assert.equal(screen.queryAllByText(failed).length, 0);
+    assert.equal(
+        screen.queryAllByText(translate('profanityDetected')).length,
+        0,
+    );
+    await addAliases(user, ['']);
+    assert.equal(inputErrorCount(), 0);
+});
+
+test('recording screen: a save that succeeds clears the message of the failed one', async (t) => {
+    const user = setup();
+    t.mock.method(console, 'error', () => {});
+    impl.finalSaveSequence = async () => {
+        throw new Error('backend down');
+    };
+    await openNaming(user);
+    await user.type(labelInputs()[0], 'Buy');
+    await clickSave(user);
+    assert.ok(
+        await screen.findByText(
+            'Some steps failed to save previously. Please retry.',
+        ),
+    );
+    boundary.resetBoundary();
+
+    await saveOnFakeClock();
+
+    assert.equal(
+        screen.queryAllByText('Some steps failed to save. Please try again.')
+            .length,
+        0,
+    );
+    await finishSave();
 });

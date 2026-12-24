@@ -10,7 +10,7 @@
  * No custom save logic is written here.
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
     getObjData,
     StorageUtil,
@@ -144,7 +144,17 @@ export function RecordingScreen({
     };
 
     // ── Submit recording (core SDK calls only) ─────────────────────────────────
+    // Save stays clickable while the name is checked; a second click must not save twice.
+    const isSubmittingRef = useRef(false);
     const submitRecording = async () => {
+        if (isSubmittingRef.current) return;
+        isSubmittingRef.current = true;
+        await saveRecording().finally(() => {
+            isSubmittingRef.current = false;
+        });
+    };
+
+    const saveRecording = async () => {
         const savedName = await form.checkNameForSave();
         if (savedName === null) return;
 
@@ -171,6 +181,7 @@ export function RecordingScreen({
             );
 
             if (instance) {
+                form.setSavingError(false);
                 setSavedClickedDataPercent(100);
                 addNotification(
                     translate('savedSequence'),

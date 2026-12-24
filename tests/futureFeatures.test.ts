@@ -62,6 +62,10 @@ test('future features: every entry has a known status and a summary', () => {
     }
 });
 
+test('future features: the instant status save is listed as dormant', () => {
+    assert.equal(FUTURE_FEATURES.instantStatusSave.status, 'dormant');
+});
+
 test('future features: the compat entries state their end date (PK15)', () => {
     for (const id of ['legacySession', 'loginWithBrowser'] as const) {
         assert.equal(FUTURE_FEATURES[id].status, 'compat');
