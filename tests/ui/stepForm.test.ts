@@ -76,15 +76,17 @@ const firstStep = (meta: Record<string, unknown> = {}) =>
 const secondStep = (meta: Record<string, unknown> = {}) =>
     makeNode({ id: 2, label: 'Pay', meta });
 
+type FormProps = React.ComponentProps<typeof StepForm>;
+
 /** Renders the form; `update` renders it again with other props, as its parent does. */
-function renderForm(props: Record<string, any> = {}) {
+function renderForm(props: Partial<FormProps> = {}) {
     const handlers = {
         onCancel: mock.fn(),
         onSave: mock.fn(),
         onValidate: mock.fn(),
         storeRecording: mock.fn(),
     };
-    let current: Record<string, any> = {
+    let current: FormProps = {
         mode: 'editing',
         stepNumber: 1,
         title: 'Open the cart',
@@ -95,14 +97,9 @@ function renderForm(props: Record<string, any> = {}) {
         ...props,
     };
     const element = () =>
-        h(
-            React.Fragment,
-            null,
-            h(Toaster),
-            h(StepForm, current as React.ComponentProps<typeof StepForm>),
-        );
+        h(React.Fragment, null, h(Toaster), h(StepForm, current));
     const { rerender } = render(element());
-    const update = (next: Record<string, any>) => {
+    const update = (next: Partial<FormProps>) => {
         current = { ...current, ...next };
         rerender(element());
     };
@@ -126,9 +123,14 @@ const drafts = () =>
 const validations = () =>
     core.dispatched.filter((a) => a.type === VALIDATION).length;
 const lastDraftMeta = () => JSON.parse(drafts().at(-1).objectdata).meta;
-const storedMeta = (storeRecording: any, index = 0) =>
-    JSON.parse(storeRecording.mock.calls.at(-1).arguments[0][index].objectdata)
-        .meta;
+type Handler = ReturnType<typeof renderForm>['storeRecording'];
+
+/** The metadata of a step in the last `storeRecording` call. */
+const storedMeta = (storeRecording: Handler, index = 0) => {
+    const steps: unknown = storeRecording.mock.calls.at(-1)?.arguments.at(0);
+    assert.ok(Array.isArray(steps), 'the steps were stored');
+    return JSON.parse(steps[index].objectdata).meta;
+};
 
 const typeSelect = () => screen.getByLabelText('Type') as HTMLSelectElement;
 const optionTexts = () =>
@@ -143,8 +145,8 @@ const tooltipField = () =>
     ) as HTMLInputElement | null;
 const isTicked = (name: string) =>
     !!screen.getByRole('button', { name }).querySelector('svg');
-const validatedWith = (onValidate: any) =>
-    onValidate.mock.calls.at(-1).arguments[0];
+const validatedWith = (onValidate: Handler) =>
+    onValidate.mock.calls.at(-1)?.arguments[0];
 
 // ── what the form shows for a step ─────────────────────────────────────────
 
@@ -376,9 +378,8 @@ test('StepForm (editing): a change writes the step with all fields of the form a
     await user.type(delayField(), '4');
 
     assert.equal(drafts().length, 1);
-    const { objectdata, ...draft } = drafts()[0];
-    const { objectdata: _before, ...expected } = step;
-    assert.deepEqual(draft, expected);
+    const { objectdata } = drafts()[0];
+    assert.deepEqual(drafts()[0], { ...step, objectdata });
     assert.deepEqual(JSON.parse(objectdata), {
         meta: {
             displayText: 'Open the cart',
@@ -416,6 +417,56 @@ test('StepForm (editing): name, boxes, delay and AI inputs each write the draft'
     await user.type(screen.getByLabelText('AI input description'), 'B');
     assert.equal(lastDraftMeta().inputTypeDescription, 'B');
     assert.equal(drafts().length, 6, 'one draft for each change');
+});
+
+test('StepForm (editing): a change made as soon as a step is shown writes the draft of that step', async () => {
+    const user = setup();
+    // No time passes on this clock between showing a step and changing it.
+    mock.timers.enable({ apis: ['Date'] });
+    const { update } = renderForm({ recordData: [firstStep(), secondStep()] });
+
+    await user.click(screen.getByRole('button', { name: 'Skip during play' }));
+    assert.equal(drafts().length, 1);
+    assert.equal(drafts()[0].id, 1);
+
+    update({ stepIndex: 1, stepNumber: 2 });
+    await user.click(screen.getByRole('button', { name: 'Skip during play' }));
+    assert.equal(drafts().length, 2);
+    assert.equal(drafts()[1].id, 2);
+    assert.equal(drafts()[1].clickednodename, 'Pay');
+    assert.equal(lastDraftMeta().skipDuringPlay, true);
+});
+
+test('StepForm (recording): a name check that answers after the form moved on leaves the next step alone', async () => {
+    const user = setup();
+    let answer = () => {};
+    impl.validateStepNameWithProfanity = () =>
+        new Promise((resolve) => {
+            answer = () =>
+                resolve({
+                    success: true,
+                    data: { hasProfanity: true, cleanedValue: '**** cart' },
+                });
+        });
+    const { update, storeRecording } = renderForm({
+        mode: 'recording',
+        onValidate: undefined,
+        recordData: [firstStep(), secondStep()],
+        config: makeConfig({ enableEditClickedName: true }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    update({ stepIndex: 1, stepNumber: 2 });
+    await act(async () => answer());
+
+    assert.ok(screen.getByText('Pay'), 'the next step keeps its name');
+    assert.equal(
+        storedMeta(storeRecording, 0).displayText,
+        '**** cart',
+        'the cleaned name goes to the step it was checked for',
+    );
+    assert.equal(storedMeta(storeRecording, 1).displayText, 'Pay');
 });
 
 test('StepForm (recording): a change writes no draft', async () => {

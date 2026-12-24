@@ -27,13 +27,16 @@ The content scripts, the background worker and the options page are declared in
 ## Panel code
 
 `src/components/` holds the React components of the panel. `src/features/<feature>/` holds the logic and the types that
-the components of one feature share, without markup:
+the components of one feature share, and the views that only that feature uses:
 
 - `src/features/sequence/` is the recording of a sequence. `recording.ts` has the shapes of a recording, its steps and
   its save data. `useSequenceForm.ts` is the form of the name, the aliases, the permissions, the status and the replay
   delay. `RecordingScreen` (a new recording) and `RecordingDetail` (the label editor of an opened recording) use it and
   pass its `fields` to `FinalSaveScreen`; each point where the two screens differ is a named option of the hook. The
-  screens make the save call themselves.
+  screens make the save call themselves. `useStepEditor.ts` is the form of one step: its fields, loaded again only when
+  the step (place and id) changes, its actions and, while a step is edited, the draft that it writes to the SDK.
+  `src/components/StepForm.tsx` gives it its props and chooses between `RecordingStepView.tsx` (while recording) and
+  `EditingStepView.tsx` (a step of an opened recording), which share the card in `StepCard.tsx`.
 - `src/features/playback/` is the playing and rating of an opened recording, for `RecordingDetail`. `usePlayback.ts` has
   the play state, the SDK events that change it (`BackToSearchResults`, `PausePlay`, `ContinuePlay` and playback
   completed) and the actions: play, pause, restart, play one step and reset of the step statuses. `useVote.ts` has the
