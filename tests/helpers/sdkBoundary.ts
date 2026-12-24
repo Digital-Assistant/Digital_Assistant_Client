@@ -69,6 +69,8 @@ export const defaults: Record<string, AnyFn> = {
     fetchRecord: async () => null,
     startRecording: async () => undefined,
     cancelRecording: () => undefined,
+    // The element types of the step form: the SDK's own list, unless a test replaces it.
+    fetchHtmlFormElements: () => real.fetchHtmlFormElements(),
     errorLog: () => undefined,
     // The content script (src/ExtensionSDK.ts) asks the SDK which browser and screen it runs on.
     checkBrowser: () => ({
@@ -116,6 +118,7 @@ export const startRecording = double('startRecording');
 export const cancelRecording = double('cancelRecording');
 export const checkBrowser = double('checkBrowser');
 export const checkScreenSize = double('checkScreenSize');
+export const fetchHtmlFormElements = double('fetchHtmlFormElements');
 
 // The error logger posts to the backend; here it only records.
 export const UDAErrorLogger = {
