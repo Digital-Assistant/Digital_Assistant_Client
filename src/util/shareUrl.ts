@@ -7,9 +7,9 @@ export const buildShareUrl = (
 ): string => {
     return safeExecute(
         () => {
+            const id = String(recordingId ?? '').trim();
             if (
-                typeof recordingId !== 'string' ||
-                !recordingId.trim() ||
+                !id ||
                 typeof href !== 'string' ||
                 !href ||
                 typeof paramName !== 'string' ||
@@ -18,7 +18,7 @@ export const buildShareUrl = (
                 return '';
             }
             const url = new URL(href);
-            url.searchParams.set(paramName, recordingId);
+            url.searchParams.set(paramName, id);
             return url.toString();
         },
         '',

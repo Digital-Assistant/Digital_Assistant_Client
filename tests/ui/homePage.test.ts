@@ -304,6 +304,38 @@ test('HomePageUser: typing a search and pressing Enter searches for the keyword'
     );
 });
 
+test('HomePageUser: the link that a card shares opens that recording', async (t) => {
+    const user = setup();
+    signIn();
+    // The Server's ids are numbers.
+    const recording = makeRecording({ id: 9, names: ['Checkout flow'] });
+    impl.fetchSearchResults = async () => [recording];
+    impl.fetchRecord = async () => recording;
+    renderHome();
+    await openPanel();
+
+    await user.click(
+        await screen.findByRole('button', { name: 'Share Checkout flow' }),
+    );
+    const link = new URL(window.location.href);
+    link.searchParams.set(CONFIG.UDA_URL_Param, '9');
+    assert.ok(screen.getByText(link.toString()));
+    assert.ok(!('fetchRecord' in calls), 'nothing is opened yet');
+    cleanup();
+
+    const before = window.location.href;
+    t.after(() => window.history.replaceState(null, '', before));
+    window.history.replaceState(null, '', link);
+    renderHome();
+    await openPanel();
+
+    assert.ok(await screen.findByRole('heading', { name: 'Steps' }));
+    assert.deepEqual(
+        calls.fetchRecord?.map(([request]) => request.id),
+        ['9'],
+    );
+});
+
 test('HomePageUser: opening a recording shows its detail and Go back returns to the list', async () => {
     const user = setup();
     signIn();
