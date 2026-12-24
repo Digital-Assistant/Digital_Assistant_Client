@@ -7,7 +7,7 @@
  */
 
 /** The longest time that a task holds the queue. */
-export const TASK_TIME_LIMIT_MS = 30_000;
+const TASK_TIME_LIMIT_MS = 30_000;
 
 export interface QueueTask {
     /** Aborts when the task is given up: check it before each write and each new SDK call. */

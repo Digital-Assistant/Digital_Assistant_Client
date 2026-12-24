@@ -33,12 +33,17 @@ earlier one, never the reverse; the entry file comes last):
 | File | Holds |
 | --- | --- |
 | `environment.ts` | The TEST or PROD choice, the applied build config, the toolbar badge and the notice to the tabs |
-| `session.ts` | The held session, the Keycloak session and access token, the Chrome identity session and sign-out |
-| `signIn.ts` | The Sign-in button: which flow runs and which message code the tab gets |
-| `router.ts` | The message types, the `Map` of handlers and the `runtime.onMessage` listener |
+| `session.ts` | The setup of a task, the held sessions, the Keycloak session and access token, the Chrome identity session, sign-out and the move of the keys of earlier versions |
+| `signIn.ts` | The Sign-in button: which flow runs, the two halves around the sign-in window and which message code the tab gets |
+| `router.ts` | The message types, the `Map` of handlers, the listeners, the startup call and all work that goes into the queue |
+| `queue.ts` | The one queue and the time limit of a task. It imports no other part, and only `router.ts` imports it |
 
 The parts share state through functions. They are imported before the body of the entry file runs, so none of them
 does storage, message or environment work while it loads.
+
+All work runs in the queue, one task at a time, for TEST and PROD together: the SDK holds one config and one token
+for the whole worker. A task first sets up the environment of its message. The session and the tokens are stored for
+each environment. The sign-in window is open between two tasks ([ADR 0009](../adr/0009-state-ownership.md)).
 
 ## Panel code
 

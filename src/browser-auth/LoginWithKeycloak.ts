@@ -64,7 +64,7 @@ export const LEGACY_TOKENS_KEY = 'udanKeycloakTokens';
 export const keycloakTokensKey = (environment: Environment) =>
     `${LEGACY_TOKENS_KEY}-${environment}`;
 /** A Keycloak call that takes longer is aborted. */
-export const KEYCLOAK_TIME_LIMIT_MS = 15_000;
+const KEYCLOAK_TIME_LIMIT_MS = 15_000;
 const SCOPE = 'openid offline_access';
 /** Refresh this long before the access token expires. */
 const RENEW_BEFORE_MS = 60_000;

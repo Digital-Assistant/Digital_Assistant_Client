@@ -15,7 +15,7 @@ register('./tsx-loader.mjs', import.meta.url);
 
 export type Env = 'TEST' | 'PROD';
 
-export const API: Record<Env, string> = {
+const API: Record<Env, string> = {
     TEST: 'https://test.example.invalid/api',
     PROD: 'https://prod.example.invalid/api',
 };
@@ -23,7 +23,7 @@ export const KEYCLOAK: Record<Env, string> = {
     TEST: 'https://kc-test.example.invalid',
     PROD: 'https://kc-prod.example.invalid',
 };
-export const ownerFor = (environment: Env) =>
+const ownerFor = (environment: Env) =>
     `${KEYCLOAK[environment]}/realms/UDAN udan-public`;
 
 process.env.baseProdURL = API.PROD;
@@ -84,7 +84,7 @@ export const keycloakRequests: KeycloakRequest[] = [];
 let nonce = '';
 
 /** A successful answer of the token endpoint of `environment`. */
-export const tokenAnswer = (environment: Env) =>
+const tokenAnswer = (environment: Env) =>
     new Response(
         JSON.stringify({
             access_token: accessToken(environment, 'new'),
