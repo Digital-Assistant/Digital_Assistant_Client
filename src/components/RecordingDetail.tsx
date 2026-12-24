@@ -105,6 +105,8 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     const [advBtnShow, setAdvBtnShow] = useState(false);
     const [tmpPermissionsObj, setTmpPermissionsObj] = useState<any>({});
     const [statusOptions, setStatusOptions] = useState<any[]>([]);
+    // The name the label editor opened with, to tell whether the user changed it.
+    const editorStartNameRef = useRef('');
 
     // SDK State
     const [sdkState, setSdkState] = useState(
@@ -694,25 +696,23 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
     const startEditing = () => {
         const allLabels = getAllLabels();
-        if (allLabels.length > 0) {
-            setName(allLabels[0].label);
-            setLabels(allLabels.slice(1));
-        } else {
-            setName(getDisplayName());
-            setLabels([]);
-        }
+        const startName =
+            allLabels.length > 0 ? allLabels[0].label : getDisplayName();
+        editorStartNameRef.current = startName;
+        setName(startName);
+        setLabels(allLabels.slice(1));
+        setInputError((e: Record<string, unknown>) => ({ ...e, name: false }));
 
         if (selectedRecordingDetails?.additionalParams) {
             setTmpPermissionsObj({
                 ...selectedRecordingDetails.additionalParams,
             });
-            if (selectedRecordingDetails.additionalParams.slowPlaybackTime) {
-                setSlowPlayback(true);
-                setDelayPlaybackTime(
-                    selectedRecordingDetails.additionalParams.slowPlaybackTime,
-                );
-            }
         }
+        // The switch follows the recording on each opening: a delay of 0, or none, opens it off.
+        const storedDelay =
+            selectedRecordingDetails?.additionalParams?.slowPlaybackTime;
+        setSlowPlayback(!!storedDelay);
+        if (storedDelay) setDelayPlaybackTime(storedDelay);
 
         setIsEditingLabels(true);
         setEditRecording(true);
@@ -806,9 +806,10 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     const handlePermissions = (key: string, value: any) => {
         setTmpPermissionsObj((prev: any) => {
             const updated = { ...prev };
-            // Toggle logic: if truthy, set to false; otherwise set to the provided value (which should be truthy)
+            // A permission that is turned off is saved as `false`: the Server merges `additionalParams`
+            // and never removes a key, and it cannot store `null`.
             if (updated[key]) {
-                delete updated[key];
+                updated[key] = false;
             } else {
                 updated[key] = value || true;
             }
@@ -839,6 +840,25 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                 name,
                 config?.enableProfanity,
             );
+            // An empty name stops the save. A name above 100 characters stops it only when the user
+            // changed it here, so the permissions of a recording with a long name stay editable. The
+            // profanity check on blur trims the name, which is not a change.
+            const startName = editorStartNameRef.current;
+            const isNameChanged =
+                name !== startName && name !== startName.trim();
+            if (!name.trim() || (name.length > 100 && isNameChanged)) {
+                setInputError((e: Record<string, unknown>) => ({
+                    ...e,
+                    name: true,
+                }));
+                addNotification(
+                    'Validation Error',
+                    result.error || 'Sequence name is invalid.',
+                    'error',
+                );
+                return;
+            }
+
             let processedName = name;
             if (result.success && result.data?.hasProfanity) {
                 processedName = result.data.cleanedValue;
@@ -855,8 +875,16 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
             // 3. Merge additional params (permissions + slow playback)
             const mergedParams = { ...tmpPermissionsObj };
+            const storedDelay =
+                selectedRecordingDetails.additionalParams?.slowPlaybackTime;
             if (config?.enableSlowReplay && slowPlayback) {
                 mergedParams.slowPlaybackTime = delayPlaybackTime;
+            } else if (storedDelay !== undefined && storedDelay !== null) {
+                // The Server never removes a key, so switching the delay off saves 0. Without the
+                // control the stored delay stays.
+                mergedParams.slowPlaybackTime = config?.enableSlowReplay
+                    ? 0
+                    : storedDelay;
             } else {
                 delete mergedParams.slowPlaybackTime;
             }
