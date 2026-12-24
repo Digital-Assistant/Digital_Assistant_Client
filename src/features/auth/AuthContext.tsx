@@ -63,7 +63,7 @@ function sessionConfigSignature(): string {
 }
 
 /**
- * The `UDAAlertMessageData` codes that carry a message for the user, from the worker (Background.ts) or the
+ * The `UDAAlertMessageData` codes that carry a message for the user, from the worker (src/worker/) or the
  * content script (ExtensionSDK.ts, when the worker cannot answer). "login" only means "not signed in".
  */
 const AUTH_MESSAGES: Record<string, string> = {

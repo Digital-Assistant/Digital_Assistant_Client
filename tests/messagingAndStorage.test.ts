@@ -379,7 +379,7 @@ test('Background UDARenewAccessToken & UDASignIn errors: sends session-expired, 
     assert.equal(unknownRes.success, true);
 });
 
-// One test for each worker action (the handler map in Background.ts).
+// One test for each worker action (the handler map in worker/router.ts).
 interface SentTabMessage {
     action?: string;
     data?: string;
@@ -626,13 +626,21 @@ test('Background: an unknown action answers { success: true } and an inherited n
 test('Background logs: no console call prints a token, session key, user id, email or the session object', async () => {
     // `generateNewToken` only runs in a build that carries the client secret, which no test build has,
     // so the check reads the source: each console call's arguments must not name those values.
-    const { readFileSync } = await import('node:fs');
-    const source = readFileSync(
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const workerDir = new URL('../src/worker/', import.meta.url);
+    const files = [
         new URL('../src/Background.ts', import.meta.url),
-        'utf8',
+        ...readdirSync(workerDir, { recursive: true, encoding: 'utf8' })
+            .filter((name) => name.endsWith('.ts'))
+            .map((name) => new URL(name, workerDir)),
+    ];
+    // file by file, so that no match runs from one file into the next
+    const calls = files.flatMap(
+        (file) =>
+            readFileSync(file, 'utf8').match(
+                /console\.(?:log|info|debug|warn|error)\([^;]*\);/g,
+            ) ?? [],
     );
-    const calls =
-        source.match(/console\.(?:log|info|debug|warn|error)\([^;]*\);/g) ?? [];
     assert.ok(
         calls.length > 0,
         'the worker still logs its non-secret messages',

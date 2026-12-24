@@ -1009,7 +1009,7 @@ try {
     const manifestVersion = await worker.evaluate(
         () => chrome.runtime.getManifest().version,
     );
-    // The worker applies the build config once it has chosen TEST or PROD (Background.ts).
+    // The worker applies the build config once it has chosen TEST or PROD (src/worker/environment.ts).
     const cfg = await waitFor(
         () =>
             worker.evaluate(() => {
