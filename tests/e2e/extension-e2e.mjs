@@ -720,14 +720,15 @@ try {
         assert.ok(logoutReq);
         const tokensRemaining = await worker.evaluate(async () =>
             Boolean(
-                (await chrome.storage.local.get('udanKeycloakTokens'))
-                    .udanKeycloakTokens,
+                (await chrome.storage.local.get('udanKeycloakTokens-TEST'))[
+                    'udanKeycloakTokens-TEST'
+                ],
             ),
         );
         assert.equal(
             tokensRemaining,
             false,
-            'udanKeycloakTokens must be cleared after sign-out',
+            'udanKeycloakTokens-TEST must be cleared after sign-out',
         );
         assert.equal(
             webErrors.length,

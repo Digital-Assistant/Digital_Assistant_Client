@@ -3,10 +3,14 @@
  * client, through the browser's web-auth-flow window. No client secret anywhere.
  *
  * - The refresh token (an offline token: `offline_access`, so a sign-in lasts weeks) stays in
- *   the worker: chrome.storage.local, key STORAGE_KEY. Only the short-lived access token
- *   leaves it (to the SDK in the worker and to the panel), never the refresh or id token.
+ *   the worker: chrome.storage.local, one key for each environment (`keycloakTokensKey`). Only
+ *   the short-lived access token leaves it (to the SDK in the worker and to the panel), never
+ *   the refresh or id token.
  * - Silent first: `interactive: false` with `prompt=none`; a window opens only when the caller
- *   allows it (a user action).
+ *   allows it (a user action). `signInWithKeycloak` stores nothing: the caller saves the tokens
+ *   with `saveKeycloakTokens`.
+ * - Each Keycloak call (token, logout) is aborted after KEYCLOAK_TIME_LIMIT_MS.
+ * - The functions that write take an optional abort signal and write nothing once it aborted.
  * - Browser-neutral: only `identity.launchWebAuthFlow` / `identity.getRedirectURL` through
  *   getBrowserVar(). Firefox has both, but is not supported yet (no gecko id; README).
  *
@@ -16,7 +20,12 @@
 
 import { getBrowserVar } from '@udan/digital-assistant-sdk';
 
+import type { Environment } from '../config/runtimeEnvironment';
+import { sharedAttempt } from '../util/sharedAttempt';
+
 export interface KeycloakSettings {
+    /** The environment of these settings: it chooses the storage key of the tokens. */
+    environment: Environment;
     /** Keycloak base URL, without /realms. */
     baseUrl: string;
     realm: string;
@@ -50,7 +59,13 @@ export class KeycloakAuthError extends Error {
     }
 }
 
-const STORAGE_KEY = 'udanKeycloakTokens';
+/** The key of earlier versions, one for both environments; the worker moves it. */
+export const LEGACY_TOKENS_KEY = 'udanKeycloakTokens';
+/** chrome.storage.local key of the tokens of one environment. */
+export const keycloakTokensKey = (environment: Environment) =>
+    `${LEGACY_TOKENS_KEY}-${environment}`;
+/** A Keycloak call that takes longer is aborted. */
+const KEYCLOAK_TIME_LIMIT_MS = 15_000;
 const SCOPE = 'openid offline_access';
 /** Refresh this long before the access token expires. */
 const RENEW_BEFORE_MS = 60_000;
@@ -63,11 +78,15 @@ const NEEDS_INTERACTION = new Set([
     'launch',
 ]);
 
+const dueForRenewal = (tokens: KeycloakTokens) =>
+    tokens.expiresAt - RENEW_BEFORE_MS <= Date.now();
+
 const issuer = (s: KeycloakSettings) =>
     `${s.baseUrl.replace(/\/+$/, '')}/realms/${encodeURIComponent(s.realm)}`;
 const endpoint = (s: KeycloakSettings, name: 'auth' | 'token' | 'logout') =>
     `${issuer(s)}/protocol/openid-connect/${name}`;
-const ownerOf = (s: KeycloakSettings) => `${issuer(s)} ${s.clientId}`;
+/** Whose tokens these settings can use: the issuer and the client. */
+export const ownerOf = (s: KeycloakSettings) => `${issuer(s)} ${s.clientId}`;
 const browser = () => getBrowserVar() as any;
 
 // ---- PKCE and JWT helpers ------------------------------------------------------------------------
@@ -113,32 +132,77 @@ function jwtClaims(token: string | undefined): Record<string, any> {
 
 // ---- storage (worker only) -----------------------------------------------------------------------
 
-async function load(): Promise<KeycloakTokens | null> {
-    const stored = await browser().storage.local.get(STORAGE_KEY);
-    return stored?.[STORAGE_KEY] ?? null;
+async function load(environment: Environment): Promise<KeycloakTokens | null> {
+    const key = keycloakTokensKey(environment);
+    const stored = await browser().storage.local.get(key);
+    return stored?.[key] ?? null;
 }
 
-async function save(tokens: KeycloakTokens): Promise<void> {
-    await browser().storage.local.set({ [STORAGE_KEY]: tokens });
+export async function saveKeycloakTokens(
+    s: KeycloakSettings,
+    tokens: KeycloakTokens,
+    signal?: AbortSignal,
+): Promise<void> {
+    signal?.throwIfAborted();
+    await browser().storage.local.set({
+        [keycloakTokensKey(s.environment)]: tokens,
+    });
 }
 
-async function clear(): Promise<void> {
-    await browser().storage.local.remove(STORAGE_KEY);
+export async function clearKeycloakTokens(
+    environment: Environment,
+    signal?: AbortSignal,
+): Promise<void> {
+    signal?.throwIfAborted();
+    await browser().storage.local.remove(keycloakTokensKey(environment));
 }
 
 // ---- Keycloak calls ------------------------------------------------------------------------------
+
+/**
+ * One form POST to Keycloak. `read` takes what it needs from the answer; the request and the
+ * reading together get KEYCLOAK_TIME_LIMIT_MS. `setTimeout`, not `AbortSignal.timeout`: a test
+ * ticks a mock clock.
+ */
+async function keycloakPost<T>(
+    url: string,
+    form: Record<string, string>,
+    read: (res: Response) => Promise<T>,
+): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(
+        () => controller.abort(new Error('Keycloak request timeout')),
+        KEYCLOAK_TIME_LIMIT_MS,
+    );
+    try {
+        const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams(form),
+            signal: controller.signal,
+        });
+        const result = await read(res);
+        // `read` answers a broken body with a default: an aborted one is still an error
+        controller.signal.throwIfAborted();
+        return result;
+    } finally {
+        clearTimeout(timer);
+    }
+}
 
 async function tokenRequest(
     s: KeycloakSettings,
     form: Record<string, string>,
     previous?: KeycloakTokens,
 ): Promise<KeycloakTokens> {
-    const res = await fetch(endpoint(s, 'token'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ client_id: s.clientId, ...form }),
-    });
-    const body = await res.json().catch(() => ({}));
+    const { res, body } = await keycloakPost(
+        endpoint(s, 'token'),
+        { client_id: s.clientId, ...form },
+        async (answer) => ({
+            res: answer,
+            body: await answer.json().catch(() => ({})),
+        }),
+    );
     if (!res.ok || typeof body.access_token !== 'string') {
         throw new KeycloakAuthError(
             `Keycloak token request failed (${res.status} ${body.error || ''})`.trim(),
@@ -254,7 +318,7 @@ async function authorize(
 
 /**
  * Signs in: silently first, then, if `interactive` (a user action) and Keycloak needs a page, in a
- * window. Stores and returns the tokens.
+ * window. Returns the tokens and stores nothing (`saveKeycloakTokens`).
  */
 export async function signInWithKeycloak(
     s: KeycloakSettings,
@@ -272,64 +336,74 @@ export async function signInWithKeycloak(
             throw err;
         tokens = await authorize(s, true, loginHint);
     }
-    await save(tokens);
     return tokens;
 }
 
-let refreshing: Promise<KeycloakTokens | null> | null = null;
+async function refresh(
+    s: KeycloakSettings,
+    signal?: AbortSignal,
+): Promise<KeycloakTokens | null> {
+    const current = await load(s.environment);
+    if (!current || current.owner !== ownerOf(s)) return null;
+    if (
+        !current.refreshToken ||
+        (current.refreshExpiresAt && current.refreshExpiresAt <= Date.now())
+    ) {
+        await clearKeycloakTokens(s.environment, signal);
+        return null;
+    }
+    try {
+        const next = await tokenRequest(
+            s,
+            {
+                grant_type: 'refresh_token',
+                refresh_token: current.refreshToken,
+            },
+            current,
+        );
+        if (next.sub !== current.sub)
+            throw new KeycloakAuthError(
+                'refreshed token is for another user',
+                'sub',
+            );
+        await saveKeycloakTokens(s, next, signal);
+        return next;
+    } catch (err) {
+        // an OAuth error (invalid_grant, ...) or a wrong token ends the sign-in; a bare HTTP status
+        // (Keycloak down, proxy error) does not
+        if (err instanceof KeycloakAuthError && !err.code.startsWith('http_')) {
+            await clearKeycloakTokens(s.environment, signal);
+            return null;
+        }
+        throw err;
+    }
+}
 
 /**
- * Refreshes now (one call at a time). Null and the tokens are dropped when Keycloak refuses the
- * refresh token (expired, revoked, signed out elsewhere); network errors are thrown and keep them.
+ * Refreshes now. The callers of one environment and owner that wait together make one call and
+ * share its answer or its error (`sharedAttempt`), but not an access token that is due for renewal. Null and the tokens are dropped when Keycloak
+ * refuses the refresh token (expired, revoked, signed out elsewhere); network errors are thrown and
+ * keep them.
  */
 export function refreshKeycloakTokens(
     s: KeycloakSettings,
+    signal?: AbortSignal,
+    queuedAt?: number,
 ): Promise<KeycloakTokens | null> {
-    if (!refreshing) {
-        refreshing = (async () => {
-            const current = await load();
-            if (!current || current.owner !== ownerOf(s)) return null;
-            if (
-                !current.refreshToken ||
-                (current.refreshExpiresAt &&
-                    current.refreshExpiresAt <= Date.now())
-            ) {
-                await clear();
-                return null;
-            }
-            try {
-                const next = await tokenRequest(
-                    s,
-                    {
-                        grant_type: 'refresh_token',
-                        refresh_token: current.refreshToken,
-                    },
-                    current,
-                );
-                if (next.sub !== current.sub)
-                    throw new KeycloakAuthError(
-                        'refreshed token is for another user',
-                        'sub',
-                    );
-                await save(next);
-                return next;
-            } catch (err) {
-                // an OAuth error (invalid_grant, ...) or a wrong token ends the sign-in; a bare HTTP status
-                // (Keycloak down, proxy error) does not
-                if (
-                    err instanceof KeycloakAuthError &&
-                    !err.code.startsWith('http_')
-                ) {
-                    await clear();
-                    return null;
-                }
-                throw err;
-            }
-        })().finally(() => {
-            refreshing = null;
-        });
-    }
-    return refreshing;
+    return sharedAttempt(
+        `${s.environment} refresh ${ownerOf(s)}`,
+        { signal, queuedAt },
+        () => refresh(s, signal),
+        (tokens) => !tokens || !dueForRenewal(tokens),
+    );
+}
+
+/** The stored tokens of these settings as they are (maybe expired), or null. */
+export async function storedKeycloakTokens(
+    s: KeycloakSettings,
+): Promise<KeycloakTokens | null> {
+    const current = await load(s.environment);
+    return current?.owner === ownerOf(s) ? current : null;
 }
 
 /**
@@ -338,31 +412,34 @@ export function refreshKeycloakTokens(
  */
 export async function getKeycloakTokens(
     s: KeycloakSettings,
+    signal?: AbortSignal,
+    queuedAt?: number,
 ): Promise<KeycloakTokens | null> {
-    const current = await load();
-    if (!current || current.owner !== ownerOf(s)) return null;
-    if (current.expiresAt - RENEW_BEFORE_MS > Date.now()) return current;
-    return refreshKeycloakTokens(s);
+    const current = await storedKeycloakTokens(s);
+    if (!current) return null;
+    if (!dueForRenewal(current)) return current;
+    return refreshKeycloakTokens(s, signal, queuedAt);
 }
 
 /** Ends the Keycloak session (offline and browser session) and forgets the tokens. */
 export async function signOutOfKeycloak(
-    s: KeycloakSettings | null,
+    s: KeycloakSettings,
+    signal?: AbortSignal,
 ): Promise<void> {
-    const current = await load();
-    await clear();
-    if (!s || !current?.refreshToken || current.owner !== ownerOf(s)) return;
+    const current = await load(s.environment);
+    await clearKeycloakTokens(s.environment, signal);
+    if (!current?.refreshToken || current.owner !== ownerOf(s)) return;
+    signal?.throwIfAborted();
     try {
         // ends the offline session and the browser session it came from (Keycloak answers 204)
-        const res = await fetch(endpoint(s, 'logout'), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: new URLSearchParams({
-                client_id: s.clientId,
-                refresh_token: current.refreshToken,
-            }),
-        });
-        await res.text().catch(() => '');
+        const res = await keycloakPost(
+            endpoint(s, 'logout'),
+            { client_id: s.clientId, refresh_token: current.refreshToken },
+            async (answer) => {
+                await answer.text().catch(() => '');
+                return answer;
+            },
+        );
         if (!res.ok)
             console.warn(
                 `[UDA Keycloak] logout answered ${res.status}; the local tokens are gone anyway`,

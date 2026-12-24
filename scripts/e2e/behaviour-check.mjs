@@ -308,8 +308,9 @@ const authDrivers = {
             await this.install(worker);
             const stored = await worker.evaluate(async () =>
                 Boolean(
-                    (await chrome.storage.local.get('udanKeycloakTokens'))
-                        .udanKeycloakTokens,
+                    (await chrome.storage.local.get('udanKeycloakTokens-TEST'))[
+                        'udanKeycloakTokens-TEST'
+                    ],
                 ),
             );
             if (stored)
@@ -464,8 +465,9 @@ const authDrivers = {
             const again = await button.isEnabled().catch(() => false);
             const tokens = await worker.evaluate(async () =>
                 Boolean(
-                    (await chrome.storage.local.get('udanKeycloakTokens'))
-                        .udanKeycloakTokens,
+                    (await chrome.storage.local.get('udanKeycloakTokens-TEST'))[
+                        'udanKeycloakTokens-TEST'
+                    ],
                 ),
             );
             // worker error: the worker's next sign-in window answers on an address that is not the extension's
@@ -595,14 +597,14 @@ const authDrivers = {
             // refresh: age the stored access token, then let the panel ask the worker for a fresh one
             const before = tokenCalls();
             await worker.evaluate(async () => {
-                const { udanKeycloakTokens: t } =
-                    await chrome.storage.local.get('udanKeycloakTokens');
+                const { 'udanKeycloakTokens-TEST': t } =
+                    await chrome.storage.local.get('udanKeycloakTokens-TEST');
                 globalThis.__udaE2EOld = {
                     access: t.accessToken,
                     refresh: t.refreshToken,
                 };
                 await chrome.storage.local.set({
-                    udanKeycloakTokens: {
+                    'udanKeycloakTokens-TEST': {
                         ...t,
                         expiresAt: Date.now() - 6 * 60_000,
                     },
@@ -628,8 +630,8 @@ const authDrivers = {
                     }),
             );
             const refreshed = await worker.evaluate(async () => {
-                const { udanKeycloakTokens: t } =
-                    await chrome.storage.local.get('udanKeycloakTokens');
+                const { 'udanKeycloakTokens-TEST': t } =
+                    await chrome.storage.local.get('udanKeycloakTokens-TEST');
                 return {
                     changed: Boolean(
                         t && t.accessToken !== globalThis.__udaE2EOld.access,
@@ -657,8 +659,8 @@ const authDrivers = {
             });
             // sign-out: the panel's logout message; then the old refresh token must be refused
             await worker.evaluate(async () => {
-                const { udanKeycloakTokens: t } =
-                    await chrome.storage.local.get('udanKeycloakTokens');
+                const { 'udanKeycloakTokens-TEST': t } =
+                    await chrome.storage.local.get('udanKeycloakTokens-TEST');
                 globalThis.__udaE2EOld.refresh =
                     t?.refreshToken || globalThis.__udaE2EOld.refresh;
             });
@@ -683,7 +685,7 @@ const authDrivers = {
             const after = await worker.evaluate(
                 async ({ clientId, tokenEndpoint }) => {
                     const stored = await chrome.storage.local.get(null);
-                    const tokensGone = !stored.udanKeycloakTokens;
+                    const tokensGone = !stored['udanKeycloakTokens-TEST'];
                     const sessionGone = !Object.entries(stored).some(
                         ([, v]) =>
                             typeof v === 'object' &&
@@ -737,11 +739,11 @@ const authDrivers = {
                 .waitFor({ state: 'visible', timeout: STEP_MS })
                 .catch(() => {});
             await worker.evaluate(async () => {
-                const { udanKeycloakTokens: t } =
-                    await chrome.storage.local.get('udanKeycloakTokens');
+                const { 'udanKeycloakTokens-TEST': t } =
+                    await chrome.storage.local.get('udanKeycloakTokens-TEST');
                 if (t)
                     await chrome.storage.local.set({
-                        udanKeycloakTokens: {
+                        'udanKeycloakTokens-TEST': {
                             ...t,
                             refreshToken: 'revoked-by-the-behaviour-check',
                             expiresAt: Date.now() - 1_000,

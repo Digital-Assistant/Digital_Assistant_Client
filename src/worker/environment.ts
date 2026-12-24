@@ -2,7 +2,8 @@
  * Runtime environment (TEST or PROD) of the background worker: the build config that the worker's
  * SDK uses, the toolbar badge and the notice to the open tabs.
  *
- * First in the import order of `src/worker/`: it imports no other worker file.
+ * First in the import order of `src/worker/`: it imports no other worker file. It only chooses:
+ * `applyEnvironment` is called inside a queued task (`router.ts`), never from here.
  */
 import { AppConfig, getBrowserVar } from '@udan/digital-assistant-sdk';
 
@@ -41,11 +42,6 @@ export function applyEnvironment(environment: Environment) {
     applyBuildConfig(AppConfig, environment, { applied: appliedKeys });
 }
 
-/** The environment that is applied now; before the first apply, the extension's own. */
-export function currentEnvironment(): Environment {
-    return appliedEnvironment ?? ownChoice.environment;
-}
-
 async function refreshEnvironment(): Promise<EnvironmentChoice> {
     try {
         installType = (await anyBrowser.management.getSelf()).installType;
@@ -68,7 +64,6 @@ async function refreshEnvironment(): Promise<EnvironmentChoice> {
         );
     }
     ownChoice = chooseEnvironment(installType, override, tierStamp);
-    applyEnvironment(ownChoice.environment);
     updateBadge();
     return ownChoice;
 }
@@ -92,22 +87,25 @@ export function environmentInfo() {
     };
 }
 
-/** Startup: choose and apply the worker's own environment. */
+/** Startup: choose the worker's own environment. */
 export function startEnvironment() {
     environmentReady = refreshEnvironment();
 }
 
-/** Resolves when the latest choice of the environment is applied. */
+/** Resolves when the latest choice of the environment is made. */
 export function whenEnvironmentReady(): Promise<EnvironmentChoice> {
     return environmentReady;
 }
 
-/** `storage.onChanged`: the options page changed the override: re-apply, then tell the open tabs. */
-export function onStorageChanged(
+/**
+ * A `storage.onChanged` event: when the options page changed the override, chooses again, tells
+ * the open tabs and returns true.
+ */
+export function chooseAgainOnOverrideChange(
     changes: Record<string, unknown>,
     area: string,
-) {
-    if (area !== 'local' || !changes[ENVIRONMENT_STORAGE_KEY]) return;
+): boolean {
+    if (area !== 'local' || !changes[ENVIRONMENT_STORAGE_KEY]) return false;
     environmentReady = refreshEnvironment();
     environmentReady.then(async () => {
         try {
@@ -129,4 +127,5 @@ export function onStorageChanged(
             );
         }
     });
+    return true;
 }

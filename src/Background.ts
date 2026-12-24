@@ -12,7 +12,8 @@
  * Architecture:
  * - This entry file: the listeners of the worker and the startup calls
  * - The parts in ./worker/, in import order (a later one may import an earlier one, never the
- *   reverse): environment (TEST or PROD), session, signIn, router (the messages)
+ *   reverse): environment (TEST or PROD), session, signIn, router (the messages). All work runs
+ *   in the one queue of ./worker/queue, which only router fills
  * - Browser-specific logic: In this file, ./worker/ and ./browser-auth/
  * - Platform-agnostic logic: Imported from @udan/digital-assistant-sdk package
  *
@@ -25,12 +26,12 @@ import {
     updateBrowserPlugin,
 } from '@udan/digital-assistant-sdk';
 
+import { anyBrowser } from './worker/environment';
 import {
-    anyBrowser,
+    onRuntimeMessage,
     onStorageChanged,
-    startEnvironment,
-} from './worker/environment';
-import { onRuntimeMessage } from './worker/router';
+    startWorker,
+} from './worker/router';
 
 anyBrowser.runtime.onMessage.addListener(onRuntimeMessage);
 
@@ -46,4 +47,4 @@ anyBrowser.tabs.onActivated.addListener(function (activeInfo: {
 anyBrowser.storage?.onChanged?.addListener(onStorageChanged);
 
 updateBrowserPlugin(true);
-startEnvironment();
+startWorker();
