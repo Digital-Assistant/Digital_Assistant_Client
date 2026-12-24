@@ -40,6 +40,7 @@ import {
     type StepMeta,
 } from '../sequence/recording';
 import {
+    readSelectedRecording,
     storePlayingFlag,
     storeSelectedRecording,
     updateSelectedRecording,
@@ -296,7 +297,12 @@ function RecordingDetailBody(
             if (showLoader) showLoader(true);
             await deleteRecording({ id: selectedRecordingDetails.id });
             setTimeout(() => {
-                backNav(true);
+                // Not after the user left it: that would select it again, or close another one.
+                if (
+                    readSelectedRecording()?.id === selectedRecordingDetails.id
+                ) {
+                    backNav(true);
+                }
                 if (showLoader) showLoader(false);
                 if (refetchSearch) refetchSearch('on'); // refresh list so deleted item disappears
             }, CONFIG.indexInterval);

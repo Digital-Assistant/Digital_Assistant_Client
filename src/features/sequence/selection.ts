@@ -25,9 +25,31 @@ export function readSelectedRecording(): Recording | null {
     );
 }
 
+function readSelectedText(): string | undefined {
+    return StorageUtil.getFromStore(CONFIG.SELECTED_RECORDING, true);
+}
+
+// What this page shows as selected, and the stored text that was last looked at (`null`: none, so
+// the next read takes what the storage holds). The storage is shared by all tabs of the site, so
+// what another tab selects or leaves must not replace what this page shows.
+let shown: Recording | null = null;
+let seenText: string | undefined | null = null;
+// How often this page selected another recording, or left one.
+let choices = 0;
+
 export function storeSelectedRecording(recording: object): void {
     StorageUtil.setToStore(recording, CONFIG.SELECTED_RECORDING, false);
+    // Shown from the written value: with a full quota the SDK drops the write without an error.
+    const next = asRecording(JSON.parse(JSON.stringify(recording)));
+    if (next?.id !== shown?.id) choices += 1;
+    shown = next;
+    seenText = readSelectedText();
     for (const listener of [...listeners]) listener();
+}
+
+/** Changes when this page selects or leaves a recording; for an answer that can come too late. */
+export function selectionChoices(): number {
+    return choices;
 }
 
 /**
@@ -62,20 +84,21 @@ function subscribe(onChange: () => void): () => void {
     return () => {
         listeners.delete(onChange);
         unsubscribe();
+        // Nothing shows it now: the next screen starts with what the storage holds.
+        if (listeners.size === 0) seenText = null;
     };
 }
 
-// `useSyncExternalStore` needs the same object for as long as the stored text is the same.
-let snapshotText: string | undefined;
-let snapshot: Recording | null = null;
-
+// `useSyncExternalStore` needs the same object until what is shown changes.
 function getSnapshot(): Recording | null {
-    const text = StorageUtil.getFromStore(CONFIG.SELECTED_RECORDING, true);
-    if (text !== snapshotText) {
-        snapshotText = text;
-        snapshot = readSelectedRecording();
+    const text = readSelectedText();
+    if (text !== seenText) {
+        seenText = text;
+        const stored = readSelectedRecording();
+        // While it is shown, only the same recording is taken over (the SDK marks its steps).
+        if (listeners.size === 0 || stored?.id === shown?.id) shown = stored;
     }
-    return snapshot;
+    return shown;
 }
 
 /** The selected recording, for rendering. Do not change the object. */

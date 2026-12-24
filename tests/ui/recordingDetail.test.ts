@@ -682,7 +682,7 @@ test('vote: a failed read of the stored vote is logged and the completed play st
 
 test('delete: Delete asks first; No keeps the recording, Yes deletes it, refreshes the list and goes back', async () => {
     const user = setup();
-    const { onBack, cancelHandler, refetchSearch, showLoader } = renderDetail();
+    const { onBack, cancelHandler, refetchSearch, showLoader } = renderStored();
     await user.click(await ownerReady());
 
     assert.ok(screen.getByText('Are you Sure You Want to Delete?'));

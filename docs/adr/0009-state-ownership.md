@@ -71,16 +71,24 @@ page change, so React state cannot hold either value.
 
 ### Selected recording in the panel
 
-10. **`localStorage` is the owner**, because the SDK's playback engine reads and writes it without the panel. Every
-    other copy (the SDK's Redux store, the shown copy of an opened recording) follows it.
-11. **One module.** [`src/features/sequence/selection.ts`](../../src/features/sequence/selection.ts) is the only code
-    in `src` that names the two keys. It reads and writes both. Its hook renders the stored recording and reads it again
-    after its own writes and after each change of the SDK store, because the SDK sends no event of its own for a write.
-    No value and an empty object both mean that no recording is selected.
-12. **A left recording stays left.** Leaving a recording stores `{}`. A write that follows an await (a save, the
-    answer of a step match) is stored only if the same recording is still selected. Being mounted does not mean that a
-    recording is open: the panel is also removed while it is only hidden.
-13. **Play on a card starts the player in the click.** It stores the recording and the flag, closes the panel and sends
+11. **`localStorage` is the owner**, because the SDK's playback engine reads and writes it without the panel.
+    Playback uses what the storage holds. All tabs of a site share that storage, so a screen does not follow each change
+    of it (rule 12). The SDK's Redux store and the state of an opened recording are copies.
+12. **One module.** [`src/features/sequence/selection.ts`](../../src/features/sequence/selection.ts) is the only code
+    in `src` that names the two keys. It reads and writes both. No value and an empty object both mean that no recording
+    is selected. While a screen renders the selected recording, its hook follows:
+    - the writes of this page through the module, from the written value, so that a recording which does not fit into
+      the storage quota still opens (the SDK drops such a write without an error);
+    - a stored value with the same id as the shown recording, such as a step that the SDK marks. The SDK sends no event
+      for a write, so the hook looks again at each change of the SDK store and each render.
+
+    Another recording, an empty value or a cleared storage that this page did not write through the module changes
+    nothing on the screen. A screen that is mounted again, for example when the panel is opened, reads the storage.
+13. **A left recording stays left.** Leaving a recording stores `{}`. A write that follows an await (a save, the
+    answer of a step match) is stored only if the same recording is still selected. The end of a delete leaves the
+    recording only then, and a deep link that answers after the user selected or left a recording selects nothing. Being
+    mounted does not mean that a recording is open: the panel is also removed while it is only hidden.
+14. **Play on a card starts the player in the click.** It stores the recording and the flag, closes the panel and sends
     `ContinuePlay`. No timer waits for the panel: an opened recording reads the flag from the storage when it mounts.
 
 `localStorage` stays the owner until the SDK offers all of this: it holds the selected recording and the playing state
@@ -106,7 +114,8 @@ across a page change. Until then, a second owner in the Client would differ from
 
 - Tabs on different environments keep their own sessions, and a task runs with the token of its own environment.
 - A request that never answers cannot stop the worker for good, except inside the SDK calls of rule 9.
-- The list and an opened recording show what the player plays, and a save that answers late brings no recording back.
+- What another tab of the site does never replaces what the panel shows, and a save that answers late brings no
+  recording back.
 
 ### Negative / Trade-offs
 
@@ -122,3 +131,9 @@ across a page change. Until then, a second owner in the Client would differ from
 - A sign-in that ends after a sign-out leaves its Keycloak session unused; the worker does not end it.
 - Any script of the host page can read and change the selected recording, as with all of its `localStorage`.
 - A write of the SDK that changes no state of its store shows only at the next render that reads the storage.
+- Several tabs of one site share one selected recording and one playing flag. A tab can show a recording while the
+  storage holds another one or none. Play and a played step then use the stored one, a late save still reaches the
+  Server but is not stored, a deleted recording stays on the screen until the user leaves it, and a panel that is opened
+  again shows the stored one.
+- A recording that does not fit into the storage quota opens, but it cannot be played, and a panel that is opened again
+  does not show it.

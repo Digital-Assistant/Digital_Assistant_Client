@@ -17,6 +17,7 @@ import { describeError } from '../../util/describeError';
 import { useAuth } from '../auth/AuthContext';
 import {
     clearSelectedRecording,
+    selectionChoices,
     storePlayingFlag,
     storeSelectedRecording,
     useSelectedRecording,
@@ -144,12 +145,14 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                         parseInt(sequenceId),
                     );
                     const domain = fetchDomain();
+                    const choicesBefore = selectionChoices();
                     const record = await fetchRecord({
                         id: sequenceId,
                         domain: encodeURI(String(domain)),
                     });
 
-                    if (record) {
+                    // Not after the user opened or left a recording meanwhile.
+                    if (record && selectionChoices() === choicesBefore) {
                         storeSelectedRecording(record);
                     }
                 } catch (e) {
@@ -257,7 +260,7 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                                 recordUserClickData('play', '', recording.id);
                                 storeSelectedRecording(recording);
                                 storePlayingFlag('on');
-                                // The panel closes before the player starts. The detail reads the
+                                // React removes the panel after this handler. The detail reads the
                                 // playing flag when the panel is opened again.
                                 trigger('closePanel', { action: 'closePanel' });
                                 trigger('ContinuePlay', {
