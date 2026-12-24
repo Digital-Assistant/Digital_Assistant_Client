@@ -6,7 +6,7 @@ import { StepForm } from './StepForm';
 import { PermissionsPanel } from './PermissionsPanel';
 import { Step } from './Step';
 import { FinalSaveScreen } from './FinalSaveScreen';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
     deleteRecording,
     startStepEditing,
@@ -208,9 +208,16 @@ function RecordingDetailBody(
         editableStepFormState?.currentEditingIndex,
     ]);
 
-    // Sync selectedRecordingDetails from SDK Redux store (Source of Truth during Playback)
+    // Sync selectedRecordingDetails from SDK Redux store (Source of Truth during Playback).
+    // Only a value that comes while the screen is mounted: the one that the store holds at mount can
+    // be older than the stored recording that the screen starts with.
+    const storeValueAtMountRef = useRef(
+        sdkState.recording?.selectedRecordingDetails,
+    );
     useEffect(() => {
         if (
+            sdkState.recording?.selectedRecordingDetails !==
+                storeValueAtMountRef.current &&
             sdkState.recording?.selectedRecordingDetails &&
             sdkState.recording.selectedRecordingDetails.id === data?.id
         ) {
