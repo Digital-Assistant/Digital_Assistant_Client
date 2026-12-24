@@ -348,6 +348,26 @@ test('save: unticking and ticking permissions changes what is saved', async () =
     await finishSave();
 });
 
+test('save: every permission that is turned off is sent as false, not removed', async () => {
+    const user = setup();
+    seedRecording();
+    renderScreen();
+    await goToNaming(user, 'Buy');
+    await user.click(screen.getByRole('button', { name: 'Show Permissions' }));
+
+    await user.click(screen.getByRole('checkbox', { name: 'hidden' }));
+    await user.click(
+        screen.getByRole('checkbox', { name: 'enableForAllDomains' }),
+    );
+    await saveOnFakeClock();
+
+    assert.deepEqual(savePayload().additionalParams, {
+        enableForAllDomains: false,
+        hidden: false,
+    });
+    await finishSave();
+});
+
 test('save: slow replay adds slowPlaybackTime to the saved parameters', async () => {
     const user = setup();
     seedRecording();
