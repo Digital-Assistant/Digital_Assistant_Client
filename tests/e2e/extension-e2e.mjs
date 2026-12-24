@@ -276,7 +276,7 @@ async function checkBadgeForZip(zipPath, expectedBadge, mock) {
         }
         assert.equal(manifest.version, runningVersion);
 
-        // Wait for Background.ts refreshEnvironment() to finish updating the toolbar badge
+        // Wait for the worker's refreshEnvironment() to finish updating the toolbar badge
         const badge = await waitFor(
             async () => {
                 const b = await worker.evaluate(() =>

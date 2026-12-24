@@ -16,13 +16,29 @@ map. [`README.md`](../../README.md) and [`AGENTS.md`](../../AGENTS.md) hold the 
 | `UDAHeaders` | `src/Headers.ts` | Runs in the page. Starts click tracking early, through `src/util/headers/clickTracking.ts`. It imports no SDK code and not the message contract, so the bundle stays small |
 | `UDAPluginSDK` | `src/ExtensionSDK.ts` | Content script at `document_end`. Checks browser and screen size, adds a script tag for `UDASdk.js`, and passes messages between the page and the background worker. It uses the names and types of [`src/messaging/contract.ts`](../../src/messaging/contract.ts). Page events are untrusted: a sign-in request reaches the worker only after a trusted click on the panel, each event maps to fixed actions, and a wrong shape is dropped ([ADR 0006](../adr/0006-one-message-contract.md)) |
 | `UDASdk` | `src/main.tsx` | Runs in the page. Mounts the React panel (`src/App.tsx`) once the TEST or PROD choice is known (or after a short timeout). The mount is a `<udan-root>` element, a child of `<html>`, that holds `#udan-react-root` with an open shadow root; the panel renders into the `#udan-react-app-root` div inside that shadow root |
-| `UDABackground` | `src/Background.ts` | Service worker. Sign-in, session, and the environment choice |
+| `UDABackground` | `src/Background.ts` | Service worker. Sign-in, session, and the environment choice. The entry file registers the listeners and makes the startup calls; the parts are in `src/worker/` ("Background worker" below) |
 | `UDAOptions` | `src/Options.ts` | Script of the options page `public/options.html` |
 | `UDALoad` | `src/InjectSDK.ts` | Not in the manifest. Entry point for host pages loading the built Client by `<script>`. When the browser and screen checks pass, it loads `src/AuthService.ts` and then `src/main.tsx` (`import()` in `eager` mode: the modules stay in the one `UDALoad.js` file, with no extra chunk) |
 
 The content scripts, the background worker and the options page are declared in
 [`public/manifest.json`](../../public/manifest.json). Changes to it need the owner's approval
 ([`AGENTS.md`](../../AGENTS.md), "Environment settings").
+
+## Background worker
+
+`src/Background.ts` imports the parts of `src/worker/`, registers `runtime.onMessage`, `tabs.onActivated` and
+`storage.onChanged` at top level and makes the startup calls. The parts, in import order (a later one may import an
+earlier one, never the reverse; the entry file comes last):
+
+| File | Holds |
+| --- | --- |
+| `environment.ts` | The TEST or PROD choice, the applied build config, the toolbar badge and the notice to the tabs |
+| `session.ts` | The held session, the Keycloak session and access token, the Chrome identity session and sign-out |
+| `signIn.ts` | The Sign-in button: which flow runs and which message code the tab gets |
+| `router.ts` | The message types, the `Map` of handlers and the `runtime.onMessage` listener |
+
+The parts share state through functions. They are imported before the body of the entry file runs, so none of them
+does storage, message or environment work while it loads.
 
 ## Panel code
 

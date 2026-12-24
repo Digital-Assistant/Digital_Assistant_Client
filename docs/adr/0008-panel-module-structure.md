@@ -9,7 +9,7 @@ The React components of the panel sat in one flat folder, `src/components/`, whi
 1. `src/features/<feature>/` holds the components, views, hooks and types of one feature: `auth`, `recording`, `playback`, `sequence` and `search`. `src/features/futureFeatures.ts` is the registry of [ADR 0004](0004-preserve-and-mark-unfinished-features.md) and belongs to no feature.
 2. `src/ui/` holds building blocks without feature knowledge.
 3. `src/app/` holds the panel shell that puts the features together.
-4. The webpack entries stay at the top of `src/`. `browser-auth`, `config`, `messaging`, `services`, `util`, `types`, `imports` and `styles` are folders of their own.
+4. The webpack entries stay at the top of `src/`. `browser-auth`, `config`, `messaging`, `services`, `util`, `types`, `imports`, `styles` and `worker` (the parts of the background worker) are folders of their own.
 5. `no-restricted-imports` in [`eslint.config.mjs`](../../eslint.config.mjs) makes these errors:
    - a feature imports another feature, except `sequence` and `auth`;
    - a feature imports from `src/app/`;

@@ -30,7 +30,7 @@ export interface BuildConfig {
     keycloakClientId: string;
     /** Public Keycloak client for the worker's PKCE sign-in (no secret); empty = PKCE sign-in off. */
     keycloakPublicClientId: string;
-    /** Identity provider alias sent as kc_idp_hint; empty = "google" (Background.ts DEFAULT_IDP_HINT). */
+    /** Identity provider alias sent as kc_idp_hint; empty = "google" (worker/session.ts DEFAULT_IDP_HINT). */
     keycloakIdpHint: string;
 }
 
