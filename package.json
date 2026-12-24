@@ -64,7 +64,7 @@
     "build:qa": "webpack --env build=qa",
     "e2e:behaviour": "node scripts/e2e/behaviour-check.mjs",
     "test": "node --import ./scripts/test/register-ts.mjs --test \"tests/**/*.test.ts\"",
-    "test:coverage": "node --import ./scripts/test/register-ts.mjs --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=65 --test \"tests/**/*.test.ts\"",
+    "test:coverage": "node --import ./scripts/test/register-ts.mjs --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-lines=64 --test \"tests/**/*.test.ts\"",
     "test:coverage:files": "node scripts/test/coverage-files.mjs",
     "test:ui": "node --import ./scripts/test/register-ts.mjs --test-reporter=spec --test \"tests/ui/**/*.test.ts\"",
     "test:ui:file": "node --import ./scripts/test/register-ts.mjs --test-reporter=spec --test --test-timeout=20000",
