@@ -18,6 +18,7 @@ import {
     type KeycloakTokens,
 } from '../browser-auth/LoginWithKeycloak';
 import { describeError } from '../util/describeError';
+import { forgetAttempts } from '../util/sharedAttempt';
 import {
     ALERT_CODE,
     TAB_ACTION,
@@ -65,6 +66,8 @@ export async function startSignIn(
     keycloakChosen: boolean,
     task: WorkerTask,
 ): Promise<PendingSignIn | null> {
+    // the user asks to sign in: try again, whatever failed before
+    forgetAttempts(task.environment);
     if (await resumeKeycloakSession(tabId, task)) return null;
     const { settings, environment } = task;
     const identity = await getBrowserIdentity();
@@ -128,6 +131,7 @@ export async function finishSignIn(
     outcome: SignInOutcome,
     task: WorkerTask,
 ) {
+    forgetAttempts(task.environment);
     if (signOutCount(task.environment) !== pending.signOuts) {
         // without an answer the panel stays on "Signing in…"
         await sendToTab(

@@ -41,6 +41,7 @@ import {
 import { buildConfig } from '../config/buildConfig';
 import type { Environment } from '../config/runtimeEnvironment';
 import { ALERT_CODE, TAB_ACTION, WORKER_ACTION } from '../messaging/contract';
+import { forgetAttempts, sharedAttempt } from '../util/sharedAttempt';
 import { anyBrowser, applyEnvironment, environmentInfo } from './environment';
 
 /** What a queued task hands to each function that it calls. */
@@ -48,6 +49,8 @@ export interface WorkerTask {
     readonly environment: Environment;
     /** Keycloak settings of that environment; null = this build has no public client. */
     readonly settings: KeycloakSettings | null;
+    /** When it was put in the queue (`sharedAttempt`). */
+    readonly queuedAt: number;
     /** Aborts when the queue gives the task up. */
     readonly signal: AbortSignal;
     /** Runs an SDK call that writes on its own: the task is not given up inside it. */
@@ -82,15 +85,24 @@ export function signOutCount(environment: Environment): number {
     return signOuts.get(environment) ?? 0;
 }
 
-/** Gets a new session key from the Server for the session of the task's environment. */
+/**
+ * Gets a new session key from the Server for the session of the task's environment. The tasks
+ * that waited while this failed, or was given up, fail with the same error and do not ask again.
+ */
 async function newSessionKey(task: WorkerTask) {
     task.signal.throwIfAborted();
-    // the SDK writes the key into the object that it gets: hand it a copy
-    const next = await UDAGetSessionKey(
-        Object.assign(
-            new UDASessionData(),
-            currentSession(task.environment),
-        ) as UDASessionData,
+    const next = await sharedAttempt(
+        `${task.environment} session-key`,
+        task,
+        // the SDK writes the key into the object that it gets: hand it a copy
+        () =>
+            UDAGetSessionKey(
+                Object.assign(
+                    new UDASessionData(),
+                    currentSession(task.environment),
+                ) as UDASessionData,
+            ),
+        { failureOnly: true },
     );
     task.signal.throwIfAborted();
     sessions.set(task.environment, next);
@@ -133,11 +145,11 @@ const hostToken = (tokens: KeycloakTokens) => ({
 /** The worker's SDK sends the Keycloak access token on its calls and asks for a fresh one before it expires. */
 function applyKeycloakToken(tokens: KeycloakTokens, task: WorkerTask) {
     setAuthToken(hostToken(tokens));
-    const { settings, signal } = task;
+    const { settings, signal, queuedAt } = task;
     const registered = setups;
     setAuthTokenRenewer(async () => {
         const next = settings
-            ? await getKeycloakTokens(settings, signal)
+            ? await getKeycloakTokens(settings, signal, queuedAt)
             : null;
         // the SDK puts this answer into its one token: for an ended task, throw instead, so
         // that the token of a later task stays
@@ -172,10 +184,11 @@ async function moveOldKeys(task: WorkerTask) {
         const moved: Record<string, unknown> = {};
         if (tokens) moved[keycloakTokensKey(target)] = tokens;
         if (session) moved[`${LEGACY_SESSION_KEY}-${target}`] = session;
-        // what is already stored under the new names is newer: keep it
-        const newer = await local.get(Object.keys(moved));
+        // what is already under the new names wins: a move that stopped before the remove wrote
+        // it. After a rollback and a new update it can be older than the old keys, and still wins.
+        const present = await local.get(Object.keys(moved));
         task.signal.throwIfAborted();
-        if (!Object.keys(newer).length) await local.set(moved);
+        if (!Object.keys(present).length) await local.set(moved);
         task.signal.throwIfAborted();
         await local.remove([LEGACY_TOKENS_KEY, LEGACY_SESSION_KEY]);
     }
@@ -193,9 +206,12 @@ export async function setUpTask(task: WorkerTask) {
     updateSessionName(task.environment);
     setups++;
     await moveOldKeys(task);
-    const tokens = task.settings
-        ? await storedKeycloakTokens(task.settings)
-        : null;
+    // tokens without a session (a sign-in whose binding failed, a sign-out that stopped half way)
+    // are not sent; the binding of a sign-in sets its token itself
+    const tokens =
+        task.settings && (await storedKeycloakSession())
+            ? await storedKeycloakTokens(task.settings)
+            : null;
     task.signal.throwIfAborted();
     if (tokens) applyKeycloakToken(tokens, task);
 }
@@ -272,12 +288,12 @@ export async function resumeKeycloakSession(
 ): Promise<boolean> {
     const stored = await storedKeycloakSession();
     if (!stored) return false;
-    const { settings, signal } = task;
+    const { settings, signal, queuedAt } = task;
     signal.throwIfAborted();
     const tokens = settings
         ? await (force
-              ? refreshKeycloakTokens(settings, signal)
-              : getKeycloakTokens(settings, signal))
+              ? refreshKeycloakTokens(settings, signal, queuedAt)
+              : getKeycloakTokens(settings, signal, queuedAt))
         : null;
     signal.throwIfAborted();
     if (!tokens) {
@@ -413,6 +429,7 @@ export async function legacySession(action: string, task: WorkerTask) {
 export async function signOut(task: WorkerTask) {
     const { environment, settings, signal } = task;
     signOuts.set(environment, signOutCount(environment) + 1);
+    forgetAttempts(environment);
     await forgetSession(task);
     if (settings) await signOutOfKeycloak(settings, signal);
     else await clearKeycloakTokens(environment, signal);
@@ -423,10 +440,10 @@ export async function panelAccessToken(
     tabId: number | undefined,
     task: WorkerTask,
 ): Promise<{ token: string; expiresAt: number } | null> {
-    const { settings, signal } = task;
+    const { settings, signal, queuedAt } = task;
     if (!settings || !(await storedKeycloakSession())) return null;
     signal.throwIfAborted();
-    const tokens = await getKeycloakTokens(settings, signal);
+    const tokens = await getKeycloakTokens(settings, signal, queuedAt);
     if (!tokens) {
         // Keycloak ended the session (refresh token expired or revoked): sign out here, the panel shows the Sign-in button
         await forgetSession(task);

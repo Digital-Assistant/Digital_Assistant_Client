@@ -21,6 +21,7 @@
 import { getBrowserVar } from '@udan/digital-assistant-sdk';
 
 import type { Environment } from '../config/runtimeEnvironment';
+import { sharedAttempt } from '../util/sharedAttempt';
 
 export interface KeycloakSettings {
     /** The environment of these settings: it chooses the storage key of the tokens. */
@@ -335,12 +336,6 @@ export async function signInWithKeycloak(
     return tokens;
 }
 
-/** The running refresh of each environment and owner: other settings never share its answer. */
-const refreshing = new Map<
-    string,
-    { answer: Promise<KeycloakTokens | null>; signal?: AbortSignal }
->();
-
 async function refresh(
     s: KeycloakSettings,
     signal?: AbortSignal,
@@ -382,26 +377,21 @@ async function refresh(
 }
 
 /**
- * Refreshes now (one call at a time for each owner). Null and the tokens are dropped when Keycloak
+ * Refreshes now. The callers of one environment and owner that wait together make one call and
+ * share its answer or its error (`sharedAttempt`). Null and the tokens are dropped when Keycloak
  * refuses the refresh token (expired, revoked, signed out elsewhere); network errors are thrown and
  * keep them.
  */
 export function refreshKeycloakTokens(
     s: KeycloakSettings,
     signal?: AbortSignal,
+    queuedAt?: number,
 ): Promise<KeycloakTokens | null> {
-    const key = `${s.environment} ${ownerOf(s)}`;
-    const running = refreshing.get(key);
-    // a refresh of a task that was given up writes nothing: do not wait for its answer
-    if (running && !running.signal?.aborted) return running.answer;
-    const entry = {
-        signal,
-        answer: refresh(s, signal).finally(() => {
-            if (refreshing.get(key) === entry) refreshing.delete(key);
-        }),
-    };
-    refreshing.set(key, entry);
-    return entry.answer;
+    return sharedAttempt(
+        `${s.environment} refresh ${ownerOf(s)}`,
+        { signal, queuedAt },
+        () => refresh(s, signal),
+    );
 }
 
 /** The stored tokens of these settings as they are (maybe expired), or null. */
@@ -419,11 +409,12 @@ export async function storedKeycloakTokens(
 export async function getKeycloakTokens(
     s: KeycloakSettings,
     signal?: AbortSignal,
+    queuedAt?: number,
 ): Promise<KeycloakTokens | null> {
     const current = await storedKeycloakTokens(s);
     if (!current) return null;
     if (current.expiresAt - RENEW_BEFORE_MS > Date.now()) return current;
-    return refreshKeycloakTokens(s, signal);
+    return refreshKeycloakTokens(s, signal, queuedAt);
 }
 
 /** Ends the Keycloak session (offline and browser session) and forgets the tokens. */

@@ -6,10 +6,14 @@
  * calls never does: it would wait for its own task to end.
  */
 
+import { nextInOrder } from '../util/sharedAttempt';
+
 /** The longest time that a task holds the queue. */
 const TASK_TIME_LIMIT_MS = 30_000;
 
 export interface QueueTask {
+    /** Its place in the order of `sharedAttempt`: when it was put in the queue. */
+    readonly queuedAt: number;
     /** Aborts when the task is given up: check it before each write and each new SDK call. */
     readonly signal: AbortSignal;
     /**
@@ -21,7 +25,10 @@ export interface QueueTask {
 
 let last: Promise<unknown> = Promise.resolve();
 
-function runLimited<T>(work: (task: QueueTask) => Promise<T>): Promise<T> {
+function runLimited<T>(
+    queuedAt: number,
+    work: (task: QueueTask) => Promise<T>,
+): Promise<T> {
     return new Promise<T>((resolve, reject) => {
         const controller = new AbortController();
         const reason = new Error(
@@ -51,7 +58,7 @@ function runLimited<T>(work: (task: QueueTask) => Promise<T>): Promise<T> {
                 }
             }
         };
-        work({ signal: controller.signal, hold })
+        work({ queuedAt, signal: controller.signal, hold })
             .then(resolve, reject)
             .finally(() => clearTimeout(timer));
     });
@@ -59,7 +66,8 @@ function runLimited<T>(work: (task: QueueTask) => Promise<T>): Promise<T> {
 
 /** Runs `work` after every earlier task has ended or was given up. */
 export function enqueue<T>(work: (task: QueueTask) => Promise<T>): Promise<T> {
-    const result = last.then(() => runLimited(work));
+    const queuedAt = nextInOrder();
+    const result = last.then(() => runLimited(queuedAt, work));
     last = result.catch(() => {});
     return result;
 }

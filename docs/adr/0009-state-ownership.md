@@ -18,7 +18,9 @@ answer can send a TEST token to PROD, or remove the session of the other environ
    the queue. An unknown action runs no handler, but its task still sets up its environment.
 3. **A task sets up its environment first.** It waits for the TEST or PROD choice, applies the environment of its
    message, clears the SDK token, sets the session name of that environment and then sets the stored Keycloak token
-   of that environment with its renewer, or none. `applyEnvironment` runs only inside a task, also at startup and
+   of that environment with its renewer, or none. Tokens without a stored Keycloak session of that environment (a sign-in
+   whose binding failed, a sign-out that stopped half way) are not set; the binding of a sign-in sets its token
+   itself. `applyEnvironment` runs only inside a task, also at startup and
    after a change of the options override. Every function takes the environment and the Keycloak settings from its
    task and never reads what is applied later.
 4. **One owner for each environment.**
@@ -28,7 +30,8 @@ answer can send a TEST token to PROD, or remove the session of the other environ
    | Session | each environment | `chrome.storage.local`, keys `udaUserData-TEST` and `udaUserData-PROD` |
    | Keycloak tokens | each environment | `chrome.storage.local`, keys `udanKeycloakTokens-TEST` and `udanKeycloakTokens-PROD` |
    | Session in memory, sign-out count | each environment | `src/worker/session.ts` |
-   | Running token refresh | each environment and owner (issuer and client) | `src/browser-auth/LoginWithKeycloak.ts` |
+   | Running or last token refresh | each environment and owner (issuer and client) | `src/util/sharedAttempt.ts` |
+   | Running or last failed request for a session key | each environment | `src/util/sharedAttempt.ts` |
 
    The `localStorage` key `udaUserData` of a host page is another store.
 5. **The keys of earlier versions move once.** The first task reads `udaUserData` and `udanKeycloakTokens`, stores
@@ -47,6 +50,12 @@ answer can send a TEST token to PROD, or remove the session of the other environ
 9. **Exception: SDK calls that write on their own.** `keyCloakStore` and `UDABindAuthenticatedAccount` (also when
    `UDASendSessionData` calls it) call the Server and write storage inside the SDK. A task inside one of them is not
    given up. Each SDK request has its own limit of 30 seconds.
+10. **Tasks that wait together share one attempt.** A task that was already in the queue when an earlier task's
+    attempt ended takes its outcome and does not try again; a task queued later tries again. A counter gives this
+    order, and no outcome is kept for a fixed time. This covers a failed request for a session key (also one whose
+    task was given up) and a Keycloak token refresh, its success and its failure. So tabs that ask for a forced
+    renewal together make one refresh, and a sign-out behind many tabs does not wait for each of them to time out.
+    A sign-in or sign-out of an environment forgets its outcomes.
 
 ## Alternatives Considered
 
@@ -56,17 +65,24 @@ answer can send a TEST token to PROD, or remove the session of the other environ
 | One stored session, and remove it when the owner does not match | A message of one environment then signs the other one out |
 | A sign-in window inside a task | Every tab waits as long as the user takes to sign in, and the time limit ends the sign-in |
 | `AbortSignal.timeout` for the limits | A test cannot move its clock |
+| Sign-out goes to the front of the queue | It changes the order of the messages, and the other tabs still wait for each timeout |
+| Keep a failure for a fixed time | A tab that comes after the Server is back would still fail |
 
 ## Consequences
 
 ### Positive
 
-- Tabs on different environments keep their own sessions, and a token reaches only the Server of its environment.
+- Tabs on different environments keep their own sessions, and a task runs with the token of its own environment.
 - A request that never answers cannot stop the worker for good, except inside the SDK calls of rule 9.
 
 ### Negative / Trade-offs
 
 - A slow request delays the messages of every tab.
-- A version of the extension before this decision does not read the new keys: after a rollback the user signs in
-  again.
+- A rollback to a version of the extension before this decision signs users out: it does not read the new keys.
+- Tokens of the old key whose configuration matches no owner stay stored.
+- The SDK sends a session of the Chrome identity flow to the active tab, not to the tab that sent the message.
+- An options override that changes while a sign-in window is open leaves the tab with the session of the environment
+  that the sign-in started with.
+- A task that is given up inside an SDK request can still finish that request with the settings of the next task.
+  Nothing of it is stored.
 - A sign-in that ends after a sign-out leaves its Keycloak session unused; the worker does not end it.

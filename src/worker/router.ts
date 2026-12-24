@@ -67,12 +67,13 @@ function runTask<T>(
     pick: () => Environment,
     work: (task: WorkerTask) => Promise<T>,
 ): Promise<T> {
-    return enqueue(async ({ signal, hold }) => {
+    return enqueue(async ({ queuedAt, signal, hold }) => {
         await whenEnvironmentReady();
         const environment = pick();
         const task: WorkerTask = {
             environment,
             settings: keycloakSettings(environment),
+            queuedAt,
             signal,
             hold,
         };
