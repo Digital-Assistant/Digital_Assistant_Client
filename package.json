@@ -76,6 +76,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "css:unstyled": "node scripts/css/find-unstyled-classes.cjs",
+    "css:build": "node scripts/css/build-panel-css.cjs",
+    "css:diff": "node scripts/css/diff-classes.cjs",
     "knip": "knip",
     "size": "npm run build:prod && size-limit",
     "html:check": "html-validate --config scripts/ci/htmlvalidate.json public/options.html"

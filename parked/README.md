@@ -29,7 +29,7 @@ Packages: `react` and `clsx`. The extension has both.
 47 files of the [shadcn/ui](https://ui.shadcn.com) component set, original path `src/components/ui/`. They import each
 other, `./utils` and the packages below. `sonner.tsx` is used and stays in `src/components/ui/`.
 
-The live styles in `src/index.css` are precompiled and do not contain all classes that these components use.
+The panel CSS is built from the live folders of `src/` only, so it does not contain the classes that only these components use.
 
 | Package | Version |
 | --- | --- |

@@ -20,7 +20,6 @@ pnpm-lock.yaml
 tests/screenshots/baseline/
 
 # Styles and generated imports.
-src/index.css
 src/imports/
 
 # Extension manifests (site.webmanifest comes from a favicon generator).

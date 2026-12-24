@@ -1,3 +1,18 @@
+/**
+ * The one style source of the panel. `postcss-loader` runs Tailwind on this file (postcss.config.js),
+ * so a class that a live component writes gets a rule. See docs/adr/0007-build-tailwind-for-shadow-dom.md.
+ *
+ * `source(none)` turns off the automatic scan; the `@source` lines below name the folders of `src` that
+ * hold JSX. Never add `parked/`: its classes must not reach the panel.
+ */
+@import 'tailwindcss' source(none);
+
+@source '../components';
+@source '../features';
+@source '../contexts';
+@source '../App.tsx';
+@source '../main.tsx';
+
 @custom-variant dark (&:is(.dark *));
 
 :root,
@@ -357,3 +372,6 @@
 html {
     font-size: var(--font-size);
 }
+
+/* Hand-written rules. Last and unlayered, as in the old precompiled sheet, so they win over the layered utilities. */
+@import './future-control.css';
