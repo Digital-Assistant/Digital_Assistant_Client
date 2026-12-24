@@ -186,3 +186,35 @@ test('tokens without a session are neither sent nor refreshed', async () => {
     );
     assert.deepEqual(keycloakRequests, []);
 });
+
+test('an invalid_grant from before a sign-in does not sign out the new session', async () => {
+    await send({ action: 'UDASignOut' }, 9);
+    keycloakRequests.length = 0;
+    const window = signInWindow();
+    const signIn = send({ action: 'UDASignIn' }, 1);
+    await until(() => window.state.isOpen);
+    // another sign-in was stored meanwhile, with a refresh token that Keycloak refuses
+    signedIn();
+    const refused = gate();
+    let refreshes = 0;
+    keycloak.answer = async (request) => {
+        if (
+            request.form.get('grant_type') !== 'refresh_token' ||
+            ++refreshes > 1
+        )
+            return keycloakAnswer(request);
+        await refused.opened;
+        return new Response('{"error":"invalid_grant"}', { status: 400 });
+    };
+    const before = send({ action: 'UDAGetNewToken' }, 2);
+    await until(() => refreshes === 1);
+    window.complete();
+    await settle();
+    const behind = send({ action: 'UDAGetNewToken' }, 3);
+    refused.open();
+    await Promise.all([before, signIn, behind]);
+
+    assert.equal(refreshes, 2);
+    assert.ok(chromeState.storage.has('udanKeycloakTokens-TEST'));
+    assert.ok(chromeState.storage.has('udaUserData-TEST'));
+});

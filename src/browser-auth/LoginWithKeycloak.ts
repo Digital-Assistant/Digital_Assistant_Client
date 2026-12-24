@@ -78,6 +78,9 @@ const NEEDS_INTERACTION = new Set([
     'launch',
 ]);
 
+const dueForRenewal = (tokens: KeycloakTokens) =>
+    tokens.expiresAt - RENEW_BEFORE_MS <= Date.now();
+
 const issuer = (s: KeycloakSettings) =>
     `${s.baseUrl.replace(/\/+$/, '')}/realms/${encodeURIComponent(s.realm)}`;
 const endpoint = (s: KeycloakSettings, name: 'auth' | 'token' | 'logout') =>
@@ -378,7 +381,7 @@ async function refresh(
 
 /**
  * Refreshes now. The callers of one environment and owner that wait together make one call and
- * share its answer or its error (`sharedAttempt`). Null and the tokens are dropped when Keycloak
+ * share its answer or its error (`sharedAttempt`), but not an access token that is due for renewal. Null and the tokens are dropped when Keycloak
  * refuses the refresh token (expired, revoked, signed out elsewhere); network errors are thrown and
  * keep them.
  */
@@ -391,6 +394,7 @@ export function refreshKeycloakTokens(
         `${s.environment} refresh ${ownerOf(s)}`,
         { signal, queuedAt },
         () => refresh(s, signal),
+        (tokens) => !tokens || !dueForRenewal(tokens),
     );
 }
 
@@ -413,7 +417,7 @@ export async function getKeycloakTokens(
 ): Promise<KeycloakTokens | null> {
     const current = await storedKeycloakTokens(s);
     if (!current) return null;
-    if (current.expiresAt - RENEW_BEFORE_MS > Date.now()) return current;
+    if (!dueForRenewal(current)) return current;
     return refreshKeycloakTokens(s, signal, queuedAt);
 }
 

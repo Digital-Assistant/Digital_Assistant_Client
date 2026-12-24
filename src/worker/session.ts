@@ -102,7 +102,8 @@ async function newSessionKey(task: WorkerTask) {
                     currentSession(task.environment),
                 ) as UDASessionData,
             ),
-        { failureOnly: true },
+        // a success is not shared: the session in memory holds the key
+        () => false,
     );
     task.signal.throwIfAborted();
     sessions.set(task.environment, next);

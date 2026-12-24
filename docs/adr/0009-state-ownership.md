@@ -53,9 +53,10 @@ answer can send a TEST token to PROD, or remove the session of the other environ
 10. **Tasks that wait together share one attempt.** A task that was already in the queue when an earlier task's
     attempt ended takes its outcome and does not try again; a task queued later tries again. A counter gives this
     order, and no outcome is kept for a fixed time. This covers a failed request for a session key (also one whose
-    task was given up) and a Keycloak token refresh, its success and its failure. So tabs that ask for a forced
-    renewal together make one refresh, and a sign-out behind many tabs does not wait for each of them to time out.
-    A sign-in or sign-out of an environment forgets its outcomes.
+    task was given up) and a Keycloak token refresh, its success and its failure. An access token that is due for
+    renewal is not taken. So tabs that ask for a forced renewal together make one refresh, and a sign-out behind
+    many tabs does not wait for each of them to time out. A sign-in or sign-out of an environment forgets its
+    outcomes.
 
 ## Alternatives Considered
 
@@ -80,7 +81,8 @@ answer can send a TEST token to PROD, or remove the session of the other environ
 - A slow request delays the messages of every tab.
 - A rollback to a version of the extension before this decision signs users out: it does not read the new keys.
 - Tokens of the old key whose configuration matches no owner stay stored.
-- The SDK sends a session of the Chrome identity flow to the active tab, not to the tab that sent the message.
+- The SDK sends a session of the Chrome identity flow, and the session of `createSession`, to the active tab, not to
+  the tab that sent the message.
 - An options override that changes while a sign-in window is open leaves the tab with the session of the environment
   that the sign-in started with.
 - A task that is given up inside an SDK request can still finish that request with the settings of the next task.
