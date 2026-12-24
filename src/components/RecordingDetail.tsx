@@ -32,7 +32,26 @@ import {
     setSelectedRecordingDetails as setReduxSelectedRecordingDetails,
     CONFIG,
 } from '@udan/digital-assistant-sdk';
+import type {
+    ApiResponse,
+    SequenceList,
+    SequenceVote,
+    StatusRecord,
+} from '@udan/digital-assistant-sdk';
 import { getUserId } from '@udan/digital-assistant-sdk';
+import {
+    readAdditionalParams,
+    sdkRecordId,
+    type AdditionalParams,
+    type PanelConfig,
+    type Recording,
+    type RecordedStep,
+    type SequenceFormAlerts,
+    type SequenceFormErrors,
+    type SequenceLabel,
+    type StepEditData,
+    type StepMeta,
+} from '../features/sequence/recording';
 import { off, on, trigger } from '../util/events';
 import { translate } from '../util/translation';
 import { generateShareUrl } from '../util';
@@ -47,15 +66,17 @@ interface RecordingDetailProps {
     onBack?: () => void;
     onShare?: () => void;
     onDelete?: () => void;
-    data?: any;
-    showLoader?: Function;
-    config?: any;
-    playHandler?: Function;
+    data?: Recording;
+    showLoader?: (show: boolean) => void;
+    config?: PanelConfig;
+    playHandler?: (status: string) => void;
     isPlaying?: string;
-    cancelHandler?: Function;
-    refetchSearch?: Function;
+    cancelHandler?: (forceRefresh?: boolean) => void;
+    refetchSearch?: (trigger?: string) => void;
     visible?: boolean;
 }
+
+type PlayStatus = '' | 'playing' | 'paused' | 'completed';
 
 // The early returns live in this thin wrapper, so the hooks of `RecordingDetailBody` run in the same
 // order on each render (a hook after a conditional return breaks the rules of hooks). The body is keyed by
@@ -63,10 +84,14 @@ interface RecordingDetailProps {
 export function RecordingDetail(props: RecordingDetailProps) {
     if (!props.data) return null;
     if (props.visible === false) return null;
-    return <RecordingDetailBody key={props.data.id} {...props} />;
+    return (
+        <RecordingDetailBody key={props.data.id} {...props} data={props.data} />
+    );
 }
 
-function RecordingDetailBody(props: RecordingDetailProps) {
+function RecordingDetailBody(
+    props: RecordingDetailProps & { data: Recording },
+) {
     const {
         title,
         onBack,
@@ -83,28 +108,31 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     } = props;
 
     const [selectedRecordingDetails, setSelectedRecordingDetails] =
-        useState<any>(data);
+        useState<Recording>(data);
     const [userId, setUserId] = useState<string | null>(null);
-    const [playStatus, setPlayStatus] = useState<string>('');
-    const [userVote, setUserVote] = useState<any>({ upvote: 0, downvote: 0 });
+    const [playStatus, setPlayStatus] = useState<PlayStatus>('');
+    const [userVote, setUserVote] = useState<SequenceVote>({
+        upvote: 0,
+        downvote: 0,
+    });
 
     // Missing Feature State
     const [isEditingLabels, setIsEditingLabels] = useState(false);
-    const [labels, setLabels] = useState<
-        Array<{ label: string; profanity?: boolean }>
-    >([]);
+    const [labels, setLabels] = useState<SequenceLabel[]>([]);
     const [name, setName] = useState('');
-    const [inputError, setInputError] = useState<any>({});
-    const [inputAlert, setInputAlert] = useState<any>({});
-    const [inputAt, setInputAt] = useState('');
+    const [inputError, setInputError] = useState<SequenceFormErrors>({});
+    const [inputAlert, setInputAlert] = useState<SequenceFormAlerts>({});
     const [checkingProfanity, setCheckingProfanity] = useState(false);
     const [slowPlayback, setSlowPlayback] = useState(false);
-    const [delayPlaybackTime, setDelayPlaybackTime] = useState(1);
+    const [delayPlaybackTime, setDelayPlaybackTime] = useState<number | string>(
+        1,
+    );
     const [savingError, setSavingError] = useState(false);
     const [disableForm, setDisableForm] = useState(false);
     const [advBtnShow, setAdvBtnShow] = useState(false);
-    const [tmpPermissionsObj, setTmpPermissionsObj] = useState<any>({});
-    const [statusOptions, setStatusOptions] = useState<any[]>([]);
+    const [tmpPermissionsObj, setTmpPermissionsObj] =
+        useState<AdditionalParams>({});
+    const [statusOptions, setStatusOptions] = useState<StatusRecord[]>([]);
     // The name the label editor opened with, to tell whether the user changed it.
     const editorStartNameRef = useRef('');
     // Set when a vote succeeds: a stored vote that answers after it is out of date.
@@ -195,7 +223,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
             sdkState.recording.selectedRecordingDetails.id === data?.id
         ) {
             setSelectedRecordingDetails(
-                sdkState.recording.selectedRecordingDetails,
+                sdkState.recording.selectedRecordingDetails as Recording,
             );
         }
     }, [sdkState.recording?.selectedRecordingDetails]);
@@ -241,14 +269,12 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     useEffect(() => {
         console.log(
             'RecordingDetail: Updating steps based on selectedRecordingDetails',
-            selectedRecordingDetails.userclicknodesSet.map(
-                (n: any) => n.status,
-            ),
+            selectedRecordingDetails.userclicknodesSet.map((n) => n.status),
         );
         const newSteps = selectedRecordingDetails.userclicknodesSet.map(
-            (node: any) => {
+            (node) => {
                 const objData = getObjData(node.objectdata);
-                const meta = objData?.meta ?? {};
+                const meta: StepMeta = objData?.meta ?? {};
                 return {
                     title:
                         getClickedNodeLabel(node) ||
@@ -292,7 +318,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
     const updateStatus = async (index: number) => {
         const updatedNodes = selectedRecordingDetails.userclicknodesSet.map(
-            (node: any, i: number) => {
+            (node, i) => {
                 if (i === index) {
                     return { ...node, status: 'completed' };
                 }
@@ -317,7 +343,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         if (!selectedRecordingDetails?.userclicknodesSet) return true;
 
         const updatedNodes = selectedRecordingDetails.userclicknodesSet.map(
-            (node: any) => {
+            (node) => {
                 if (node.status) {
                     // Use destructuring to create a new object without 'status'
                     // This is safer than 'delete' when working with potentially frozen objects
@@ -352,7 +378,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         recordUserClickData(
             'backToSearchResults',
             '',
-            selectedRecordingDetails?.id,
+            sdkRecordId(selectedRecordingDetails?.id),
         );
         if (openPanel) {
             trigger('openPanel', { action: 'openPanel' });
@@ -377,7 +403,11 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
     const handleDeleteClick = async () => {
         if (selectedRecordingDetails?.id) {
-            recordUserClickData('delete', '', selectedRecordingDetails.id);
+            recordUserClickData(
+                'delete',
+                '',
+                sdkRecordId(selectedRecordingDetails.id),
+            );
             if (showLoader) showLoader(true);
             await deleteRecording({ id: selectedRecordingDetails.id });
             setTimeout(() => {
@@ -409,7 +439,11 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     };
 
     const replay = async () => {
-        recordUserClickData('replay', '', selectedRecordingDetails.id);
+        recordUserClickData(
+            'replay',
+            '',
+            sdkRecordId(selectedRecordingDetails.id),
+        );
         setPlayStatus('playing');
         if (resetStatus()) {
             trigger('closePanel', { action: 'closePanel' });
@@ -421,9 +455,9 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
     const handleVote = async (type: 'up' | 'down') => {
         if (!selectedRecordingDetails?.id) return;
-        let record: any;
+        let response: ApiResponse<SequenceList> | undefined;
         try {
-            record = await vote({ id: selectedRecordingDetails.id }, type);
+            response = await vote({ id: selectedRecordingDetails.id }, type);
         } catch (e) {
             // Keep the counts and the user's vote as they were, and tell the user.
             console.error('Error sending vote:', describeError(e));
@@ -436,17 +470,28 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         }
         hasVotedRef.current = true;
 
+        // The counts are in `data`; an answer without it leaves them as they are.
+        const counts = response?.data;
         const newDetails = { ...selectedRecordingDetails };
-        newDetails.upVoteCount = record.upVoteCount;
-        newDetails.downVoteCount = record.downVoteCount;
+        newDetails.upVoteCount = counts?.upVoteCount ?? newDetails.upVoteCount;
+        newDetails.downVoteCount =
+            counts?.downVoteCount ?? newDetails.downVoteCount;
         setSelectedRecordingDetails(newDetails);
 
         if (type === 'up') {
             setUserVote({ upvote: 1, downvote: 0 });
-            recordUserClickData('upVote', '', selectedRecordingDetails.id);
+            recordUserClickData(
+                'upVote',
+                '',
+                sdkRecordId(selectedRecordingDetails.id),
+            );
         } else {
             setUserVote({ upvote: 0, downvote: 1 });
-            recordUserClickData('downVote', '', selectedRecordingDetails.id);
+            recordUserClickData(
+                'downVote',
+                '',
+                sdkRecordId(selectedRecordingDetails.id),
+            );
         }
     };
 
@@ -462,8 +507,13 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
     // -- EDITING STEPS --
 
+    // The SDK types `startValidation` without an argument; its reducer takes the recording id.
+    const startRecordingValidation = startValidation as (
+        recordingId?: SequenceList['id'],
+    ) => ReturnType<typeof startValidation>;
+
     const storeRecording = async (
-        data: any,
+        data: RecordedStep[],
         enableValidation: boolean = true,
     ) => {
         const updatedRecordingDetails = {
@@ -478,7 +528,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         );
         if (enableValidation) {
             DigitalAssistantCoreSDK.dispatch(
-                startValidation(selectedRecordingDetails.id),
+                startRecordingValidation(selectedRecordingDetails.id),
             );
         }
     };
@@ -496,7 +546,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
             setEditingStepIndex(index);
             DigitalAssistantCoreSDK.dispatch(
                 startStepEditing({
-                    recordingId: selectedRecordingDetails.id,
+                    recordingId: sdkRecordId(selectedRecordingDetails.id),
                     index: index,
                     stepData: JSON.parse(JSON.stringify(item)), // Deep copy for robust backup
                 }),
@@ -504,11 +554,11 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         }
     };
 
-    const handleValidateStep = (_stepData: any) => {
+    const handleValidateStep = (_stepData: StepEditData) => {
         if (editingStepIndex !== null && selectedRecordingDetails?.id) {
             resetStatus(); // Clear all step statuses before starting validation playback
             DigitalAssistantCoreSDK.dispatch(
-                startValidation(selectedRecordingDetails.id),
+                startRecordingValidation(selectedRecordingDetails.id),
             );
             trigger('closePanel', { action: 'closePanel' });
             handlePlayStatusChange('on');
@@ -517,14 +567,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         }
     };
 
-    const handleSaveEditedStep = async (stepData: {
-        title: string;
-        delay?: number;
-        type?: string;
-        tooltip?: string;
-        skipDuringPlay?: boolean;
-        personalInformation?: boolean;
-    }) => {
+    const handleSaveEditedStep = async (stepData: StepEditData) => {
         if (
             editingStepIndex !== null &&
             selectedRecordingDetails?.userclicknodesSet
@@ -578,7 +621,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                         };
                         await updateRecordClicks(modifiedData);
                         await updateSequenceIndexService(
-                            selectedRecordingDetails.id,
+                            sdkRecordId(selectedRecordingDetails.id),
                         );
                     }
 
@@ -596,7 +639,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                     recordUserClickData(
                         'editStep',
                         '',
-                        selectedRecordingDetails.id,
+                        sdkRecordId(selectedRecordingDetails.id),
                     );
 
                     if (refetchSearch) refetchSearch('on');
@@ -662,7 +705,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
             recordUserClickData(
                 'playBackError',
                 '',
-                selectedRecordingDetails.id,
+                sdkRecordId(selectedRecordingDetails.id),
             );
             trigger('openPanel', { action: 'openPanel' });
         }
@@ -690,7 +733,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
     // -- MISSING FEATURES IMPLEMENTATION --
 
-    const getAllLabels = () => {
+    const getAllLabels = (): SequenceLabel[] => {
         try {
             const names = JSON.parse(selectedRecordingDetails?.name || '[]');
             return Array.isArray(names)
@@ -713,16 +756,19 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         editorStartNameRef.current = startName;
         setName(startName);
         setLabels(allLabels.slice(1));
-        setInputError((e: Record<string, unknown>) => ({ ...e, name: false }));
+        setInputError((e) => ({ ...e, name: false }));
 
         if (selectedRecordingDetails?.additionalParams) {
             setTmpPermissionsObj({
-                ...selectedRecordingDetails.additionalParams,
+                ...readAdditionalParams(
+                    selectedRecordingDetails.additionalParams,
+                ),
             });
         }
         // The switch follows the recording on each opening: a delay of 0, or none, opens it off.
-        const storedDelay =
-            selectedRecordingDetails?.additionalParams?.slowPlaybackTime;
+        const storedDelay = readAdditionalParams(
+            selectedRecordingDetails?.additionalParams,
+        ).slowPlaybackTime;
         setSlowPlayback(!!storedDelay);
         if (storedDelay) setDelayPlaybackTime(storedDelay);
 
@@ -734,11 +780,11 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     const validateChange = async (value: string) => {
         setName(value);
         if (!value.trim()) {
-            setInputError((e: any) => ({ ...e, name: true }));
+            setInputError((e) => ({ ...e, name: true }));
             return false;
         }
-        setInputAlert((a: any) => ({ ...a, name: false }));
-        setInputError((e: any) => ({ ...e, name: false }));
+        setInputAlert((a) => ({ ...a, name: false }));
+        setInputError((e) => ({ ...e, name: false }));
         return true;
     };
 
@@ -766,11 +812,10 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         if (!value.trim()) return;
         const { cleaned, hasProfanity } = await checkProfanityImproved(value);
         if (hasProfanity) {
-            setInputAlert((a: any) => ({ ...a, mainLabelProfanity: true }));
+            setInputAlert((a) => ({ ...a, mainLabelProfanity: true }));
         } else {
-            setInputAlert((a: any) => ({ ...a, mainLabelProfanity: false }));
+            setInputAlert((a) => ({ ...a, mainLabelProfanity: false }));
         }
-        setInputAt('');
         setName(cleaned);
         return validateChange(cleaned);
     };
@@ -780,13 +825,13 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         updatedLabels[index] = { ...updatedLabels[index], label: value };
         setLabels(updatedLabels);
         if (!value.trim()) {
-            setInputError((e: any) => ({
+            setInputError((e) => ({
                 ...e,
                 [`label${index}`]: { error: true },
             }));
             return false;
         }
-        setInputError((e: any) => ({
+        setInputError((e) => ({
             ...e,
             [`label${index}`]: { error: false },
         }));
@@ -802,7 +847,6 @@ function RecordingDetailBody(props: RecordingDetailProps) {
             profanity: hasProfanity,
         };
         setLabels(updatedLabels);
-        setInputAt('');
         return onExtraLabelChange(index, cleaned);
     };
 
@@ -815,8 +859,8 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         setLabels(updated);
     };
 
-    const handlePermissions = (key: string, value: any) => {
-        setTmpPermissionsObj((prev: any) => {
+    const handlePermissions = (key: string, value: unknown) => {
+        setTmpPermissionsObj((prev) => {
             const updated = { ...prev };
             // A permission that is turned off is saved as `false`: the Server merges `additionalParams`
             // and never removes a key, and it cannot store `null`.
@@ -833,11 +877,11 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         if (!isNaN(value)) {
             setDelayPlaybackTime(value);
         } else {
-            setInputError((e: any) => ({ ...e, slowPlayBackTime: true }));
+            setInputError((e) => ({ ...e, slowPlayBackTime: true }));
         }
     };
 
-    const getStepLabel = (item: any): string => {
+    const getStepLabel = (item: RecordedStep): string => {
         const objData = getObjData(item?.objectdata);
         return objData?.meta?.displayText || item?.clickednodename || 'Step';
     };
@@ -859,10 +903,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
             const isNameChanged =
                 name !== startName && name !== startName.trim();
             if (!name.trim() || (name.length > 100 && isNameChanged)) {
-                setInputError((e: Record<string, unknown>) => ({
-                    ...e,
-                    name: true,
-                }));
+                setInputError((e) => ({ ...e, name: true }));
                 addNotification(
                     'Validation Error',
                     result.error || 'Sequence name is invalid.',
@@ -887,8 +928,9 @@ function RecordingDetailBody(props: RecordingDetailProps) {
 
             // 3. Merge additional params (permissions + slow playback)
             const mergedParams = { ...tmpPermissionsObj };
-            const storedDelay =
-                selectedRecordingDetails.additionalParams?.slowPlaybackTime;
+            const storedDelay = readAdditionalParams(
+                selectedRecordingDetails.additionalParams,
+            ).slowPlaybackTime;
             if (config?.enableSlowReplay && slowPlayback) {
                 mergedParams.slowPlaybackTime = delayPlaybackTime;
             } else if (storedDelay !== undefined && storedDelay !== null) {
@@ -901,7 +943,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                 delete mergedParams.slowPlaybackTime;
             }
 
-            const payload: any = {
+            const payload = {
                 id: selectedRecordingDetails.id,
                 name: JSON.stringify(labelValues),
                 additionalParams: mergedParams,
@@ -996,7 +1038,9 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     useEffect(() => {
         if (selectedRecordingDetails?.additionalParams) {
             setTmpPermissionsObj({
-                ...selectedRecordingDetails.additionalParams,
+                ...readAdditionalParams(
+                    selectedRecordingDetails.additionalParams,
+                ),
             });
         }
     }, [
@@ -1047,7 +1091,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                                 recordUserClickData(
                                     'shareLink',
                                     '',
-                                    selectedRecordingDetails?.id,
+                                    sdkRecordId(selectedRecordingDetails?.id),
                                 )
                             }
                             onDelete={handleDeleteClick}
@@ -1070,7 +1114,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                     {/* Player Controls with Feedback Buttons */}
                     <div className="content-stretch flex gap-[10px] items-center px-0 py-[16px] rounded-[4px] w-full">
                         <PlayerControls
-                            status={(playStatus as any) || 'idle'}
+                            status={playStatus || 'idle'}
                             onPlay={() => {
                                 trigger('closePanel', { action: 'closePanel' });
                                 handlePlayStatusChange('on');
@@ -1165,7 +1209,6 @@ function RecordingDetailBody(props: RecordingDetailProps) {
                     setLabels={setLabels}
                     inputError={inputError}
                     inputAlert={inputAlert}
-                    setInputAt={setInputAt}
                     validateChange={validateChange}
                     checkMainLabelProfanity={checkMainLabelProfanity}
                     onExtraLabelChange={onExtraLabelChange}

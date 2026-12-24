@@ -5,7 +5,8 @@ import { CONFIG } from '@udan/digital-assistant-sdk';
 import { safeExecute } from './safeExecute';
 import { buildShareUrl } from './shareUrl';
 
-export const generateShareUrl = (recordingId: string): string => {
+/** An id that is not a string gives an empty URL (`buildShareUrl`). */
+export const generateShareUrl = (recordingId: string | number): string => {
     return safeExecute(
         () =>
             buildShareUrl(

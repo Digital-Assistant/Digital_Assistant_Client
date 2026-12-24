@@ -289,9 +289,7 @@ test('play one step: a step that is not found is logged and the panel opens agai
 test('vote: Like and Dislike go to the SDK with the recording id', async () => {
     const user = setup();
     impl.vote = async (_record: any, type: string) =>
-        type === 'up'
-            ? { upVoteCount: 5, downVoteCount: 1 }
-            : { upVoteCount: 4, downVoteCount: 2 };
+        type === 'up' ? boundary.voteAnswer(5, 1) : boundary.voteAnswer(4, 2);
     renderDetail();
     await ownerReady();
 
@@ -400,7 +398,7 @@ test('hidden: hiding the detail on the same instance removes its listeners and s
 
 test('another recording in the same place starts fresh: no vote or other state of the previous one stays', async () => {
     const user = setup();
-    impl.vote = async () => ({ upVoteCount: 5, downVoteCount: 1 });
+    impl.vote = async () => boundary.voteAnswer(5, 1);
     const first = makeRecording();
     const second = makeRecording({ id: 43, names: ['Other flow'] });
     const props = {
@@ -599,11 +597,42 @@ test('vote: a new vote wins over a stored vote that answers while the vote is se
         record.resolve({ upvote: 0, downvote: 1 });
     });
     await act(async () => {
-        finishVote({ upVoteCount: 5, downVoteCount: 1 });
+        finishVote(boundary.voteAnswer(5, 1));
     });
 
     assert.equal(voteFill('Like'), VOTE_FILLED);
     assert.equal(voteFill('Dislike'), 'none');
+});
+
+// The counts are not shown; leaving the recording stores it, with the counts it holds.
+async function countsAfterAVote(answer: unknown) {
+    const user = setup();
+    impl.vote = async () => answer;
+    renderDetail({
+        data: { ...makeRecording(), upVoteCount: 3, downVoteCount: 2 },
+    });
+    await ownerReady();
+
+    await user.click(screen.getByRole('button', { name: 'Like' }));
+    await waitFor(() => assert.equal(voteFill('Like'), VOTE_FILLED));
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+
+    const { upVoteCount, downVoteCount } = storedRecording();
+    return { upVoteCount, downVoteCount };
+}
+
+test('vote: the new counts are read from the data of the answer', async () => {
+    assert.deepEqual(await countsAfterAVote(boundary.voteAnswer(7, 4)), {
+        upVoteCount: 7,
+        downVoteCount: 4,
+    });
+});
+
+test('vote: an answer without data keeps the counts and still shows the vote', async () => {
+    assert.deepEqual(
+        await countsAfterAVote({ status: 200, statusText: 'OK' }),
+        { upVoteCount: 3, downVoteCount: 2 },
+    );
 });
 
 test('vote: a failed read of the stored vote is logged and the completed play status is still shown', async (t) => {

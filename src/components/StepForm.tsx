@@ -15,6 +15,15 @@ import {
     startValidation,
     updateDraftChanges,
 } from '@udan/digital-assistant-sdk';
+import type { RecordedElementSelection } from '@udan/digital-assistant-sdk';
+import type {
+    AdditionalParams,
+    PanelConfig,
+    RecordedStep,
+    SequenceLabel,
+    StepEditData,
+    StepMeta,
+} from '../features/sequence/recording';
 import { coreSDK as DigitalAssistantCoreSDK } from '../services/coreSDK';
 import { translate } from '../util/translation';
 import { addNotification } from '../util/addNotification';
@@ -36,35 +45,35 @@ interface StepFormProps {
     delay?: string | number;
     type?: string;
     tooltip?: string;
-    recordData?: any[];
+    recordData?: RecordedStep[];
     stepIndex?: number;
-    storeRecording?: (data: any[]) => void;
-    config?: any;
+    storeRecording?: (data: RecordedStep[]) => void;
+    config?: PanelConfig;
 
     // Editing mode props
-    onSave?: (stepData: any) => void;
-    onValidate?: (stepData: any) => void;
+    onSave?: (stepData: StepEditData) => void;
+    onValidate?: (stepData: StepEditData) => void;
     validationCompleted?: boolean;
     validationRequired?: boolean;
 
     // Recording mode props
-    onSaveStep?: (stepData: any) => void; // alias for onSave in recording
+    onSaveStep?: (stepData: StepEditData) => void; // alias for onSave in recording
     onFinalSave?: (data: {
         name: string;
         labels: string[];
-        additionalParams: any;
+        additionalParams: AdditionalParams;
     }) => void;
     completedSteps?: Array<{ number: number; title: string }>;
     sequenceName?: string;
-    sequenceLabels?: { label: string; profanity?: boolean }[];
-    permissionsConfig?: any;
-    tmpPermissions?: any;
-    onPermissionsChange?: (key: string, value: any) => void;
+    sequenceLabels?: SequenceLabel[];
+    permissionsConfig?: object;
+    tmpPermissions?: AdditionalParams;
+    onPermissionsChange?: (key: string, value: unknown) => void;
 }
 
 // One shared empty list for the `sequenceLabels` default. A `= []` default makes a new array on each
 // render, and the effect that depends on `sequenceLabels` then runs on each render without end.
-const NO_SEQUENCE_LABELS: { label: string; profanity?: boolean }[] = [];
+const NO_SEQUENCE_LABELS: SequenceLabel[] = [];
 
 // The classes of the visible field labels.
 const FIELD_LABEL =
@@ -116,12 +125,14 @@ export function StepForm({
     // Sequence-level state (recording mode)
     const [localSeqName, setLocalSeqName] = useState(sequenceName);
     const [localLabels, setLocalLabels] = useState(sequenceLabels);
-    const [optionsArray, setOptionsArray] = useState<any[]>([]);
+    const [optionsArray, setOptionsArray] = useState<
+        { value: string; text?: string }[]
+    >([]);
 
     const isInternalChange = useRef(false);
 
     const currentStep = recordData[stepIndex];
-    const stepMeta = currentStep
+    const stepMeta: StepMeta = currentStep
         ? (getObjData(currentStep.objectdata)?.meta ?? {})
         : {};
     const [homeValue, setHomeValue] = useState(
@@ -132,7 +143,7 @@ export function StepForm({
     useEffect(() => {
         if (currentStep) {
             const node = getObjData(currentStep.objectdata);
-            const meta = node?.meta ?? {};
+            const meta: StepMeta = node?.meta ?? {};
 
             // Mark as internal change to prevent the draft sync effect from firing back
             isInternalChange.current = true;
@@ -175,7 +186,7 @@ export function StepForm({
                 systemTag: '',
             };
 
-            const tempOptionsArray: any[] = [];
+            const tempOptionsArray: { value: string; text?: string }[] = [];
             const elements = fetchHtmlFormElements();
 
             if (currentSelectedElement.inputElement === '') {
@@ -249,9 +260,9 @@ export function StepForm({
     useEffect(() => {
         if (mode === 'editing' && currentStep && !isInternalChange.current) {
             const currentObjData = getObjData(currentStep.objectdata);
-            const currentMeta = currentObjData?.meta || {};
+            const currentMeta: StepMeta = currentObjData?.meta || {};
 
-            let selectedElement: typeof currentMeta.selectedElement =
+            let selectedElement: RecordedElementSelection | undefined =
                 currentMeta.selectedElement
                     ? { ...currentMeta.selectedElement }
                     : {

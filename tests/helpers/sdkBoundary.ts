@@ -21,10 +21,17 @@ export const calls: Record<string, any[][]> = {};
 /** Requests that reached the SDK's HTTP client without a double; must stay empty. */
 export const strayRequests: string[] = [];
 
+/** The answer of the SDK's `vote()`: the recording with its new counts is in `data`. */
+export const voteAnswer = (upVoteCount: number, downVoteCount: number) => ({
+    data: { upVoteCount, downVoteCount },
+    status: 200,
+    statusText: 'OK',
+});
+
 export const defaults: Record<string, AnyFn> = {
     getUserId: async () => 'user-1',
     getVoteRecord: async () => null,
-    vote: async () => ({ upVoteCount: 1, downVoteCount: 0 }),
+    vote: async () => voteAnswer(1, 0),
     deleteRecording: async () => ({}),
     recordUserClickData: () => undefined,
     matchNode: async () => true,

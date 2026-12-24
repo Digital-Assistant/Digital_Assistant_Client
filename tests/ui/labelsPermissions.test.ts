@@ -453,6 +453,33 @@ test('slow replay: a stored 0 opens with the switch off, also after a cancelled 
     assert.deepEqual(lastPayload().additionalParams, { slowPlaybackTime: 0 });
 });
 
+// ── additionalParams that is not an object ─────────────────────────────────
+
+for (const [kind, additionalParams] of [
+    ['a string', '{"hidden":true,"slowPlaybackTime":3}'],
+    ['null', null],
+] as const) {
+    test(`labels: with additionalParams as ${kind}, nothing is ticked and a save sends no index keys`, async () => {
+        const user = setup();
+        renderDetail({ data: { ...makeRecording(), additionalParams } });
+        await openLabelEditor(user);
+
+        assert.equal(
+            (
+                screen.getByRole('checkbox', {
+                    name: 'hidden',
+                }) as HTMLInputElement
+            ).checked,
+            false,
+        );
+        assertAbsent(delayInput(), 'the slow replay switch is off');
+        await user.click(screen.getByRole('button', { name: 'save' }));
+
+        assert.deepEqual(lastPayload().additionalParams, {});
+        assert.ok(await screen.findByText(translate('labelsUpdated')));
+    });
+}
+
 // ── the name check of the label editor ─────────────────────────────────────
 
 /** Puts `value` into the name field in one step; typing a long name key by key is slow. */

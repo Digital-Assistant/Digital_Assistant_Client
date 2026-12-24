@@ -72,7 +72,7 @@
     "test:screenshots": "playwright test --config tests/screenshots/playwright.config.ts",
     "test:screenshots:update": "playwright test --config tests/screenshots/playwright.config.ts --update-snapshots=all",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.tests.json",
-    "lint": "eslint . --max-warnings 382",
+    "lint": "eslint . --max-warnings 303",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "css:unstyled": "node scripts/css/find-unstyled-classes.cjs",
