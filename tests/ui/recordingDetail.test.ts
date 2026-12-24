@@ -295,11 +295,19 @@ test('vote: Like and Dislike go to the SDK with the recording id', async () => {
 
     await user.click(screen.getByRole('button', { name: 'Like' }));
     assert.deepEqual(calls.vote.at(-1), [{ id: 42 }, 'up']);
-    assert.deepEqual(calls.recordUserClickData.at(-1), ['upVote', '', 42]);
+    await waitFor(() =>
+        assert.deepEqual(calls.recordUserClickData.at(-1), ['upVote', '', 42]),
+    );
 
     await user.click(screen.getByRole('button', { name: 'Dislike' }));
     assert.deepEqual(calls.vote.at(-1), [{ id: 42 }, 'down']);
-    assert.deepEqual(calls.recordUserClickData.at(-1), ['downVote', '', 42]);
+    await waitFor(() =>
+        assert.deepEqual(calls.recordUserClickData.at(-1), [
+            'downVote',
+            '',
+            42,
+        ]),
+    );
 });
 
 test('vote: a failed vote is caught, nothing changes in the UI and the user is told', async () => {
@@ -415,10 +423,12 @@ test('another recording in the same place starts fresh: no vote or other state o
             .querySelector('path')
             ?.getAttribute('fill');
     await user.click(screen.getByRole('button', { name: 'Like' }));
-    assert.equal(
-        fillOf('Like'),
-        'hsl(var(--widget-icon-active))',
-        'the vote on the first recording is shown',
+    await waitFor(() =>
+        assert.equal(
+            fillOf('Like'),
+            'hsl(var(--widget-icon-active))',
+            'the vote on the first recording is shown',
+        ),
     );
 
     view.rerender(h(RecordingDetail, { ...props, data: second }));
