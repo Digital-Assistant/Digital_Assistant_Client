@@ -52,6 +52,11 @@ export const FUTURE_FEATURES = {
         status: 'dormant',
         summary: 'LabelEditor component; no screen renders it today.',
     },
+    instantStatusSave: {
+        status: 'dormant',
+        summary:
+            'Send a picked status to the Server at once (`saveAtOnce`); no screen reaches it today.',
+    },
     legacySession: {
         status: 'compat',
         summary:

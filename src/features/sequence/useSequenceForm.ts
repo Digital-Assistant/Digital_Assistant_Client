@@ -3,7 +3,7 @@
  * (a new recording) and the label editor (an opened recording) share it; `FinalSaveScreen` shows it.
  * Where the two screens differ, the difference is an option below.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     fetchStatuses,
     UDAConsoleLogger,
@@ -23,12 +23,16 @@ import {
 } from './recording';
 
 const MAX_NAME_LENGTH = 100;
+/** The replay delay, in seconds, that the form offers for a recording without one. */
+const DEFAULT_DELAY = 1;
 
 /** What a picked status changes besides the form: the opened recording. */
 interface StatusTarget {
     /**
      * Also send the status to the Server at once. The label editor sends it with its save, so this is
      * for a status control outside the editor; no screen shows one today.
+     *
+     * @future instantStatusSave - no screen shows a status control that uses it.
      */
     saveAtOnce: boolean;
     save: (params: AdditionalParams) => Promise<unknown>;
@@ -90,10 +94,17 @@ export function useSequenceForm({
     const [statusOptions, setStatusOptions] = useState<StatusRecord[]>([]);
     const [slowPlayback, setSlowPlayback] = useState(false);
     const [delayPlaybackTime, setDelayPlaybackTime] = useState<number | string>(
-        1,
+        DEFAULT_DELAY,
     );
     // The name that `openWith` set, to tell whether the user changed it.
     const startNameRef = useRef('');
+    // What the fields hold now, for a check that answers late.
+    const latestRef = useRef({ name, labels });
+    useLayoutEffect(() => {
+        latestRef.current = { name, labels };
+    }, [name, labels]);
+    // Counts the saves that a failed name check stopped.
+    const stoppedSavesRef = useRef(0);
 
     useEffect(() => {
         if (startParams) setParams({ ...readAdditionalParams(startParams) });
@@ -115,14 +126,14 @@ export function useSequenceForm({
         startNameRef.current = startName;
         setName(startName);
         setLabels(aliases);
-        setInputError((e) => ({ ...e, name: false }));
+        setInputError({});
+        setInputAlert({});
+        setSavingError(false);
         const stored = readAdditionalParams(startParams);
-        if (startParams) setParams({ ...stored });
+        setParams({ ...stored });
         // The switch follows the recording on each opening: a delay of 0, or none, opens it off.
         setSlowPlayback(!!stored.slowPlaybackTime);
-        if (stored.slowPlaybackTime) {
-            setDelayPlaybackTime(stored.slowPlaybackTime);
-        }
+        setDelayPlaybackTime(stored.slowPlaybackTime || DEFAULT_DELAY);
         setAdvBtnShow(showPermissions);
     };
 
@@ -176,8 +187,16 @@ export function useSequenceForm({
 
     const checkMainLabelProfanity = async (value: string) => {
         if (!value.trim()) return;
+        const stoppedSaves = stoppedSavesRef.current;
         const { cleaned, hasProfanity } = await checkProfanity(value);
+        // The user went on: the answer is about a text that is not in the field.
+        if (latestRef.current.name !== value) return;
         setInputAlert((a) => ({ ...a, mainLabelProfanity: hasProfanity }));
+        // A save stopped meanwhile: its error stays.
+        if (stoppedSaves !== stoppedSavesRef.current) {
+            setName(cleaned);
+            return false;
+        }
         return validateChange(cleaned);
     };
 
@@ -185,6 +204,10 @@ export function useSequenceForm({
         const updatedLabels = [...labels];
         updatedLabels[index] = { ...updatedLabels[index], label: value };
         setLabels(updatedLabels);
+        return checkTypedLabel(index, value);
+    };
+
+    const checkTypedLabel = (index: number, value: string) => {
         const isValid = isTypedNameValid(value);
         setInputError((e) => ({
             ...e,
@@ -194,12 +217,18 @@ export function useSequenceForm({
     };
 
     const checkLabelProfanity = async (index: number, value: string) => {
-        if (!value.trim()) return;
+        const checked = latestRef.current.labels[index];
+        if (!value.trim() || checked?.label !== value) return;
         const { cleaned, hasProfanity } = await checkProfanity(value);
-        const updatedLabels = [...labels];
-        updatedLabels[index] = { label: cleaned, profanity: hasProfanity };
-        setLabels(updatedLabels);
-        return onExtraLabelChange(index, cleaned);
+        // A change makes a new object, and a removed alias before it moves it: find the checked one.
+        const current = latestRef.current.labels.indexOf(checked);
+        if (current < 0) return;
+        setLabels((all) =>
+            all.map((l) =>
+                l === checked ? { label: cleaned, profanity: hasProfanity } : l,
+            ),
+        );
+        return checkTypedLabel(current, cleaned);
     };
 
     const addLabel = () =>
@@ -209,6 +238,15 @@ export function useSequenceForm({
         const updated = [...labels];
         updated.splice(index, 1);
         setLabels(updated);
+        // The errors are kept by place: those after the removed alias move with their alias.
+        setInputError((e) => {
+            const moved = { ...e };
+            for (let i = index; i < updated.length; i++) {
+                moved[`label${i}`] = moved[`label${i + 1}`];
+            }
+            delete moved[`label${updated.length}`];
+            return moved;
+        });
     };
 
     // ── Permissions, delay and status ──────────────────────────────────────────
@@ -262,6 +300,11 @@ export function useSequenceForm({
         return !name.trim() || (name.length > MAX_NAME_LENGTH && isChanged);
     };
 
+    const stopSave = () => {
+        stoppedSavesRef.current += 1;
+        setInputError((e) => ({ ...e, name: true }));
+    };
+
     /** Checks the name for a save. Returns the name to save, or `null` when the save has to stop. */
     const checkNameForSave = async (): Promise<string | null> => {
         if (waitForProfanityCheck && checkingProfanity) {
@@ -277,7 +320,7 @@ export function useSequenceForm({
             config?.enableProfanity,
         );
         if (isRefusedOnSave(result.success)) {
-            setInputError((e) => ({ ...e, name: true }));
+            stopSave();
             if (saveCheck === 'mustPass') {
                 UDAConsoleLogger.info(
                     'Submission blocked: Name validation failed - ' +
@@ -294,6 +337,15 @@ export function useSequenceForm({
         }
         if (!result.success || !result.data?.hasProfanity) return name;
         if (showCleanedName) setName(result.data.cleanedValue);
+        if (!result.data.cleanedValue.trim()) {
+            stopSave();
+            addNotification(
+                'Validation Error',
+                validateStepName('').error || 'Sequence name is invalid.',
+                'error',
+            );
+            return null;
+        }
         addNotification(
             'Profanity Detected',
             'Profanity has been removed from sequence name.',
