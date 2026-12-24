@@ -783,6 +783,112 @@ test('back: Go back leaves play mode, clears the SDK selection and calls onBack 
     );
 });
 
+test('open: the stored playing flag of another recording does not show Pause', async () => {
+    StorageUtil.setToStore('on', CONFIG.RECORDING_IS_PLAYING, true);
+    StorageUtil.setToStore(
+        makeRecording({ id: 7 }),
+        CONFIG.SELECTED_RECORDING,
+        false,
+    );
+    renderDetail();
+    await ownerReady();
+    await act(async () => {});
+
+    assert.ok(screen.getByRole('button', { name: 'Play' }));
+});
+
+test('pause: a playHandler prop receives off and PausePlay is triggered', async () => {
+    const user = setup();
+    const playHandler = mock.fn();
+    renderDetail({ playHandler });
+    await ownerReady();
+    await act(async () => {
+        document.dispatchEvent(new CustomEvent('ContinuePlay'));
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Pause' }));
+
+    assert.deepEqual(
+        playHandler.mock.calls.map((c) => c.arguments),
+        [['off']],
+    );
+    assert.deepEqual(panel.types(), ['ContinuePlay', 'PausePlay']);
+});
+
+test('replay: the statuses are cleared and the click is recorded before the panel closes, then playback starts', async () => {
+    const user = setup();
+    const data = makeRecording({
+        steps: [{ id: 1, label: 'One', status: 'completed' }],
+    });
+    const order: string[] = [];
+    const playHandler = mock.fn((status: string) => {
+        order.push(`play ${status}`);
+    });
+    renderDetail({ data, playHandler });
+    const restart = await screen.findByRole('button', { name: 'Restart' });
+    const seenAtClose: unknown[] = [];
+    const onClose = () => {
+        order.push('closePanel');
+        seenAtClose.push(
+            storedRecording().userclicknodesSet[0].status,
+            calls.recordUserClickData.at(-1)?.[0],
+        );
+    };
+    const onContinue = () => order.push('ContinuePlay');
+    document.addEventListener('closePanel', onClose);
+    document.addEventListener('ContinuePlay', onContinue);
+    try {
+        await user.click(restart);
+    } finally {
+        document.removeEventListener('closePanel', onClose);
+        document.removeEventListener('ContinuePlay', onContinue);
+    }
+
+    assert.deepEqual(order, ['closePanel', 'play on', 'ContinuePlay']);
+    assert.deepEqual(seenAtClose, [undefined, 'replay']);
+});
+
+test('play one step: nothing happens while the recording plays', async () => {
+    const user = setup();
+    renderDetail();
+    await ownerReady();
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+    panel.seen.length = 0;
+
+    await user.click(screen.getByText('Pay'));
+    await act(async () => {});
+
+    assert.equal(calls.matchNode, undefined);
+    assert.deepEqual(panel.types(), []);
+});
+
+// The test's onBack keeps the detail mounted, so the vote buttons show what a status reset left.
+test("vote: a status reset clears the user's vote when the recording does not play", async () => {
+    const user = setup();
+    impl.getVoteRecord = async () => ({ upvote: 1, downvote: 0 });
+    renderDetail();
+    await ownerReady();
+    await waitFor(() => assert.equal(voteFill('Like'), VOTE_FILLED));
+
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+
+    assert.equal(voteFill('Like'), 'none');
+    assert.equal(voteFill('Dislike'), 'none');
+});
+
+test("vote: a status reset keeps the user's vote while the recording plays", async () => {
+    const user = setup();
+    impl.getVoteRecord = async () => ({ upvote: 1, downvote: 0 });
+    renderDetail();
+    await ownerReady();
+    await waitFor(() => assert.equal(voteFill('Like'), VOTE_FILLED));
+    await user.click(screen.getByRole('button', { name: 'Play' }));
+
+    await user.click(screen.getByRole('button', { name: 'Go back' }));
+
+    assert.equal(voteFill('Like'), VOTE_FILLED);
+});
+
 test("the SDK's selected recording replaces the shown one while it plays: all steps completed shows Restart", async () => {
     const data = makeRecording();
     renderDetail({ data });
