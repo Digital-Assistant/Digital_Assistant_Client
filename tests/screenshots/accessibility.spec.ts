@@ -120,10 +120,24 @@ interface AxeNode {
 async function expectNoNewFindings(app: App, screenName: string) {
     // The fixed look of the screenshots: no hover colour, no colour half way through a transition, no toast.
     await app.settle();
+    // The panel's host is a child of <html>, next to <body>. axe cannot find the background of an element outside
+    // <body> and reports its contrast as "incomplete", so the host moves into <body> for the scan.
+    await app.page.evaluate(() =>
+        document.body.append(document.querySelector('udan-root')!),
+    );
     const results = await new AxeBuilder({ page: app.page })
         .include('#udan-react-root')
         .disableRules(HOST_PAGE_RULES)
         .analyze();
+
+    // Without this, a scan that measured no contrast at all would pass.
+    const measured = [...results.passes, ...results.violations]
+        .filter(({ id }) => id === 'color-contrast')
+        .flatMap(({ nodes }) => nodes);
+    expect(
+        measured.length,
+        `texts with a measured contrast on ${screenName}`,
+    ).toBeGreaterThan(0);
 
     const findings: string[] = [];
     for (const violation of results.violations) {
