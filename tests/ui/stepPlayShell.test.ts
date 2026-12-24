@@ -351,3 +351,44 @@ test('a step not found after Play on a card leaves the panel closed', async () =
     assert.deepEqual(panel.types(), []);
     assert.ok(screen.getByRole('button', { name: 'Open UDAN panel' }));
 });
+
+test('a new name stays after a late step name check wrote to the store while the panel was hidden', async () => {
+    const user = setup();
+    window.UDAGlobalConfig = makeConfig({ enableEditClickedName: true });
+    const check = Promise.withResolvers<unknown>();
+    renderShell();
+    await openPanel(user);
+    await user.click(screen.getByRole('button', { name: 'Edit recording' }));
+    await user.click(
+        screen.getByRole('button', { name: 'Edit Open the cart' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    await user.clear(screen.getByLabelText('Step name'));
+    await user.type(screen.getByLabelText('Step name'), 'Basket');
+    impl.validateStepNameWithProfanity = () => check.promise;
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getAllByRole('button', { name: 'Close' })[0]);
+    await act(async () => {
+        check.resolve({
+            success: true,
+            data: { hasProfanity: false, cleanedValue: 'Basket' },
+        });
+    });
+    assert.ok(selectedDispatches().at(-1)?.payload, 'the store has a copy');
+    impl.validateStepNameWithProfanity =
+        boundary.defaults.validateStepNameWithProfanity;
+
+    // End the step edit, then rename the recording.
+    await openPanel(user);
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(screen.getByRole('button', { name: 'Edit labels' }));
+    const name = screen.getByLabelText('Recording name') as HTMLInputElement;
+    await user.clear(name);
+    await user.type(name, 'New name');
+    await user.click(screen.getByRole('button', { name: 'save' }));
+    await screen.findByRole('heading', { name: 'New name' });
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await openPanel(user);
+
+    assert.equal((await editLabels(user)).value, 'New name');
+});
