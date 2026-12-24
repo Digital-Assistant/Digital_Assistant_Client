@@ -21,6 +21,9 @@ import { addNotification } from '../util/addNotification';
 import svgPaths from '../imports/svg-ckbrelabtn';
 import svgPathsNew from '../imports/svg-k4wo7ducks';
 import svgPathsMulti from '../imports/svg-xxlbqiqnh7';
+import { cn } from '../lib/cn';
+import { Button } from './Button';
+import { Field } from './Field';
 
 interface StepFormProps {
     mode: 'recording' | 'editing';
@@ -62,6 +65,12 @@ interface StepFormProps {
 // One shared empty list for the `sequenceLabels` default. A `= []` default makes a new array on each
 // render, and the effect that depends on `sequenceLabels` then runs on each render without end.
 const NO_SEQUENCE_LABELS: { label: string; profanity?: boolean }[] = [];
+
+// The classes of the visible field labels.
+const FIELD_LABEL =
+    "font-['Montserrat',sans-serif] font-medium text-[16px] text-black mb-2 block";
+const AI_FIELD_LABEL =
+    "font-['Montserrat',sans-serif] font-medium text-[16px] text-black block";
 
 export function StepForm({
     mode,
@@ -446,102 +455,50 @@ export function StepForm({
     };
 
     const renderActionButtons = () => {
+        // Save step is grey and disabled until the validation ran, yellow once it passed, black otherwise.
+        const saveWaitsForValidation =
+            mode === 'editing' && onValidate && !validationCompleted;
+        const saveIsValidated = mode === 'editing' && validationCompleted;
         return (
             <div className="flex gap-[10px] mb-3">
-                <button
-                    type="button"
+                <Button
                     onClick={onCancel}
-                    style={{
-                        flex: 1,
-                        backgroundColor: '#969696',
-                        height: '50px',
-                        borderRadius: '8px',
-                        fontFamily: 'Raleway, sans-serif',
-                        fontSize: '20px',
-                        color: 'white',
-                        border: 'none',
-                        cursor: 'pointer',
-                        transition: 'opacity 0.2s',
-                    }}
+                    className="flex-1 bg-[#969696] cursor-pointer transition-opacity duration-200 ease-[ease]"
                 >
                     Cancel
-                </button>
+                </Button>
                 {mode === 'editing' && onValidate && (
-                    <button
-                        type="button"
+                    <Button
                         onClick={handleValidate}
                         disabled={!validationRequired}
-                        style={{
-                            flex: 1,
-                            backgroundColor: validationRequired
-                                ? '#2563eb'
-                                : '#9ca3af',
-                            height: '50px',
-                            borderRadius: '8px',
-                            fontFamily: 'Raleway, sans-serif',
-                            fontSize: '20px',
-                            color: 'white',
-                            border: 'none',
-                            cursor: validationRequired
-                                ? 'pointer'
-                                : 'not-allowed',
-                            transition: 'all 0.2s',
-                            opacity: validationRequired ? 1 : 0.6,
-                        }}
+                        className={cn(
+                            'flex-1 transition-all duration-200 ease-[ease]',
+                            validationRequired
+                                ? 'bg-[#2563eb] cursor-pointer opacity-100'
+                                : 'bg-[#9ca3af] cursor-not-allowed opacity-60',
+                        )}
                     >
                         Validate
-                    </button>
+                    </Button>
                 )}
-                <button
-                    type="button"
+                <Button
                     onClick={handleSaveStep}
                     disabled={
                         mode === 'editing' && onValidate && !validationCompleted
                     }
-                    style={{
-                        flex: 1,
-                        height: '50px',
-                        borderRadius: '8px',
-                        fontFamily: 'Raleway, sans-serif',
-                        fontSize: '20px',
-                        color:
-                            mode === 'editing' && validationCompleted
-                                ? 'black'
-                                : 'white',
-                        transition: 'all 0.3s ease',
-                        cursor:
-                            mode === 'editing' &&
-                            onValidate &&
-                            !validationCompleted
-                                ? 'not-allowed'
-                                : 'pointer',
-                        backgroundColor:
-                            mode === 'editing' &&
-                            onValidate &&
-                            !validationCompleted
-                                ? '#9ca3af'
-                                : mode === 'editing' && validationCompleted
-                                  ? '#EAB308'
-                                  : '#000000',
-                        opacity:
-                            mode === 'editing' &&
-                            onValidate &&
-                            !validationCompleted
-                                ? 0.5
-                                : 1,
-                        boxShadow:
-                            mode === 'editing' && validationCompleted
-                                ? '0 0 15px rgba(234, 179, 8, 0.6)'
-                                : 'none',
-                        fontWeight:
-                            mode === 'editing' && validationCompleted
-                                ? 'bold'
-                                : 'normal',
-                        border: 'none',
-                    }}
+                    className={cn(
+                        'flex-1 cursor-pointer font-normal transition-all duration-300 ease-[ease]',
+                        saveWaitsForValidation &&
+                            'bg-[#9ca3af] cursor-not-allowed opacity-50',
+                        saveIsValidated &&
+                            'bg-[#eab308] text-black font-bold shadow-[0_0_15px_rgba(234,179,8,0.6)]',
+                        !saveWaitsForValidation &&
+                            !saveIsValidated &&
+                            'bg-black',
+                    )}
                 >
                     Save step
-                </button>
+                </Button>
             </div>
         );
     };
@@ -634,13 +591,20 @@ export function StepForm({
                         </div>
                     ) : (
                         <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
-                            <input
-                                type="text"
-                                value={homeValue}
-                                onChange={(e) => setHomeValue(e.target.value)}
-                                className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[20px] text-black tracking-[0.25px] leading-[20px]"
-                                autoFocus
-                            />
+                            <Field label="Step name" hideLabel>
+                                {(id) => (
+                                    <input
+                                        id={id}
+                                        type="text"
+                                        value={homeValue}
+                                        onChange={(e) =>
+                                            setHomeValue(e.target.value)
+                                        }
+                                        className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[20px] text-black tracking-[0.25px] leading-[20px]"
+                                        autoFocus
+                                    />
+                                )}
+                            </Field>
                             <button
                                 type="button"
                                 onClick={handleSaveHome}
@@ -795,6 +759,7 @@ export function StepForm({
                                             setShowSkipTooltip(false)
                                         }
                                         className="w-[18px] h-[18px]"
+                                        aria-label="Skip step help"
                                     >
                                         <svg
                                             className="block size-full"
@@ -891,6 +856,7 @@ export function StepForm({
                                         setShowPersonalTooltip(false)
                                     }
                                     className="w-[18px] h-[18px]"
+                                    aria-label="Personal data help"
                                 >
                                     <svg
                                         className="block size-full"
@@ -920,71 +886,78 @@ export function StepForm({
 
                     {(config.enableNodeTypeSelection || mode === 'editing') && (
                         <div className="mb-5">
-                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black mb-2 block">
-                                Type
-                            </label>
-                            <div className="relative bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center px-3">
-                                <select
-                                    value={selectedType}
-                                    onChange={(e) => {
-                                        const newValue = e.target.value;
-                                        setSelectedType(newValue);
+                            <Field label="Type" labelClassName={FIELD_LABEL}>
+                                {(id) => (
+                                    <div className="relative bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center px-3">
+                                        <select
+                                            id={id}
+                                            value={selectedType}
+                                            onChange={(e) => {
+                                                const newValue = e.target.value;
+                                                setSelectedType(newValue);
 
-                                        let isHighlight = false;
-                                        try {
-                                            const parsed = JSON.parse(newValue);
-                                            if (
-                                                parsed.systemTag === 'highlight'
-                                            )
-                                                isHighlight = true;
-                                        } catch (e) {
-                                            if (newValue === 'Highlight')
-                                                isHighlight = true;
-                                        }
+                                                let isHighlight = false;
+                                                try {
+                                                    const parsed =
+                                                        JSON.parse(newValue);
+                                                    if (
+                                                        parsed.systemTag ===
+                                                        'highlight'
+                                                    )
+                                                        isHighlight = true;
+                                                } catch (e) {
+                                                    if (
+                                                        newValue === 'Highlight'
+                                                    )
+                                                        isHighlight = true;
+                                                }
 
-                                        if (isHighlight)
-                                            setIsEditingTooltip(true);
+                                                if (isHighlight)
+                                                    setIsEditingTooltip(true);
 
-                                        if (
-                                            storeRecording &&
-                                            recordData.length > 0
-                                        ) {
-                                            const updated = updateStepType(
-                                                recordData,
-                                                stepIndex,
-                                                newValue,
-                                            );
-                                            storeRecording(updated);
-                                            if (mode === 'editing')
-                                                DigitalAssistantCoreSDK.dispatch(
-                                                    startValidation(),
-                                                );
-                                        }
-                                    }}
-                                    className="flex-1 bg-transparent border-none outline-none font-['Raleway',sans-serif] text-[14px] text-black appearance-none cursor-pointer"
-                                >
-                                    {optionsArray.map((eachOption) => (
-                                        <option
-                                            key={eachOption.text}
-                                            value={eachOption.value}
+                                                if (
+                                                    storeRecording &&
+                                                    recordData.length > 0
+                                                ) {
+                                                    const updated =
+                                                        updateStepType(
+                                                            recordData,
+                                                            stepIndex,
+                                                            newValue,
+                                                        );
+                                                    storeRecording(updated);
+                                                    if (mode === 'editing')
+                                                        DigitalAssistantCoreSDK.dispatch(
+                                                            startValidation(),
+                                                        );
+                                                }
+                                            }}
+                                            className="flex-1 bg-transparent border-none outline-none font-['Raleway',sans-serif] text-[14px] text-black appearance-none cursor-pointer"
                                         >
-                                            {eachOption.text}
-                                        </option>
-                                    ))}
-                                </select>
-                                <div className="absolute right-3 w-6 h-6 pointer-events-none">
-                                    <svg
-                                        className="block size-full"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                    >
-                                        <path
-                                            d={svgPathsNew.p37cfbaf0}
-                                            fill="black"
-                                        />
-                                    </svg>
-                                </div>
-                            </div>
+                                            {optionsArray.map((eachOption) => (
+                                                <option
+                                                    key={eachOption.text}
+                                                    value={eachOption.value}
+                                                >
+                                                    {eachOption.text}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <div className="absolute right-3 w-6 h-6 pointer-events-none">
+                                            <svg
+                                                className="block size-full"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                            >
+                                                <path
+                                                    d={svgPathsNew.p37cfbaf0}
+                                                    fill="black"
+                                                />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                )}
+                            </Field>
                         </div>
                     )}
 
@@ -1010,15 +983,25 @@ export function StepForm({
                                     </div>
                                 ) : (
                                     <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
-                                        <input
-                                            type="text"
-                                            value={tooltipValue}
-                                            onChange={(e) =>
-                                                setTooltipValue(e.target.value)
-                                            }
-                                            placeholder="Custom Tool Tip (optional)"
-                                            className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
-                                        />
+                                        <Field
+                                            label="Custom tool tip"
+                                            hideLabel
+                                        >
+                                            {(id) => (
+                                                <input
+                                                    id={id}
+                                                    type="text"
+                                                    value={tooltipValue}
+                                                    onChange={(e) =>
+                                                        setTooltipValue(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="Custom Tool Tip (optional)"
+                                                    className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
+                                                />
+                                            )}
+                                        </Field>
                                         <button
                                             type="button"
                                             onClick={handleSaveTooltip}
@@ -1046,90 +1029,108 @@ export function StepForm({
 
                     {(config.enableSlowReplay || mode === 'editing') && (
                         <div className="mb-5">
-                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black mb-2 block">
-                                Delay
-                            </label>
-                            <input
-                                type="number"
-                                placeholder="Delay in seconds (optional)"
-                                value={delaySeconds}
-                                onChange={(e) => {
-                                    setDelaySeconds(e.target.value);
-                                    setEnableSlowReplay(!!e.target.value);
-                                    if (mode === 'editing')
-                                        DigitalAssistantCoreSDK.dispatch(
-                                            startValidation(),
-                                        );
-                                }}
-                                className="w-full bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none"
-                            />
-                        </div>
-                    )}
-
-                    {config.enableAISearch && (
-                        <div className="mb-5 space-y-3">
-                            <label className="font-['Montserrat',sans-serif] font-medium text-[16px] text-black block">
-                                AI Input
-                            </label>
-                            <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
-                                <input
-                                    type="text"
-                                    value={inputTypeValue}
-                                    onChange={(e) =>
-                                        setInputTypeValue(e.target.value)
-                                    }
-                                    placeholder="Input label (e.g. First Name)"
-                                    className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        if (
-                                            storeRecording &&
-                                            recordData.length > 0
-                                        ) {
-                                            storeRecording(
-                                                updateCustomMetadataService(
-                                                    recordData,
-                                                    stepIndex,
-                                                    'inputType',
-                                                    inputTypeValue,
-                                                ),
+                            <Field label="Delay" labelClassName={FIELD_LABEL}>
+                                {(id) => (
+                                    <input
+                                        id={id}
+                                        type="number"
+                                        placeholder="Delay in seconds (optional)"
+                                        value={delaySeconds}
+                                        onChange={(e) => {
+                                            setDelaySeconds(e.target.value);
+                                            setEnableSlowReplay(
+                                                !!e.target.value,
                                             );
                                             if (mode === 'editing')
                                                 DigitalAssistantCoreSDK.dispatch(
                                                     startValidation(),
                                                 );
-                                        }
-                                    }}
-                                    className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded"
-                                    aria-label="Save input label"
-                                >
-                                    <svg
-                                        className="w-4 h-4"
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="white"
-                                    >
-                                        <path
-                                            d="M5 13l4 4L19 7"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
+                                        }}
+                                        className="w-full bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none"
+                                    />
+                                )}
+                            </Field>
+                        </div>
+                    )}
+
+                    {config.enableAISearch && (
+                        <div className="mb-5 space-y-3">
+                            <Field
+                                label="AI Input"
+                                labelClassName={AI_FIELD_LABEL}
+                            >
+                                {(id) => (
+                                    <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
+                                        <input
+                                            id={id}
+                                            type="text"
+                                            value={inputTypeValue}
+                                            onChange={(e) =>
+                                                setInputTypeValue(
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Input label (e.g. First Name)"
+                                            className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
                                         />
-                                    </svg>
-                                </button>
-                            </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (
+                                                    storeRecording &&
+                                                    recordData.length > 0
+                                                ) {
+                                                    storeRecording(
+                                                        updateCustomMetadataService(
+                                                            recordData,
+                                                            stepIndex,
+                                                            'inputType',
+                                                            inputTypeValue,
+                                                        ),
+                                                    );
+                                                    if (mode === 'editing')
+                                                        DigitalAssistantCoreSDK.dispatch(
+                                                            startValidation(),
+                                                        );
+                                                }
+                                            }}
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-[30px] flex items-center justify-center bg-black rounded"
+                                            aria-label="Save input label"
+                                        >
+                                            <svg
+                                                className="w-4 h-4"
+                                                fill="none"
+                                                viewBox="0 0 24 24"
+                                                stroke="white"
+                                            >
+                                                <path
+                                                    d="M5 13l4 4L19 7"
+                                                    strokeWidth="2"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                )}
+                            </Field>
                             <div className="relative bg-white h-[46px] rounded-[8px] shadow-[0px_4px_4px_0px_rgba(0,0,0,0.25)] flex items-center pl-3 pr-14">
-                                <input
-                                    type="text"
-                                    value={inputTypeDescription}
-                                    onChange={(e) =>
-                                        setInputTypeDescription(e.target.value)
-                                    }
-                                    placeholder="Input description (e.g. Enter the user's first name)"
-                                    className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
-                                />
+                                <Field label="AI input description" hideLabel>
+                                    {(id) => (
+                                        <input
+                                            id={id}
+                                            type="text"
+                                            value={inputTypeDescription}
+                                            onChange={(e) =>
+                                                setInputTypeDescription(
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="Input description (e.g. Enter the user's first name)"
+                                            className="flex-1 bg-transparent border-none outline-none font-['Roboto',sans-serif] text-[14px] text-black"
+                                        />
+                                    )}
+                                </Field>
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -1176,13 +1177,12 @@ export function StepForm({
 
                     {mode === 'recording' && (
                         <div className="mt-4">
-                            <button
-                                type="button"
+                            <Button
                                 onClick={handleFinalAction}
-                                className="w-full bg-black h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white hover:opacity-90 transition-opacity mb-3"
+                                className="w-full bg-black hover:opacity-90 transition-opacity mb-3"
                             >
                                 Finish Recording
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </div>

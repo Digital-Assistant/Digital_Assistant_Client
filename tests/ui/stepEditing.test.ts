@@ -137,7 +137,7 @@ test('edit step: Edit shows the edit icons and the icon of a step starts the ste
         'no edit icons before Edit',
     );
     await user.click(screen.getByRole('button', { name: 'Edit recording' }));
-    assert.ok(screen.getByRole('button', { name: 'Finish editing' }));
+    assert.ok(screen.getByRole('button', { name: 'Done editing' }));
     assert.ok(screen.getByRole('button', { name: 'Edit Enter the address' }));
 
     await user.click(
@@ -376,7 +376,7 @@ test('edit step: Done leaves the edit mode and cancels a step edit in progress',
     renderDetail();
     await openFirstStepForEdit(user);
 
-    await user.click(screen.getByRole('button', { name: 'Finish editing' }));
+    await user.click(screen.getByRole('button', { name: 'Done editing' }));
 
     assertAbsent(screen.queryByText('Step 1'));
     assertAbsent(screen.queryByRole('button', { name: /^Edit Open/ }));
@@ -584,6 +584,24 @@ test('StepForm (editing): Save step stays off while the step is not validated, C
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     assert.equal(onCancel.mock.callCount(), 1);
 });
+
+for (const [state, props, weight] of [
+    ['recording', { mode: 'recording' }, 'font-normal'],
+    ['not validated', { validationCompleted: false }, 'font-normal'],
+    ['validated', { validationCompleted: true }, 'font-bold'],
+] as const) {
+    test(`StepForm: Save step keeps the Raleway family next to its font weight (${state})`, () => {
+        renderForm(props);
+
+        // tailwind-merge drops a font class that it takes for a weight when a later weight class follows.
+        const { classList } = screen.getByRole('button', { name: 'Save step' });
+        assert.ok(
+            classList.contains("font-[family-name:'Raleway',sans-serif]"),
+            `the family class is there: ${classList.value}`,
+        );
+        assert.ok(classList.contains(weight), `the weight is ${weight}`);
+    });
+}
 
 test("StepForm (editing): a name that is not accepted shows the SDK's message and nothing is stored", async () => {
     const user = setup();

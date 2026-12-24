@@ -15,6 +15,6 @@
     "tests/**",
     "*.js"
   ],
-  "ignoreDependencies": ["buffer", "@types/chrome", "@axe-core/playwright"],
+  "ignoreDependencies": ["buffer", "@types/chrome", "axe-core"],
   "rules": { "exports": "warn", "types": "warn", "duplicates": "warn" }
 }

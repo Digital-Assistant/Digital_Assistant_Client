@@ -430,6 +430,7 @@ export function Header({
                         <input
                             type="text"
                             placeholder="Search"
+                            aria-label="Search recordings"
                             value={localSearchValue}
                             onChange={(e) =>
                                 setLocalSearchValue(e.target.value)
@@ -607,6 +608,7 @@ export function Header({
                         <input
                             type="text"
                             placeholder="Search"
+                            aria-label="Search recordings"
                             value={localSearchValue}
                             onChange={(e) =>
                                 setLocalSearchValue(e.target.value)

@@ -121,6 +121,13 @@ test('a class that had no rule in the old sheet has a rule now', () => {
     }
 });
 
+test('the font class of the large buttons (Button.tsx) sets the family, not the weight', () => {
+    assert.match(
+        css,
+        /\.font-\\\[family-name[^{]*Raleway[^{]*\{\s*font-family: 'Raleway',\s*sans-serif;/,
+    );
+});
+
 test('no class that only parked/ uses is in the output', () => {
     const live = fs
         .readdirSync(path.join(ROOT, 'src'), { recursive: true })
