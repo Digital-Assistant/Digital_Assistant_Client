@@ -39,7 +39,10 @@ export function usePlayback({
 }: PlaybackOptions) {
     const [playStatus, setPlayStatus] = useState<PlayStatus>('');
 
-    /** Reflects the playing state if RECORDING_IS_PLAYING was set for this specific recording. */
+    /**
+     * Reflects the playing state if RECORDING_IS_PLAYING was set for this specific recording. On open,
+     * call it before `checkStatus`: completed steps win over the stored flag.
+     */
     const restorePlayStatus = () => {
         const storedPlayStatus = StorageUtil.getFromStore(
             CONFIG.RECORDING_IS_PLAYING,
@@ -102,10 +105,6 @@ export function usePlayback({
             }
         }
     };
-
-    useEffect(() => {
-        checkStatus();
-    }, [recording]);
 
     const updateStatus = async (index: number) => {
         const updatedNodes = recording.userclicknodesSet.map((node, i) => {

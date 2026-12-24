@@ -797,6 +797,24 @@ test('open: the stored playing flag of another recording does not show Pause', a
     assert.ok(screen.getByRole('button', { name: 'Play' }));
 });
 
+test('open: all steps completed wins over the stored playing flag, before the stored vote answers', async () => {
+    const data = makeRecording({
+        steps: [
+            { id: 1, label: 'One', status: 'completed' },
+            { id: 2, label: 'Two', status: 'completed' },
+        ],
+    });
+    StorageUtil.setToStore('on', CONFIG.RECORDING_IS_PLAYING, true);
+    StorageUtil.setToStore(data, CONFIG.SELECTED_RECORDING, false);
+    // The status is checked again after this read, so the read never answers here.
+    impl.getVoteRecord = () => new Promise(() => {});
+    renderDetail({ data });
+    await ownerReady();
+
+    assert.ok(screen.getByRole('button', { name: 'Restart' }));
+    assertAbsent(screen.queryByRole('button', { name: 'Pause' }));
+});
+
 test('pause: a playHandler prop receives off and PausePlay is triggered', async () => {
     const user = setup();
     const playHandler = mock.fn();

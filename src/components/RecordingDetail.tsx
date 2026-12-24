@@ -247,6 +247,8 @@ function RecordingDetailBody(
             },
         );
         setSteps(newSteps);
+        // This effect stays below the one that restores the playing flag, so completed steps win on open.
+        checkStatus();
     }, [selectedRecordingDetails]);
 
     // -- HANDLERS --
