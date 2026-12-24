@@ -526,6 +526,114 @@ test('vote: the button of the stored vote is filled and a new vote moves the fil
     await expectFill(FILLED, 'none');
 });
 
+// The stored vote answers when the test says so.
+function deferVoteRecord() {
+    const answer: {
+        resolve: (record: unknown) => void;
+        reject: (error: Error) => void;
+    } = { resolve: () => {}, reject: () => {} };
+    impl.getVoteRecord = () =>
+        new Promise((resolve, reject) => {
+            answer.resolve = resolve;
+            answer.reject = reject;
+        });
+    return answer;
+}
+
+const voteFill = (name: 'Like' | 'Dislike') =>
+    screen
+        .getByRole('button', { name })
+        .querySelector('path')
+        ?.getAttribute('fill');
+const VOTE_FILLED = 'hsl(var(--widget-icon-active))';
+
+test('vote: a stored vote that answers after a new vote does not replace it', async () => {
+    const user = setup();
+    const record = deferVoteRecord();
+    renderDetail();
+    await ownerReady();
+
+    await user.click(screen.getByRole('button', { name: 'Like' }));
+    await waitFor(() => assert.equal(voteFill('Like'), VOTE_FILLED));
+    await act(async () => {
+        record.resolve({ upvote: 0, downvote: 1 });
+    });
+
+    assert.equal(voteFill('Like'), VOTE_FILLED, 'the new vote stays');
+    assert.equal(voteFill('Dislike'), 'none');
+});
+
+test('vote: a stored vote that answers after a failed vote is shown', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const user = setup();
+    const record = deferVoteRecord();
+    impl.vote = async () => {
+        throw new Error('vote failed');
+    };
+    renderDetail();
+    await ownerReady();
+
+    await user.click(screen.getByRole('button', { name: 'Dislike' }));
+    await act(async () => {
+        record.resolve({ upvote: 1, downvote: 0 });
+    });
+
+    assert.equal(calls.vote.length, 1);
+    assert.equal(voteFill('Like'), VOTE_FILLED, 'the stored vote is shown');
+    assert.equal(voteFill('Dislike'), 'none');
+});
+
+test('vote: a new vote wins over a stored vote that answers while the vote is sent', async () => {
+    const user = setup();
+    const record = deferVoteRecord();
+    let finishVote: (counts: unknown) => void = () => {};
+    impl.vote = () =>
+        new Promise((resolve) => {
+            finishVote = resolve;
+        });
+    renderDetail();
+    await ownerReady();
+
+    await user.click(screen.getByRole('button', { name: 'Like' }));
+    await act(async () => {
+        record.resolve({ upvote: 0, downvote: 1 });
+    });
+    await act(async () => {
+        finishVote({ upVoteCount: 5, downVoteCount: 1 });
+    });
+
+    assert.equal(voteFill('Like'), VOTE_FILLED);
+    assert.equal(voteFill('Dislike'), 'none');
+});
+
+test('vote: a failed read of the stored vote is logged and the completed play status is still shown', async (t) => {
+    const logged = t.mock.method(console, 'error', () => {});
+    const record = deferVoteRecord();
+    const data = makeRecording({
+        steps: [
+            { id: 1, label: 'One', status: 'completed' },
+            { id: 2, label: 'Two', status: 'completed' },
+        ],
+    });
+    renderDetail({ data });
+    await ownerReady();
+    // Leave the completed status, so that only the check after the read can bring it back.
+    await act(async () => {
+        document.dispatchEvent(new CustomEvent('PausePlay'));
+    });
+    assert.ok(screen.getByRole('button', { name: 'Play' }));
+
+    await act(async () => {
+        record.reject(new Error('read failed'));
+    });
+
+    assert.ok(screen.getByRole('button', { name: 'Restart' }));
+    assert.deepEqual(
+        logged.mock.calls.map((c) => c.arguments),
+        [['Error reading the vote record:', 'read failed']],
+    );
+});
+
 test('delete: Delete asks first; No keeps the recording, Yes deletes it, refreshes the list and goes back', async () => {
     const user = setup();
     const { onBack, cancelHandler, refetchSearch, showLoader } = renderDetail();

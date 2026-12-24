@@ -107,6 +107,8 @@ function RecordingDetailBody(props: RecordingDetailProps) {
     const [statusOptions, setStatusOptions] = useState<any[]>([]);
     // The name the label editor opened with, to tell whether the user changed it.
     const editorStartNameRef = useRef('');
+    // Set when a vote succeeds: a stored vote that answers after it is out of date.
+    const hasVotedRef = useRef(false);
 
     // SDK State
     const [sdkState, setSdkState] = useState(
@@ -123,10 +125,19 @@ function RecordingDetailBody(props: RecordingDetailProps) {
         (async () => {
             setUserId(await getUserId());
             if (selectedRecordingDetails) {
-                let userRecord = await getVoteRecord({
-                    id: selectedRecordingDetails.id,
-                });
-                if (userRecord) setUserVote(userRecord);
+                try {
+                    const userRecord = await getVoteRecord({
+                        id: selectedRecordingDetails.id,
+                    });
+                    if (userRecord && !hasVotedRef.current) {
+                        setUserVote(userRecord);
+                    }
+                } catch (e) {
+                    console.error(
+                        'Error reading the vote record:',
+                        describeError(e),
+                    );
+                }
                 checkStatus();
             }
         })();
@@ -423,6 +434,7 @@ function RecordingDetailBody(props: RecordingDetailProps) {
             );
             return;
         }
+        hasVotedRef.current = true;
 
         const newDetails = { ...selectedRecordingDetails };
         newDetails.upVoteCount = record.upVoteCount;
