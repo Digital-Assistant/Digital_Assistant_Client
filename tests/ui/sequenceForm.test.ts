@@ -12,11 +12,10 @@ silenceConsoleLog();
 
 import { test, after, afterEach, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { assertAbsent } from '../helpers/domAssert.ts';
 import React from 'react';
 import { makeConfig, makeNode, makeRecording } from '../helpers/uiFixtures.ts';
 
-const { render, cleanup, screen, act, fireEvent } =
+const { render, renderHook, cleanup, screen, act, fireEvent } =
     await import('@testing-library/react');
 const userEvent = (await import('@testing-library/user-event')).default;
 const { Toaster } = await import('sonner');
@@ -27,6 +26,8 @@ const { RecordingScreen } =
     await import('../../src/components/RecordingScreen.tsx');
 const { RecordingDetail } =
     await import('../../src/components/RecordingDetail.tsx');
+const { useSequenceForm } =
+    await import('../../src/features/sequence/useSequenceForm.ts');
 const { translate } = await import('../../src/util/translation.ts');
 
 const { CONFIG, StorageUtil } = sdk;
@@ -534,6 +535,51 @@ test('label editor: a picked status is kept in the opened recording before the s
     await user.click(screen.getByRole('button', { name: 'Edit labels' }));
     assert.equal((await select()).value, '2');
     assert.equal(calls.updateRecording, undefined, 'nothing was sent');
+});
+
+// No screen shows a status control outside the label editor, so this drives the hook itself.
+test('useSequenceForm: with saveAtOnce a picked status is sent first and kept only when that succeeds', async (t) => {
+    t.mock.method(console, 'error', () => {});
+    const trace: unknown[] = [];
+    let isServerDown = false;
+    const { result } = renderHook(() =>
+        useSequenceForm({
+            startParams: undefined,
+            typingCheck: 'notEmpty',
+            saveCheck: 'emptyOrChangedLong',
+            waitForProfanityCheck: false,
+            showCleanedName: false,
+            addNewRecordingParams: false,
+            overwriteStoredDelay: true,
+            canSetStatus: true,
+            statusTarget: {
+                saveAtOnce: true,
+                save: async (params) => {
+                    trace.push(['save', params]);
+                    if (isServerDown) throw new Error('backend down');
+                },
+                keep: (params) => trace.push(['keep', params]),
+                showLoader: (show) => trace.push(['loader', show]),
+            },
+        }),
+    );
+
+    await act(() => result.current.fields.onStatusChange(2));
+    assert.deepEqual(trace, [
+        ['loader', true],
+        ['save', { status: 2 }],
+        ['keep', { status: 2 }],
+        ['loader', false],
+    ]);
+
+    trace.length = 0;
+    isServerDown = true;
+    await act(() => result.current.fields.onStatusChange(1));
+    assert.deepEqual(trace, [
+        ['loader', true],
+        ['save', { status: 1 }],
+        ['loader', false],
+    ]);
 });
 
 test("label editor: the status list is not asked for on someone else's recording", async () => {
