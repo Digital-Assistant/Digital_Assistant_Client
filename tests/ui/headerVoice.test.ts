@@ -92,9 +92,11 @@ after(() => {
     env.teardown();
 });
 
-function renderHeader() {
-    const onSearchChange = mock.fn();
-    const view = render(
+function renderHeader(
+    props: React.ComponentProps<typeof Header> = {},
+    onSearchChange = mock.fn(),
+) {
+    const element = (handler: typeof onSearchChange) =>
         h(
             AuthProvider,
             null,
@@ -102,17 +104,20 @@ function renderHeader() {
                 PanelPositionProvider,
                 null,
                 h(Header, {
-                    onSearchChange,
+                    onSearchChange: handler,
                     config: makeConfig({
                         enableSpeechToText: true,
                         enableMultilingual: true,
                     }),
+                    ...props,
                 }),
             ),
-        ),
-    );
+        );
+    const view = render(element(onSearchChange));
     const searches = () => onSearchChange.mock.calls.map((c) => c.arguments);
-    return { ...view, searches };
+    const changeHandler = (handler: typeof onSearchChange) =>
+        view.rerender(element(handler));
+    return { ...view, searches, changeHandler };
 }
 
 const current = () => recognisers[recognisers.length - 1];
@@ -213,4 +218,101 @@ test('voice search: another language is searched in English, or as heard when tr
         ['payer la facture', 'payer la facture'],
     ]);
     assert.equal(logged.mock.callCount(), 1);
+});
+
+test('voice search: a change of language or of the search handler replaces the recogniser', async () => {
+    const user = setup();
+    const { changeHandler } = renderHeader();
+    const first = current();
+
+    await user.click(screen.getByRole('button', { name: 'Translate' }));
+    await user.click(screen.getByRole('button', { name: 'Deutsch' }));
+    await waitFor(() => assertAbsent(screen.queryByText('Select Language')));
+
+    const second = current();
+    assert.equal(recognisers.length, 2);
+    assert.deepEqual(first.calls, ['abort']);
+    assert.deepEqual(
+        [first.onstart, first.onerror, first.onresult],
+        [null, null, null],
+    );
+
+    const next = mock.fn();
+    changeHandler(next);
+
+    assert.equal(recognisers.length, 3);
+    assert.deepEqual(second.calls, ['abort']);
+    assert.equal(second.onresult, null);
+    assert.equal(current().lang, 'de-DE', 'the chosen language stays');
+});
+
+test('voice search: English is not translated, and a new start takes a new result', async () => {
+    const translate = mock.fn(() => ({ translateText: async () => 'other' }));
+    Object.assign(core.coreSDK, { getTranslateService: translate });
+    const user = setup();
+    const { searches } = renderHeader();
+
+    for (const phrase of ['pay the bill', 'open a ticket']) {
+        await user.click(screen.getByRole('button', { name: 'Voice search' }));
+        await act(async () => {
+            await current().hear(phrase);
+        });
+    }
+
+    assert.deepEqual(searches(), [
+        ['pay the bill', 'pay the bill'],
+        ['open a ticket', 'open a ticket'],
+    ]);
+    assert.equal(translate.mock.callCount(), 0);
+});
+
+test('language list: the button and the backdrop close it', async () => {
+    const user = setup();
+    const { container } = renderHeader();
+    const translate = () => screen.getByRole('button', { name: 'Translate' });
+
+    assertAbsent(screen.queryByText('Select Language'));
+    await user.click(translate());
+    assert.ok(screen.getByText('Select Language'));
+    await user.click(translate());
+    assertAbsent(screen.queryByText('Select Language'));
+
+    await user.click(translate());
+    const backdrop = container.querySelector('div.fixed.inset-0');
+    assert.ok(backdrop instanceof window.HTMLElement);
+    await user.click(backdrop);
+    assertAbsent(screen.queryByText('Select Language'));
+});
+
+test('search bar: its state stays when the scroll moves it to the other place', async () => {
+    const user = setup();
+    const box = document.createElement('div');
+    renderHeader({ scrollContainerRef: { current: box } });
+    const scrollTo = (scrollTop: number) =>
+        act(async () => {
+            box.scrollTop = scrollTop;
+            box.dispatchEvent(new window.Event('scroll'));
+        });
+    const input = () => screen.getByPlaceholderText('Search');
+
+    await user.click(screen.getByRole('button', { name: 'Translate' }));
+    await user.click(screen.getByRole('button', { name: 'Deutsch' }));
+    await waitFor(() => assertAbsent(screen.queryByText('Select Language')));
+    await user.type(input(), 'pay');
+    await user.click(screen.getByRole('button', { name: 'Voice search' }));
+    await user.click(screen.getByRole('button', { name: 'Translate' }));
+    const atTop = input();
+    const recogniser = current();
+
+    for (const scrollTop of [11, 0]) {
+        await scrollTo(scrollTop);
+        assert.equal(searchValue(), 'pay');
+        assert.equal(micIsActive(), true);
+        assert.ok(screen.getByText('Select Language'));
+        assert.equal(current() === recogniser, true);
+    }
+    assert.equal(recogniser.lang, 'de-DE');
+    assert.deepEqual(recogniser.calls, ['start']);
+    // Each place has its own search bar, so the input is a new element after a swap.
+    assert.equal(input() === atTop, false);
 });
