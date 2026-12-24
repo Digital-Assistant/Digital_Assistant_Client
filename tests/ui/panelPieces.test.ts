@@ -304,9 +304,10 @@ test('ShareDialog: shows the link, copies it to the clipboard and closes on the 
     });
     assert.deepEqual(written, [url]);
 
+    // The backdrop is hidden from assistive technology (the keyboard closes the dialog with Escape).
     await act(async () => {
         fireEvent.click(
-            container.querySelector("[aria-label='Close dialog']") as Element,
+            container.querySelector("[aria-hidden='true']") as Element,
         );
     });
     assert.equal(closed, 1);

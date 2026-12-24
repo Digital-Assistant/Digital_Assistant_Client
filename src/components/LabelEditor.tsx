@@ -59,6 +59,7 @@ export function LabelEditor({
                                         : 'border-gray-300'
                                 }`}
                                 placeholder="Enter Label"
+                                aria-label={`Label ${index + 1}`}
                                 value={item.label}
                                 onChange={(e) =>
                                     handleLabelChange(index, e.target.value)
@@ -69,6 +70,7 @@ export function LabelEditor({
                                     type="button"
                                     onClick={() => removeLabel(index)}
                                     className="p-1 text-gray-500 hover:text-red-500"
+                                    aria-label={`Remove label ${index + 1}`}
                                 >
                                     <Delete size={16} />
                                 </button>

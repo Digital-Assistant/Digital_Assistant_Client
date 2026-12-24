@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { translate } from '../util/translation';
 import svgPathsNew from '../imports/svg-k4wo7ducks';
+import { Button } from './Button';
 import svgPathsMulti from '../imports/svg-xxlbqiqnh7';
 
 interface FinalSaveScreenProps {
@@ -106,6 +107,7 @@ export function FinalSaveScreen({
                             {translate('statusLabel')}
                         </p>
                         <select
+                            aria-label={translate('statusLabel')}
                             className="w-full bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none uda_exclude"
                             value={tmpPermissionsObj.status || 1}
                             onChange={(e) =>
@@ -215,6 +217,9 @@ export function FinalSaveScreen({
                                 <div className="flex items-center gap-[8px]">
                                     <input
                                         type="number"
+                                        aria-label={translate(
+                                            'delayTimePlaceHolder',
+                                        )}
                                         className="flex-1 bg-white border border-[#c8c8c8] h-[46px] rounded-[8px] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none uda_exclude"
                                         placeholder={translate(
                                             'delayTimePlaceHolder',
@@ -243,6 +248,7 @@ export function FinalSaveScreen({
                                 await checkMainLabelProfanity(e.target.value);
                             }}
                             placeholder="Enter Label"
+                            aria-label="Recording name"
                             className={`w-full bg-white border ${inputError.name ? 'border-red-500' : 'border-neutral-300'} h-[46px] rounded-[8px] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none`}
                         />
                         {config?.enableProfanity &&
@@ -284,12 +290,14 @@ export function FinalSaveScreen({
                                             );
                                         }}
                                         placeholder="Enter Label"
+                                        aria-label={`Alias ${index + 1}`}
                                         className={`flex-1 bg-white border ${inputError[`label${index}`]?.error ? 'border-red-500' : 'border-neutral-300'} h-[46px] rounded-[8px] px-3 font-['Raleway',sans-serif] text-[14px] text-black outline-none`}
                                     />
                                     <button
                                         type="button"
                                         onClick={() => removeLabel(index)}
                                         className="w-6 h-6 flex items-center justify-center"
+                                        aria-label={`Remove alias ${index + 1}`}
                                     >
                                         <svg
                                             className="w-5 h-5"
@@ -378,22 +386,20 @@ export function FinalSaveScreen({
 
             {/* Action buttons */}
             <div className="mt-4 flex gap-[10px] w-full mb-4">
-                <button
-                    type="button"
+                <Button
                     onClick={onCancel}
                     disabled={disableForm}
-                    className="flex-1 bg-[#969696] h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white disabled:opacity-50"
+                    className="flex-1 bg-[#969696] disabled:opacity-50"
                 >
                     Cancel
-                </button>
-                <button
-                    type="button"
+                </Button>
+                <Button
                     onClick={onSubmit}
                     disabled={disableForm || screenInfoNotAvailable}
-                    className="flex-1 bg-black h-[50px] rounded-[8px] font-['Raleway',sans-serif] text-[20px] text-white disabled:opacity-50"
+                    className="flex-1 bg-black disabled:opacity-50"
                 >
                     save
-                </button>
+                </Button>
             </div>
         </div>
     );

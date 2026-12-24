@@ -94,6 +94,7 @@ export function TitleBar({
                         >
                             <input
                                 type="text"
+                                aria-label="Recording title"
                                 value={editedTitle}
                                 onChange={(e) => setEditedTitle(e.target.value)}
                                 onKeyDown={(e) => {
@@ -187,7 +188,7 @@ export function TitleBar({
                                 'bg-blue-50 text-blue-600 border-blue-100',
                         )}
                         aria-label={
-                            isEditing ? 'Finish editing' : 'Edit recording'
+                            isEditing ? 'Done editing' : 'Edit recording'
                         }
                     >
                         {isEditing ? 'Done' : 'Edit'}
