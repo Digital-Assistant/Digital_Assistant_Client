@@ -2,7 +2,8 @@
 //
 //  - "@udan/digital-assistant-sdk" imported by the extension code (`src/`) and by the tests resolves
 //    to `sdkBoundary.ts`: the real SDK, with the functions that reach the backend replaced by
-//    recording doubles.
+//    recording doubles. The entry "@udan/digital-assistant-sdk/browser-env" resolves there too,
+//    so the content script gets the doubles of `checkBrowser` and `checkScreenSize`.
 //  - `src/services/coreSDK.ts` resolves to `coreSdkMock.ts`: a state container that records the
 //    actions the UI dispatches and lets a test push a new state.
 //
@@ -16,7 +17,8 @@ export async function resolve(specifier, context, nextResolve) {
     const fromPackage = parent.includes('/node_modules/');
 
     if (
-        specifier === '@udan/digital-assistant-sdk' &&
+        (specifier === '@udan/digital-assistant-sdk' ||
+            specifier === '@udan/digital-assistant-sdk/browser-env') &&
         parent !== SDK_BOUNDARY &&
         !fromPackage
     ) {

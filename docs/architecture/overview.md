@@ -14,7 +14,7 @@ map. [`README.md`](../../README.md) and [`AGENTS.md`](../../AGENTS.md) hold the 
 | --- | --- | --- |
 | `UDAInjectHeaders` | `src/InjectHeaders.ts` | Content script at `document_start`. Adds a script tag for `UDAHeaders.js` to the page |
 | `UDAHeaders` | `src/Headers.ts` | Runs in the page. Starts click tracking early, through `src/util/headers/clickTracking.ts`. It imports no SDK code and not the message contract, so the bundle stays small |
-| `UDAPluginSDK` | `src/ExtensionSDK.ts` | Content script at `document_end`. Checks browser and screen size, adds a script tag for `UDASdk.js`, and passes messages between the page and the background worker. It uses the names and types of [`src/messaging/contract.ts`](../../src/messaging/contract.ts). Page events are untrusted: a sign-in request reaches the worker only after a trusted click on the panel, each event maps to fixed actions, and a wrong shape is dropped ([ADR 0006](../adr/0006-one-message-contract.md)) |
+| `UDAPluginSDK` | `src/ExtensionSDK.ts` | Content script at `document_end`, about 17 KB: of the SDK it imports only `@udan/digital-assistant-sdk/browser-env`. Checks browser and screen size, adds a script tag for `UDASdk.js`, and passes messages between the page and the background worker. It uses the names and types of [`src/messaging/contract.ts`](../../src/messaging/contract.ts). Page events are untrusted: a sign-in request reaches the worker only after a trusted click on the panel, each event maps to fixed actions, and a wrong shape is dropped ([ADR 0006](../adr/0006-one-message-contract.md)) |
 | `UDASdk` | `src/main.tsx` | Runs in the page. Mounts the React panel (`src/App.tsx`) once the TEST or PROD choice is known (or after a short timeout). The mount is a `<udan-root>` element, a child of `<html>`, that holds `#udan-react-root` with an open shadow root; the panel renders into the `#udan-react-app-root` div inside that shadow root |
 | `UDABackground` | `src/Background.ts` | Service worker. Sign-in, session, and the environment choice. The entry file registers the listeners and makes the startup calls; the parts are in `src/worker/` ("Background worker" below) |
 | `UDAOptions` | `src/Options.ts` | Script of the options page `public/options.html` |
@@ -146,8 +146,8 @@ the content scripts, the worker and the panel UI.
 Three ways bring an SDK change into a build while it is tried (decision: [ADR 0002](../adr/0002-local-sdk-alias-and-sdk-pin-guard.md);
 steps: [`README.md`](../../README.md), "Trying an SDK change"):
 
-- **Local alias.** `UDAN_SDK_PATH` makes `scripts/sdk-alias.js` point webpack at an SDK checkout, in a development
-  build or `npm start` only. A production or qa build, or a build with `CI` set, refuses it.
+- **Local alias.** `UDAN_SDK_PATH` makes `scripts/sdk-alias.js` point webpack at an SDK checkout (the main entry and
+  `browser-env`), in a development build or `npm start` only. A production or qa build, or a build with `CI` set, refuses it.
 - **CI tarball.** An SDK CI tarball installed with `npm install --no-save` replaces the package in `node_modules`
   until the next `npm ci`.
 - **npm `dev` prerelease.** A `-dev.` version pinned in a pull request goes to TEST. The PROD guard refuses it.

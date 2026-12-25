@@ -19,7 +19,7 @@ The cross-repository decision is [workspace ADR 0005][workspace-adr-0005]. The n
 ## Decision
 
 1. **A development-only webpack alias.** `UDAN_SDK_PATH=<SDK checkout>` makes a development build or `npm start`
-   resolve `@udan/digital-assistant-sdk` from that checkout's built output
+   resolve `@udan/digital-assistant-sdk` and its `browser-env` entry from that checkout's built output
    ([`scripts/sdk-alias.js`](../../scripts/sdk-alias.js), used by [`webpack.config.js`](../../webpack.config.js)).
    Libraries that both repositories depend on, and React, resolve to the Client's own `node_modules`, so the bundle
    holds one copy of each. The build throws when the variable is set for a production or qa build, or when `CI` is

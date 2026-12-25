@@ -31,6 +31,11 @@ function fakeSdk(
         version: '0.0.0-test',
         main: './dist/index.cjs.js',
         module: './dist/index.esm.mjs',
+        exports: {
+            './browser-env': {
+                import: { default: './dist/browser-env.esm.mjs' },
+            },
+        },
         dependencies: { 'shared-lib': '^1.0.0', 'sdk-only-lib': '^1.0.0' },
         peerDependencies: { 'peer-lib': '^1.0.0' },
         ...pkg,
@@ -39,6 +44,10 @@ function fakeSdk(
         fs.mkdirSync(path.join(dir, 'dist'), { recursive: true });
         fs.writeFileSync(
             path.join(dir, 'dist', 'index.esm.mjs'),
+            'export {};\n',
+        );
+        fs.writeFileSync(
+            path.join(dir, 'dist', 'browser-env.esm.mjs'),
             'export {};\n',
         );
     }
@@ -272,12 +281,42 @@ test('the main entry is used when module is absent', () => {
         path.join(mainOnly, 'dist', 'index.cjs.js'),
         'module.exports = {};\n',
     );
+    fs.writeFileSync(
+        path.join(mainOnly, 'dist', 'browser-env.esm.mjs'),
+        'export {};\n',
+    );
     const alias = sdkAlias({
         build: 'development',
         env: { UDAN_SDK_PATH: mainOnly },
         clientRoot,
     });
     assert.equal(alias[`${SDK}$`], mainOnly);
+});
+
+test('the browser-env subpath resolves to the built file of the checkout', () => {
+    const alias = sdkAlias({
+        build: 'development',
+        env: { UDAN_SDK_PATH: sdkDir },
+        clientRoot,
+    });
+    assert.equal(
+        alias[`${SDK}/browser-env$`],
+        path.join(sdkDir, 'dist', 'browser-env.esm.mjs'),
+    );
+});
+
+test('an SDK checkout without the browser-env entry throws', () => {
+    const old = fs.mkdtempSync(path.join(tmp, 'old-'));
+    fakeSdk(old, { exports: undefined });
+    assert.throws(
+        () =>
+            sdkAlias({
+                build: 'development',
+                env: { UDAN_SDK_PATH: old },
+                clientRoot,
+            }),
+        /no built "browser-env" entry/,
+    );
 });
 
 test('the real Client resolves react from its own node_modules', () => {
