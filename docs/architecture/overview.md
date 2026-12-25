@@ -18,7 +18,7 @@ map. [`README.md`](../../README.md) and [`AGENTS.md`](../../AGENTS.md) hold the 
 | `UDASdk` | `src/main.tsx` | Runs in the page. Mounts the React panel (`src/App.tsx`) once the TEST or PROD choice is known (or after a short timeout). The mount is a `<udan-root>` element, a child of `<html>`, that holds `#udan-react-root` with an open shadow root; the panel renders into the `#udan-react-app-root` div inside that shadow root |
 | `UDABackground` | `src/Background.ts` | Service worker. Sign-in, session, and the environment choice. The entry file registers the listeners and makes the startup calls; the parts are in `src/worker/` ("Background worker" below) |
 | `UDAOptions` | `src/Options.ts` | Script of the options page `public/options.html` |
-| `UDALoad` | `src/InjectSDK.ts` | Not in the manifest. Entry point for host pages loading the built Client by `<script>`. When the browser and screen checks pass, it loads `src/AuthService.ts` and then `src/main.tsx` (`import()` in `eager` mode: the modules stay in the one `UDALoad.js` file, with no extra chunk) |
+| `UDALoad` | `src/InjectSDK.ts` | Not in the manifest, and in the hosted output only: the extension zips do not carry it. Entry point for host pages loading the built Client by `<script>`. When the browser and screen checks pass, it loads `src/AuthService.ts` and then `src/main.tsx` (`import()` in `eager` mode: the modules stay in the one `UDALoad.js` file, with no extra chunk) |
 
 The content scripts, the background worker and the options page are declared in
 [`public/manifest.json`](../../public/manifest.json). Changes to it need the owner's approval
