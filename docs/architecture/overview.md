@@ -63,7 +63,10 @@ components, views, hooks and types of one feature:
   screens make the save call themselves. `useStepEditor.ts` is the form of one step: its fields, loaded again only when
   the step (place and id) changes, its actions and, while a step is edited, the draft that it writes to the SDK.
   `StepForm.tsx` gives it its props and chooses between `RecordingStepView.tsx` (while recording) and
-  `EditingStepView.tsx` (a step of an opened recording), which share the card in `StepCard.tsx`.
+  `EditingStepView.tsx` (a step of an opened recording), which share the card in `StepCard.tsx`. `selection.ts` reads
+  and writes the selected recording and its playing flag, which live in the `localStorage` of the page because the SDK's
+  playback engine uses them there, and has the hook that the result list renders from
+  ([ADR 0009](../adr/0009-state-ownership.md)).
 - `src/features/playback/` is an opened recording: `RecordingDetail` with its title bar, steps, player controls and feedback
   buttons. `usePlayback.ts` has
   the play state, the SDK events that change it (`BackToSearchResults`, `PausePlay`, `ContinuePlay` and playback

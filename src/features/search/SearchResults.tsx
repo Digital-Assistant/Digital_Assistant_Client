@@ -9,14 +9,19 @@ import {
     fetchDomain,
     CONFIG,
     getRowObject,
-    StorageUtil,
     recordUserClickData,
     trigger,
 } from '@udan/digital-assistant-sdk';
 import { generateShareUrl } from '../../util';
-import { coreSDK as DigitalAssistantCoreSDK } from '../../services/coreSDK';
 import { describeError } from '../../util/describeError';
 import { useAuth } from '../auth/AuthContext';
+import {
+    clearSelectedRecording,
+    selectionChoices,
+    storePlayingFlag,
+    storeSelectedRecording,
+    useSelectedRecording,
+} from '../sequence/selection';
 import { FUTURE_FEATURES } from '../futureFeatures';
 
 // A search result as the list needs it. Structural on purpose: the SDK's
@@ -38,17 +43,7 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
         'trending' | 'popular' | 'latest'
     >('trending');
 
-    // Initialize selectedRecording from local storage if available
-    const [selectedRecording, setSelectedRecording] = useState<any | null>(
-        () => {
-            const stored = StorageUtil.getFromStore(
-                CONFIG.SELECTED_RECORDING,
-                false,
-            );
-            // Check if stored value is a valid object and not empty
-            return stored && Object.keys(stored).length > 0 ? stored : null;
-        },
-    );
+    const selectedRecording = useSelectedRecording();
 
     // Data state
     const [searchResults, setSearchResults] = useState<Recording[]>([]);
@@ -72,22 +67,6 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
     const initialLoadDone = useRef(false);
     const getSearchResultsRef =
         useRef<(page?: number, refetch?: boolean) => Promise<void>>(undefined);
-
-    // SDK Subscription to keep selectedRecording in sync during playback
-    useEffect(() => {
-        const unsubscribe = DigitalAssistantCoreSDK.subscribe(
-            (newState: any) => {
-                const sdkSelected =
-                    newState.recording?.selectedRecordingDetails;
-                if (sdkSelected && sdkSelected.id === selectedRecording?.id) {
-                    // Deep compare/update only if status or details changed
-                    // But since it's a new ref from storage, simple update should suffice
-                    setSelectedRecording(sdkSelected);
-                }
-            },
-        );
-        return unsubscribe;
-    }, [selectedRecording?.id]);
 
     const getSearchResults = useCallback(
         async (_page: number = 0, refetch = false) => {
@@ -166,18 +145,15 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                         parseInt(sequenceId),
                     );
                     const domain = fetchDomain();
+                    const choicesBefore = selectionChoices();
                     const record = await fetchRecord({
                         id: sequenceId,
                         domain: encodeURI(String(domain)),
                     });
 
-                    if (record) {
-                        setSelectedRecording(record);
-                        StorageUtil.setToStore(
-                            record,
-                            CONFIG.SELECTED_RECORDING,
-                            false,
-                        );
+                    // Not after the user opened or left a recording meanwhile.
+                    if (record && selectionChoices() === choicesBefore) {
+                        storeSelectedRecording(record);
                     }
                 } catch (e) {
                     console.error(
@@ -233,22 +209,8 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                         ? window.UDAGlobalConfig
                         : undefined
                 }
-                onBack={() => {
-                    setSelectedRecording(null);
-                    StorageUtil.setToStore(
-                        {},
-                        CONFIG.SELECTED_RECORDING,
-                        false,
-                    );
-                }}
-                onDelete={() => {
-                    setSelectedRecording(null);
-                    StorageUtil.setToStore(
-                        {},
-                        CONFIG.SELECTED_RECORDING,
-                        false,
-                    );
-                }}
+                onBack={clearSelectedRecording}
+                onDelete={clearSelectedRecording}
                 refetchSearch={() => {
                     getSearchResults(0, true); // reload list after delete
                 }}
@@ -296,35 +258,16 @@ export function SearchResults({ searchKeyword = '' }: SearchResultsProps) {
                             shareUrl={generateShareUrl(recording.id)}
                             onPlay={() => {
                                 recordUserClickData('play', '', recording.id);
-                                StorageUtil.setToStore(
-                                    recording,
-                                    CONFIG.SELECTED_RECORDING,
-                                    false,
-                                );
-                                StorageUtil.setToStore(
-                                    'on',
-                                    CONFIG.RECORDING_IS_PLAYING,
-                                    true,
-                                );
-                                setSelectedRecording(recording);
+                                storeSelectedRecording(recording);
+                                storePlayingFlag('on');
+                                // React removes the panel after this handler. The detail reads the
+                                // playing flag when the panel is opened again.
                                 trigger('closePanel', { action: 'closePanel' });
-                                // Delay ContinuePlay so RecordingDetail mounts and sets playStatus first
-                                setTimeout(
-                                    () =>
-                                        trigger('ContinuePlay', {
-                                            action: 'ContinuePlay',
-                                        }),
-                                    100,
-                                );
+                                trigger('ContinuePlay', {
+                                    action: 'ContinuePlay',
+                                });
                             }}
-                            onClick={() => {
-                                setSelectedRecording(recording);
-                                StorageUtil.setToStore(
-                                    recording,
-                                    CONFIG.SELECTED_RECORDING,
-                                    false,
-                                );
-                            }}
+                            onClick={() => storeSelectedRecording(recording)}
                         />
                     );
                 })}
