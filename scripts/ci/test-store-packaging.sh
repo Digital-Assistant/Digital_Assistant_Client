@@ -38,6 +38,11 @@ EOF
 # the SDK keeps a clientSecret property that stays empty: the name alone must not fail the check
 echo 'console.log("fixture bundle");var cfg={realm:"",clientSecret:""};' >"$dist/assets/bundle.js"
 echo '<!doctype html><title>fixture</title>' >"$dist/options.html"
+# the hosted-page entry and its licence text: they stay in dist/ and go into no zip
+hosted_only=(assets/UDALoad.js assets/UDALoad.js.LICENSE.txt)
+echo 'console.log("fixture hosted entry");' >"$dist/assets/UDALoad.js"
+echo 'fixture licence text' >"$dist/assets/UDALoad.js.LICENSE.txt"
+hosted_sums="$(cd "$dist" && sha256sum "${hosted_only[@]}")"
 
 # Public placeholder env: some keys set, the secret keys empty.
 env_file="$work/fixture.env"
@@ -55,6 +60,7 @@ out="$work/out"
   || { cat "$work/pack.log"; echo "package-extension.sh --store failed on the fixture"; exit 1; }
 
 version="$(node -p "require('./package.json').version").7"
+zs="$out/udan-extension-${version}.zip"
 zt="$out/udan-extension-${version}-store-test.zip"
 zp="$out/udan-extension-${version}-store-prod.zip"
 check="$root/scripts/ci/check-store-zip.sh"
@@ -66,7 +72,77 @@ expect pass "SHA256SUMS has one line per zip plus build-info.json and verifies" 
 expect pass "the sideload zip keeps the manifest key (only store zips drop it)" \
   bash -c "jq -e 'has(\"key\")' '$dist/manifest.json'"   # the sideload zip keeps the key
 expect pass "packaging again gives the same zip bytes" \
-  bash -c "cd '$root' && h1=\$(sha256sum '$zt' '$zp' | cut -d' ' -f1 | tr -d '\n') && scripts/ci/package-extension.sh --no-build --store --run-number 7 --sha '$sha' --dist-dir '$dist' --out-dir '$out' >/dev/null && h2=\$(sha256sum '$zt' '$zp' | cut -d' ' -f1 | tr -d '\n') && [[ \$h1 == \$h2 ]]"
+  bash -c "cd '$root' && h1=\$(sha256sum '$zs' '$zt' '$zp' | cut -d' ' -f1 | tr -d '\n') && scripts/ci/package-extension.sh --no-build --store --run-number 7 --sha '$sha' --dist-dir '$dist' --out-dir '$out' >/dev/null && h2=\$(sha256sum '$zs' '$zt' '$zp' | cut -d' ' -f1 | tr -d '\n') && [[ \$h1 == \$h2 ]]"
+
+# What the zips hold. The listing of an empty or broken zip fails, and bundle.js must be there.
+without_hosted() { # without_hosted <zip>
+  local names
+  names="$(unzip -Z1 "$1")" || return 1
+  grep -qxF assets/bundle.js <<<"$names" && ! grep -F UDALoad <<<"$names"
+}
+# holds_dist <zip> [<added file>...]: the zip holds the files of dist/ without the hosted-only two,
+# plus the added ones, and nothing else.
+holds_dist() {
+  local zip="$1" want got; shift
+  want="$({ (cd "$dist" && find . -type f | sed 's|^\./||' | grep -vxF -f <(printf '%s\n' "${hosted_only[@]}")); for f in "$@"; do echo "$f"; done; } | LC_ALL=C sort)"
+  got="$(unzip -Z1 "$zip" | LC_ALL=C sort)" || return 1
+  diff <(echo "$want") <(echo "$got")
+}
+expect pass "the sideload zip has bundle.js and no UDALoad file" without_hosted "$zs"
+expect pass "the store TEST zip has bundle.js and no UDALoad file" without_hosted "$zt"
+expect pass "the store PROD zip has bundle.js and no UDALoad file" without_hosted "$zp"
+expect pass "the sideload zip lacks no other file of dist/ and has no new one" holds_dist "$zs"
+expect pass "the store TEST zip adds only tier.json" holds_dist "$zt" tier.json
+expect pass "the store PROD zip adds only tier.json" holds_dist "$zp" tier.json
+expect pass "dist/ still holds both UDALoad files, unchanged" \
+  bash -c "cd '$dist' && [[ \"\$(sha256sum ${hosted_only[*]})\" == '$hosted_sums' ]]"
+
+# The temporary folder is gone after a run, with and without --store.
+leaves_no_tmp() { # leaves_no_tmp [--store]
+  local tmp="$work/tmpdir"
+  rm -rf "$tmp"; mkdir "$tmp"
+  TMPDIR="$tmp" scripts/ci/package-extension.sh --no-build "$@" --run-number 7 --sha "$sha" \
+    --dist-dir "$dist" --out-dir "$work/out-tmp" || return 1
+  ls -A "$tmp"
+  [[ -z "$(ls -A "$tmp")" ]]
+}
+expect pass "no temporary folder is left without --store" leaves_no_tmp
+expect pass "no temporary folder is left with --store" leaves_no_tmp --store
+
+# The zip check of package-extension.sh. Each case runs a copy of the script with one change, from
+# the repo root. A change that no longer applies leaves the script as it is, so the case fails.
+mutant() { # mutant <name> <sed expression>: prints the path of the changed copy
+  local copy="$work/package-$1.sh"
+  sed -e "s|^cd \"\$(dirname \"\$0\")/../..\"\$|cd '$root'|" -e "$2" scripts/ci/package-extension.sh >"$copy"
+  echo "$copy"
+}
+refused_with() { # refused_with "<whole line>" <script> [<dist dir>]: it fails and prints that line
+  local line="$1" script="$2" src="${3:-$dist}" log
+  if log="$(bash "$script" --no-build --store --run-number 7 --sha "$sha" --dist-dir "$src" --out-dir "$work/out-mutant" 2>&1)"; then
+    echo "$log"; echo "packaging passed, but had to fail"; return 1
+  fi
+  echo "$log"
+  grep -qxF -- "$line" <<<"$log"
+}
+side="udan-extension-${version}.zip"
+m="$(mutant keepjs '/^rm -f "\$zip_src\/assets\/UDALoad\.js"$/d')"
+expect pass "packaging fails and names UDALoad.js when its removal does not work" \
+  refused_with "${side}: must not hold assets/UDALoad.js" "$m"
+m="$(mutant keeplicence '/^rm -f "\$zip_src\/assets\/UDALoad\.js\.LICENSE\.txt"$/d')"
+expect pass "packaging fails and names the licence text when its removal does not work" \
+  refused_with "${side}: must not hold assets/UDALoad.js.LICENSE.txt" "$m"
+m="$(mutant nomanifest '/^rm -f "\$zip_src\/assets\/UDALoad\.js"$/a rm -f "$zip_src/manifest.json"')"
+expect pass "packaging fails when a zip has no manifest.json" \
+  refused_with "${side}: manifest.json is missing" "$m"
+m="$(mutant storejs '/^ *cp -a "\$zip_src" "\$stage"$/a cp "$dist_abs/assets/UDALoad.js" "$stage/assets/"')"
+expect pass "packaging checks the store zips too" \
+  refused_with "udan-extension-${version}-store-test.zip: must not hold assets/UDALoad.js" "$m"
+nested="$work/dist-nested"
+cp -a "$dist" "$nested"
+echo 'x' >"$nested/logos/UDALoad.js"
+m="$(mutant unchanged '')"
+expect pass "packaging refuses a UDALoad.js in any folder" \
+  refused_with "${side}: must not hold logos/UDALoad.js" "$m" "$nested"
 
 expect pass "check: TEST zip alone" "$check" "$zt"
 expect pass "check: PROD zip alone" "$check" "$zp"
@@ -115,6 +191,10 @@ m="$(mutate "$zp" prodperm "jq '. + {permissions: [\"tabs\"]}' manifest.json >m 
 expect fail "check: pair refuses a manifest that differs beyond the name" "$check" "$zt" "$m"
 expect fail "check: refuses a zip with the wrong name" "$check" "$out/udan-extension-${version}.zip"
 expect fail "check: refuses a missing file" "$check" "$work/nothing-store-test.zip"
+# Zips of older builds hold UDALoad.js and stay releasable.
+mt="$(mutate "$zt" oldtest 'echo x > assets/UDALoad.js')"
+mp="$(mutate "$zp" oldprod 'echo x > assets/UDALoad.js')"
+expect pass "check: accepts a store pair that holds UDALoad.js, as older builds do" "$check" "$mt" "$mp"
 
 echo
 echo "store packaging tests: ${pass} passed, ${failed} failed"

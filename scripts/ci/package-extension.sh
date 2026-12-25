@@ -15,6 +15,11 @@
 #      out/SHA256SUMS over both.
 # Same commit + same run number + attempt + env = same zip bytes.
 #
+# A zip holds the files of dist/ except assets/UDALoad.js and assets/UDALoad.js.LICENSE.txt, which
+# only hosted pages use. dist/ keeps them: the zips are cut from a temporary copy of dist/. Each zip
+# is checked after it is written: it has a manifest.json and no file of those two names in any
+# folder.
+#
 # With --store it also cuts the two Chrome Web Store zips from the SAME dist/ (no second build,
 # one config_hash): out/udan-extension-<version>-store-test.zip and ...-store-prod.zip. Both
 # drop the manifest "key" (the store item id is fixed by the store, the key pins the dev/TEST id)
@@ -147,6 +152,23 @@ mkdir -p "$out_dir"
 dist_abs="$(cd "$dist_dir" && pwd)"
 out_abs="$(cd "$out_dir" && pwd)"
 
+# The zips are cut from a copy of dist/ without the files that only hosted pages use.
+stage_root="$(mktemp -d)"
+trap 'rm -rf "$stage_root"' EXIT
+zip_src="${stage_root}/extension"
+cp -a "${dist_abs}/." "$zip_src"
+rm -f "$zip_src/assets/UDALoad.js"
+rm -f "$zip_src/assets/UDALoad.js.LICENSE.txt"
+
+# check_zip <zip path>: the content rules of every zip.
+check_zip() {
+  local names found
+  names="$(unzip -Z1 "$1")"
+  found="$(grep -E '(^|/)UDALoad\.js(\.LICENSE\.txt)?$' <<<"$names" || true)"
+  [[ -z "$found" ]] || { echo "$(basename "$1"): must not hold ${found//$'\n'/, }" >&2; exit 1; }
+  grep -qxF manifest.json <<<"$names" || { echo "$(basename "$1"): manifest.json is missing" >&2; exit 1; }
+}
+
 # pack_dir <folder> <zip path>: same bytes for the same folder content.
 pack_dir() {
   find "$1" -type d -exec chmod 755 {} +
@@ -156,23 +178,23 @@ pack_dir() {
     cd "$1"
     find . -type f -print | sed 's|^\./||' | LC_ALL=C sort | TZ=UTC zip -X -D -q -@ "$2"
   )
+  check_zip "$2"
 }
 
 zip_name="udan-extension-${version}.zip"
 rm -f "${out_abs}"/udan-extension-*.zip "${out_abs}/SHA256SUMS" "${out_abs}/build-info.json"
-pack_dir "$dist_abs" "${out_abs}/${zip_name}"
+pack_dir "$zip_src" "${out_abs}/${zip_name}"
 cp "${dist_abs}/build-info.json" "${out_abs}/build-info.json"
 sums=("$zip_name" build-info.json)
 
-# Store zips: the two tiers are cut from the same, already stamped dist/ (never a second build).
+# Store zips: the two tiers are cut from the same copy of the already stamped dist/ (never a second
+# build).
 store_names=()
 if [[ "$store" == true ]]; then
   icons_dir=store/test-icons
-  stage_root="$(mktemp -d)"
-  trap 'rm -rf "$stage_root"' EXIT
   for tier in test prod; do
     stage="${stage_root}/${tier}"
-    cp -a "$dist_abs" "$stage"
+    cp -a "$zip_src" "$stage"
     if [[ "$tier" == test ]]; then
       [[ -d "$icons_dir" ]] || { echo "${icons_dir} missing (TEST icon badge files)" >&2; exit 1; }
       for icon in "$icons_dir"/*.png; do
