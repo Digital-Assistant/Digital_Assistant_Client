@@ -1,5 +1,10 @@
 // Migrated to use @udan/digital-assistant-sdk package
-import { checkBrowser, checkScreenSize } from '@udan/digital-assistant-sdk';
+// Only the small entry of the SDK: this script runs on every page, and the main entry is about
+// 900 KB. `tests/contentScriptImports.test.ts` fails on another package here or in an imported file.
+import {
+    checkBrowser,
+    checkScreenSize,
+} from '@udan/digital-assistant-sdk/browser-env';
 import {
     ALERT_CODE,
     CONTENT_EVENT,

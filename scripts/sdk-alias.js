@@ -2,8 +2,9 @@
  * Local SDK alias for webpack (development only).
  *
  * UDAN_SDK_PATH=<path to a udan-sdk checkout> makes a development build (or `npm start`)
- * resolve `@udan/digital-assistant-sdk` from that checkout's built output (dist/), so an
- * SDK change can be tried without touching package.json or package-lock.json.
+ * resolve `@udan/digital-assistant-sdk` and `@udan/digital-assistant-sdk/browser-env` from
+ * that checkout's built output (dist/), so an SDK change can be tried without touching
+ * package.json or package-lock.json.
  * Shared libraries (React and every package both repos depend on) resolve to the Client's
  * own node_modules, so there is one copy of each in the bundle.
  *
@@ -15,6 +16,9 @@ const fs = require('fs');
 const path = require('path');
 
 const SDK_NAME = '@udan/digital-assistant-sdk';
+// The subpath entries of the SDK that the Client imports. Each needs its own alias: the alias
+// of the main name is exact, so a subpath would still come from node_modules.
+const SDK_SUBPATHS = ['browser-env'];
 
 function readJson(file) {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -58,6 +62,18 @@ function sdkAlias({ build, env = process.env, clientRoot } = {}) {
         );
     }
 
+    const subpathAlias = {};
+    for (const subpath of SDK_SUBPATHS) {
+        const target = sdkPkg.exports?.[`./${subpath}`]?.import?.default;
+        const file = target ? path.resolve(sdkDir, target) : undefined;
+        if (!file || !fs.existsSync(file)) {
+            throw new Error(
+                `UDAN_SDK_PATH: the SDK in ${sdkDir} has no built "${subpath}" entry. Update the SDK checkout and build it (npm start or npm run build).`,
+            );
+        }
+        subpathAlias[`${SDK_NAME}/${subpath}$`] = file;
+    }
+
     const root = clientRoot || process.cwd();
     const clientPkg = readJson(path.join(root, 'package.json'));
     const clientDeps = clientPkg.dependencies || {};
@@ -74,7 +90,7 @@ function sdkAlias({ build, env = process.env, clientRoot } = {}) {
         if (name in clientDeps) shared.add(name);
     }
 
-    const alias = { [`${SDK_NAME}$`]: sdkDir };
+    const alias = { [`${SDK_NAME}$`]: sdkDir, ...subpathAlias };
     let deduplicated = 0;
     for (const name of shared) {
         if (name === SDK_NAME) continue;
