@@ -4,7 +4,7 @@
 //   node scripts/css/diff-classes.cjs <old> <new>
 //
 // <old> and <new> are a file path, or `git:<rev>:<path>` for a file at a git revision (for example the
-// sheet before a build change: `git:HEAD~1:src/index.css`). Build the new one with
+// sheet before a build change: `git:pre-refactoring:src/index.css`). Build the new one with
 // `node scripts/css/build-panel-css.cjs <out.css>`.
 //
 // Output: the classes that <old> has and <new> lacks ("dropped"), with the files of `src/` that write

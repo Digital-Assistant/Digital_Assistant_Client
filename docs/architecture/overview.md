@@ -54,8 +54,8 @@ without feature knowledge: buttons, fields, dialogs (also delete, share and repo
 components, views, hooks and types of one feature:
 
 - `src/features/auth/` is the sign-in state of the panel (`AuthContext`) and `LoginScreen`.
-- `src/features/recording/` is making a new recording: `StartRecording`, `Countdown`, `RecordingScreen` and
-  `SavingProgress`.
+- `src/features/recording/` is making a new recording: `StartRecording`, `Countdown`, `RecordingScreen`, and the
+  dormant `SavingProgress`, which no screen renders.
 - `src/features/sequence/` is the recording of a sequence. `recording.ts` has the shapes of a recording, its steps and
   its save data. `useSequenceForm.ts` is the form of the name, the aliases, the permissions, the status and the replay
   delay. `RecordingScreen` (a new recording) and `RecordingDetail` (the label editor of an opened recording) use it and
