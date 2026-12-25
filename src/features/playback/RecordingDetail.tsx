@@ -40,7 +40,7 @@ import {
     type StepMeta,
 } from '../sequence/recording';
 import {
-    readSelectedRecording,
+    selectionChoices,
     storePlayingFlag,
     storeSelectedRecording,
     updateSelectedRecording,
@@ -295,12 +295,11 @@ function RecordingDetailBody(
                 sdkRecordId(selectedRecordingDetails.id),
             );
             if (showLoader) showLoader(true);
+            const choicesBefore = selectionChoices();
             await deleteRecording({ id: selectedRecordingDetails.id });
             setTimeout(() => {
                 // Not after the user left it: that would select it again, or close another one.
-                if (
-                    readSelectedRecording()?.id === selectedRecordingDetails.id
-                ) {
+                if (selectionChoices() === choicesBefore) {
                     backNav(true);
                 }
                 if (showLoader) showLoader(false);

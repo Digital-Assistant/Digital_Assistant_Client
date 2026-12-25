@@ -293,6 +293,24 @@ test('the end of a delete leaves a recording that was opened meanwhile', async (
     assert.equal(storedRecording().id, 43);
 });
 
+test('a deleted recording is left, also when another tab selected another one', async () => {
+    const user = setup();
+    impl.fetchSearchResults = async () => [makeRecording(), other()];
+    await openRecording(user);
+    otherTabStores(other());
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    mock.timers.enable({ apis: ['setTimeout'] });
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    });
+
+    await act(async () => {
+        mock.timers.tick(CONFIG.indexInterval);
+    });
+
+    assert.ok(screen.getByRole('button', { name: 'View Refund flow' }));
+});
+
 /** Opens the list on a link to recording 42; the Server answers when the result is called. */
 async function followDeepLink(t: TestContext) {
     const before = window.location.href;

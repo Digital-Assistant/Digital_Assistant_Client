@@ -85,8 +85,8 @@ page change, so React state cannot hold either value.
     Another recording, an empty value or a cleared storage that this page did not write through the module changes
     nothing on the screen. A screen that is mounted again, for example when the panel is opened, reads the storage.
 13. **A left recording stays left.** Leaving a recording stores `{}`. A write that follows an await (a save, the
-    answer of a step match) is stored only if the same recording is still selected. The end of a delete leaves the
-    recording only then, and a deep link that answers after the user selected or left a recording selects nothing. Being
+    answer of a step match) is stored only if the same recording is still selected. The end of a delete and
+    the answer of a deep link do nothing if the user selected or left a recording meanwhile. Being
     mounted does not mean that a recording is open: the panel is also removed while it is only hidden.
 14. **Play on a card starts the player in the click.** It stores the recording and the flag, closes the panel and sends
     `ContinuePlay`. No timer waits for the panel: an opened recording reads the flag from the storage when it mounts.
@@ -114,7 +114,7 @@ across a page change. Until then, a second owner in the Client would differ from
 
 - Tabs on different environments keep their own sessions, and a task runs with the token of its own environment.
 - A request that never answers cannot stop the worker for good, except inside the SDK calls of rule 9.
-- What another tab of the site does never replaces what the panel shows, and a save that answers late brings no
+- While a recording is shown, another tab of the site does not replace it with another one, and a save that answers late brings no
   recording back.
 
 ### Negative / Trade-offs
@@ -132,8 +132,7 @@ across a page change. Until then, a second owner in the Client would differ from
 - Any script of the host page can read and change the selected recording, as with all of its `localStorage`.
 - A write of the SDK that changes no state of its store shows only at the next render that reads the storage.
 - Several tabs of one site share one selected recording and one playing flag. A tab can show a recording while the
-  storage holds another one or none. Play and a played step then use the stored one, a late save still reaches the
-  Server but is not stored, a deleted recording stays on the screen until the user leaves it, and a panel that is opened
-  again shows the stored one.
+  storage holds another one or none. Play then plays the stored one, a played step or a late save of the shown one is
+  not stored, and a panel that is opened again shows the stored one.
 - A recording that does not fit into the storage quota opens, but it cannot be played, and a panel that is opened again
   does not show it.
