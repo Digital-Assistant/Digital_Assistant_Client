@@ -5,6 +5,9 @@
 #
 # Usage: scripts/ci/test-store-packaging.sh      (needs bash, node, zip, unzip, jq, git)
 # Exit 0 when every case behaves as expected.
+# SC2016: the single-quoted strings are sed expressions that match the text of package-extension.sh;
+# "$zip_src" there is that text, not a variable of this script.
+# shellcheck disable=SC2016
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root="$(pwd)"
