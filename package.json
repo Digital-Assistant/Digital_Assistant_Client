@@ -4,7 +4,7 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "dependencies": {
-    "@udan/digital-assistant-sdk": "0.16.0-dev.25.5f84d96",
+    "@udan/digital-assistant-sdk": "0.16.0-dev.26.ecadbe8",
     "buffer": "^6.0.3",
     "clsx": "^2.1.1",
     "lucide-react": "^0.487.0",
@@ -87,13 +87,13 @@
       "name": "UDABackground.js",
       "path": "dist/assets/UDABackground.js",
       "brotli": false,
-      "limit": "914761 B"
+      "limit": "945519 B"
     },
     {
       "name": "UDAPluginSDK.js",
       "path": "dist/assets/UDAPluginSDK.js",
       "brotli": false,
-      "limit": "904706 B"
+      "limit": "934906 B"
     },
     {
       "name": "UDALoad.js",
